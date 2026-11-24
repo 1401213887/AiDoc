@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S1Game 移动端超分对比 — 大厅场景（8 Elite Gen 6）</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --panel2:#1e222b; --line:#2a2f3a;
+    --fg:#e8ecf3; --dim:#9aa4b2; --accent:#ff8a3d; --accent2:#4da3ff; --ok:#39d98a; --warn:#ffcc55;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+  header{padding:22px 28px 10px;border-bottom:1px solid var(--line)}
+  h1{margin:0 0 6px;font-size:20px;letter-spacing:.3px}
+  .sub{color:var(--dim);font-size:13px}
+  .note{margin:14px 28px 0;padding:12px 14px;background:#1b1f28;border:1px solid var(--line);border-radius:10px;color:var(--dim);font-size:12.5px}
+  .note b{color:var(--warn)}
+  .note code{background:#11141a;border:1px solid #252a33;border-radius:4px;padding:1px 5px;color:#cfd6e2}
+  section{padding:18px 28px 8px}
+  h2{font-size:15px;margin:14px 0 10px;color:var(--accent)}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  @media (max-width:1200px){.grid{grid-template-columns:repeat(2,1fr)}}
+  @media (max-width:760px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;cursor:zoom-in;transition:border-color .15s,transform .15s}
+  .card:hover{border-color:var(--accent);transform:translateY(-1px)}
+  .card img{display:block;width:100%;height:auto;background:#000}
+  .card .meta{padding:9px 12px 11px}
+  .card .t{font-weight:600;font-size:13.5px;display:flex;align-items:center;gap:8px}
+  .badge{font-size:10.5px;font-weight:600;padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--dim)}
+  .badge.base{color:var(--accent2);border-color:#2c4a6b;background:#132132}
+  .badge.sr{color:var(--ok);border-color:#1f5c42;background:#10241b}
+  .badge.anf{color:#d9a6ff;border-color:#4a3363;background:#1e1429}
+  .card .d{color:var(--dim);font-size:12px;margin-top:3px}
+  .card .d code{color:#cfd6e2}
+  table{border-collapse:collapse;width:100%;font-size:12.5px;margin-top:6px}
+  th,td{border:1px solid var(--line);padding:6px 9px;text-align:left}
+  th{background:var(--panel2);color:var(--dim);font-weight:600}
+  td code{color:#cfe3ff}
+  footer{padding:16px 28px 40px;color:#6b7482;font-size:12px}
+
+  /* lightbox */
+  #lb{position:fixed;inset:0;background:rgba(5,7,10,.94);display:none;align-items:center;justify-content:center;z-index:50}
+  #lb.on{display:flex}
+  #lb img{max-width:96vw;max-height:88vh;image-rendering:auto;box-shadow:0 12px 60px rgba(0,0,0,.7);border:1px solid #2c3240;cursor:zoom-out}
+  #lb .bar{position:fixed;left:0;right:0;bottom:0;padding:12px 22px;display:flex;gap:18px;align-items:center;justify-content:center;color:var(--dim);font-size:13px;background:linear-gradient(to top,rgba(0,0,0,.75),transparent)}
+  #lb .bar b{color:var(--fg)}
+  #lb .nav{position:fixed;top:50%;transform:translateY(-50%);font-size:42px;color:#8f97a6;cursor:pointer;user-select:none;padding:0 18px}
+  #lb .nav:hover{color:#fff}
+  #prev{left:6px} #next{right:6px}
+  .cmpbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:4px 0 14px}
+  .cmpbar label{font-size:12.5px;color:var(--dim)}
+  .cmpbar select{background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:5px 8px;font-size:12.5px}
+  #cmpView{display:none;margin-top:10px}
+  #cmpView.on{display:block}
+  #cmpView .imgs{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  #cmpView img{width:100%;border:1px solid var(--line);border-radius:8px;background:#000;cursor:zoom-in}
+  #cmpView .cap{display:flex;justify-content:space-between;color:var(--dim);font-size:12px;padding:4px 2px}
+  .old{display:inline-block;margin-left:8px;padding:1px 7px;border-radius:9px;background:#3a1f10;border:1px solid #c0571f;color:#ff8a3d;font-size:11px;font-weight:400;vertical-align:middle}
+</style>
+</head>
+<body>
+<header>
+  <h1>S1Game 移动端超分对比 — 大厅场景</h1>
+  <div class="sub">
+    设备：荣耀 BRM-AN00（骁龙 8 Elite Gen 6 / Adreno 850 / Android 17）· 包体：S1Game Development / Vulkan / ASTC
+    · 采集时间：2026-11-23（全量重测）· 截图分辨率 2328×1080（3D 2136×1080 原生）
+  </div>
+</header>
+
+<div class="note">
+  <b>测量口径：</b>大厅角色展示 + 固定 UI。超分前置：<code>r.Mobile.AntiAliasing=2</code>（TAA）+ <code>r.Mobile.SupportsGen4TAA=1</code>（ProjectSetting 生效）+
+  <b><code>r.TemporalAA.Upsampling</code> 按插件类型设置</b>（SGSR=0；ASR / ANF / TAAU=1，详见下方机制表）。
+  <br><b>注意：</b>SGSR 的档位设计是「不同渲染比例」：Q0=80% / Q1=66.67% / Q2=58.8% / Q3=50%
+  （插件内部通过 <code>r.ScreenPercentage</code> 自动改写实现）。本次测试中 Console 优先级的手设值会压过插件 SetByCode，
+  因此按设计值手动设置 SP 进行逐档采集。ASR 的 <code>r.ArmASR.ShaderQuality</code> 1–4 档仅影响 Shader 内部质量分支，
+  渲染比例固定 50%；ANF 固定 2×（无档位）。
+  <br><b>场景说明：</b>大厅角色动画持续播放，各截图为不同动画帧，姿态略有差异；对比请以边缘锐度、纹理细节、稳定性为准。
+  S1Game 内置帧率显示位于截图右上角（绿色 FPS/ms）。
+</div>
+
+<div style="margin:0 0 20px;padding:14px 16px;border:1px solid #2f6b3a;background:#16281a;border-radius:10px;color:#c9e8cf;font-size:13.5px;line-height:1.75">
+  <b style="color:#5fd08a;font-size:14.5px">📌 2026-11-23 全量重测</b><br>
+  本文档<b>所有截图</b>均已用修正口径重新采集：3D 输出 <b>2136×1080 原生</b>（冷启动 <code>r.MobileContentScaleFactor=1.5</code>，无系统放大），
+  且各方案走各自正确的上采样路径（<b>SGSR up=0</b>；<b>ASR / ANF / TAAU up=1</b>）。
+  旧 1424×720 截图已备份到 <code>S1Game-移动端超分四方案对比-assets/_old_1424/</code>。
+</div>
+
+<section>
+  <h2>✅ 五方案对比（修正口径 · 2136×1080 原生输出 · 2026-11-23）</h2>
+  <p style="color:#9aa4b2;font-size:13px;margin:0 0 12px">
+    条件：<b>冷启动</b> <code>-dpcvars=r.MobileContentScaleFactor=1.5</code> → 3D buffer <b>2136×1080</b>，
+    系统零放大（日志 <code>Setting Width=2136 and Height=1080 (requested scale = 1.500000)</code>，
+    CVar 回读 <code>LastSetBy: DeviceProfile</code>）。
+    <code>r.ScreenPercentage=50</code> → 各方案输入 <b>1068×540</b>，输出到屏幕原生 2136×1080。
+    设备：荣耀 BRM-AN00（8 Elite Gen 6 / Adreno 850）/ S1Game Development / Vulkan。
+  </p>
+  <div style="margin-bottom:14px">
+    <div style="color:#9aa4b2;font-size:12.5px;margin-bottom:6px">
+      五方案并排（上排整图 / 下排头部 1× 放大；左→右：TAA 100% · TAAU 50% · SGSR 50% · ASR 50% · ANF 50%）
+    </div>
+    <img src="S1Game-移动端超分四方案对比-assets/native1080/_final_five.png" style="width:100%;max-width:1900px;border:1px solid #2a2f3a;border-radius:10px" alt="five upscalers at native 1080">
+  </div>
+  <table>
+    <tr><th>方案</th><th>正确配置</th><th>Laplacian</th><th>相对 TAA 100%</th><th>观感</th></tr>
+    <tr><td><b>TAA 100%（原生）</b></td><td>up=0 · SP=100</td><td><b>374.4</b></td><td>基准</td><td>参考画质上限</td></tr>
+    <tr><td><b>ANF 50%</b></td><td><b>up=1</b></td><td><b>591.6</b></td><td><b>+58.0%</b></td><td>最锐，发丝根根分明，无明显过锐光晕</td></tr>
+    <tr><td><b>SGSR 50%</b></td><td><b>up=0</b></td><td><b>343.6</b></td><td><b>−8.2%</b></td><td>接近原生，边缘干净</td></tr>
+    <tr><td>TAAU 50%</td><td>up=1</td><td>289.2</td><td>−22.7%</td><td>整体发软</td></tr>
+    <tr><td>ASR 50%</td><td>up=1</td><td>213.3</td><td>−43.0%</td><td>四方案里最软</td></tr>
+  </table>
+  <p style="color:#9aa4b2;font-size:12.5px;margin:8px 0 16px">
+    排序：<b>ANF &gt; TAA &gt; SGSR &gt; TAAU &gt; ASR</b>。三家的 OSD 均自证输入输出：
+    <code>ANF: Upscale 1068x540 -&gt; 2136x1080</code> / <code>ArmASR: Upscale 1068x540 -&gt; 2136x1080</code> /
+    <code>SGSR: Upscale 1068x540 -&gt; 2136x1080</code>。
+  </p>
+
+  <h2 style="font-size:14px;color:#4da3ff">★ 关键机制：两个大类对 r.TemporalAA.Upsampling 的要求相反</h2>
+  <p style="color:#9aa4b2;font-size:13px;margin:0 0 10px">
+    引擎依据 <code>SceneView.cpp:1022-1031</code>：
+    <code>AAM_TemporalAA &amp;&amp; r.TemporalAA.Upsampling != 0 → PrimaryScreenPercentageMethod = TemporalUpscale</code>，
+    否则回落到 <code>SpatialUpscale</code>。
+  </p>
+  <table>
+    <tr><th>类型</th><th>插件</th><th>需要的 Upsampling</th><th>设错后果</th></tr>
+    <tr><td>空间上采样</td><td><b>SGSR</b></td><td><b>0</b></td><td>设 1：360 → 172（画质反降）</td></tr>
+    <tr><td>时间上采样</td><td><b>ASR / ANF</b></td><td><b>1</b></td><td>设 0：−85%（退化为纯空间放大）</td></tr>
+  </table>
+  <p style="color:#ff8a3d;font-size:12.5px;margin:8px 0 16px">
+    ⚠️ 这意味着「一套配置测所有超分」是错的：切换插件时必须同步调整 <code>r.TemporalAA.Upsampling</code>，
+    否则会把「插件没被调用」误判成「插件画质差」。
+  </p>
+
+  <div class="grid">
+    <div class="card"><img src="S1Game-移动端超分四方案对比-assets/native1080/01_taa100.png" alt="TAA 100% native">
+      <div class="meta"><div class="t">TAA 100%（原生）<span class="badge base">基线</span></div>
+      <div class="d">2136×1080 原生渲染 · 无上采样</div></div></div>
+    <div class="card"><img src="S1Game-移动端超分四方案对比-assets/native1080/02_taau50.png" alt="TAAU 50% native">
+      <div class="meta"><div class="t">TAAU 50%<span class="badge sr">up=1</span></div>
+      <div class="d"><code>1068×540 → 2136×1080</code> · TAA High 上采样 · −22.7%</div></div></div>
+    <div class="card"><img src="S1Game-移动端超分四方案对比-assets/native1080/03_sgsr50.png" alt="SGSR 50% native">
+      <div class="meta"><div class="t">SGSR 50%<span class="badge sr">up=0</span></div>
+      <div class="d"><code>1068×540 → 2136×1080</code> · −8.2%</div></div></div>
+    <div class="card"><img src="S1Game-移动端超分四方案对比-assets/native1080/06_asr50_up1.png" alt="ASR 50% native">
+      <div class="meta"><div class="t">ASR 50%<span class="badge sr">up=1</span></div>
+      <div class="d"><code>1068×540 → 2136×1080</code> · ShaderQuality=1 · −43.0%</div></div></div>
+    <div class="card"><img src="S1Game-移动端超分四方案对比-assets/native1080/07_anf50_up1.png" alt="ANF 50% native">
+      <div class="meta"><div class="t">ANF 50%<span class="badge sr">up=1</span></div>
+      <div class="d"><code>1068×540 → 2136×1080</code> · <b>+58.0%</b></div></div></div>
+  </div>
+</section>
+
+<section>
+  <h2>基线</h2>
+  <div class="grid">
+    <div class="card" data-idx="0"><img src="S1Game-移动端超分四方案对比-assets/01_taa_100.png" alt="TAA 100%">
+      <div class="meta"><div class="t">TAA 100%（原生）<span class="badge base">基线</span></div>
+      <div class="d">SP=100 · 无上采样 · 参考画质上限</div></div></div>
+    <div class="card" data-idx="1"><img src="S1Game-移动端超分四方案对比-assets/02_taa_50.png" alt="TAA 50%">
+      <div class="meta"><div class="t">TAA 50%（上采样）<span class="badge base">基线</span></div>
+      <div class="d">1068×540 → 2136×1080 · 传统 TAA 上采样</div></div></div>
+  </div>
+</section>
+
+<section>
+  <h2>SGSR（空间+时域超分，Adreno 7xx/8xx）</h2>
+  <div class="grid">
+    <div class="card" data-idx="2"><img src="S1Game-移动端超分四方案对比-assets/03_sgsr_q0.png" alt="SGSR Q0">
+      <div class="meta"><div class="t">SGSR Ultra Quality<span class="badge sr">Q0</span></div>
+      <div class="d">1.25× · SP=80 · <code>1708×864 → 2136×1080</code></div></div></div>
+    <div class="card" data-idx="3"><img src="S1Game-移动端超分四方案对比-assets/03_sgsr_q1.png" alt="SGSR Q1">
+      <div class="meta"><div class="t">SGSR Quality<span class="badge sr">Q1</span></div>
+      <div class="d">1.5× · SP=66.67 · <code>1424×720 → 2136×1080</code></div></div></div>
+    <div class="card" data-idx="4"><img src="S1Game-移动端超分四方案对比-assets/03_sgsr_q2.png" alt="SGSR Q2">
+      <div class="meta"><div class="t">SGSR Balanced<span class="badge sr">Q2</span></div>
+      <div class="d">1.7× · SP=58.8 · <code>1256×635 → 2136×1080</code></div></div></div>
+    <div class="card" data-idx="5"><img src="S1Game-移动端超分四方案对比-assets/03_sgsr_q3.png" alt="SGSR Q3">
+      <div class="meta"><div class="t">SGSR Performance<span class="badge sr">Q3</span></div>
+      <div class="d">2.0× · SP=50 · <code>1068×540 → 2136×1080</code></div></div></div>
+  </div>
+</section>
+
+<section>
+  <h2>ASR — 渲染比例档位（ShaderQuality=1 固定，SP 80 / 66.67 / 58.8 / 50）</h2>
+  <div class="grid">
+    <div class="card" data-idx="6"><img src="S1Game-移动端超分四方案对比-assets/06_asr_sp80.png" alt="ASR SP80">
+      <div class="meta"><div class="t">ASR @ SP=80（1.25×）<span class="badge sr">SP80</span></div>
+      <div class="d">ShaderQuality=1 · <code>1708×864 → 2136×1080</code></div></div></div>
+    <div class="card" data-idx="7"><img src="S1Game-移动端超分四方案对比-assets/06_asr_sp6667.png" alt="ASR SP66.67">
+      <div class="meta"><div class="t">ASR @ SP=66.67（1.5×）<span class="badge sr">SP66.7</span></div>
+      <div class="d">ShaderQuality=1 · <code>1424×720 → 2136×1080</code></div></div></div>
+    <div class="card" data-idx="8"><img src="S1Game-移动端超分四方案对比-assets/06_asr_sp588.png" alt="ASR SP58.8">
+      <div class="meta"><div class="t">ASR @ SP=58.8（1.7×）<span class="badge sr">SP58.8</span></div>
+      <div class="d">ShaderQuality=1 · <code>1256×635 → 2136×1080</code></div></div></div>
+    <div class="card" data-idx="9"><img src="S1Game-移动端超分四方案对比-assets/06_asr_sp50.png" alt="ASR SP50">
+      <div class="meta"><div class="t">ASR @ SP=50（2.0×）<span class="badge sr">SP50</span></div>
+      <div class="d">ShaderQuality=1 · <code>1068×540 → 2136×1080</code></div></div></div>
+  </div>
+  <h2>ASR — Shader 质量档位（SP=50 固定，Q1 / Q2 / Q3 / Q4）</h2>
+  <div class="grid">
+    <div class="card" data-idx="10"><img src="S1Game-移动端超分四方案对比-assets/04_asr_q1.png" alt="ASR Quality">
+      <div class="meta"><div class="t">ASR Quality<span class="badge sr">Q1</span></div>
+      <div class="d">ShaderQuality=1 · SP=50 · <code>1068×540 → 2136×1080</code></div></div></div>
+    <div class="card" data-idx="11"><img src="S1Game-移动端超分四方案对比-assets/04_asr_q2.png" alt="ASR Balanced">
+      <div class="meta"><div class="t">ASR Balanced<span class="badge sr">Q2</span></div>
+      <div class="d">ShaderQuality=2 · SP=50 · <code>1068×540 → 2136×1080</code></div></div></div>
+    <div class="card" data-idx="12"><img src="S1Game-移动端超分四方案对比-assets/04_asr_q3.png" alt="ASR Performance">
+      <div class="meta"><div class="t">ASR Performance<span class="badge sr">Q3</span></div>
+      <div class="d">ShaderQuality=3 · SP=50 · <code>1068×540 → 2136×1080</code></div></div></div>
+    <div class="card" data-idx="13"><img src="S1Game-移动端超分四方案对比-assets/04_asr_q4.png" alt="ASR UltraPerformance">
+      <div class="meta"><div class="t">ASR Ultra Performance<span class="badge sr">Q4</span></div>
+      <div class="d">ShaderQuality=4 · SP=50 · <code>1068×540 → 2136×1080</code></div></div></div>
+  </div>
+</section>
+
+<section>
+  <h2>ANF（Adreno Neural Fusion，8 Elite Gen 6+ / Matrix Cores）</h2>
+  <div class="grid">
+    <div class="card" data-idx="14"><img src="S1Game-移动端超分四方案对比-assets/05_anf.png" alt="ANF">
+      <div class="meta"><div class="t">ANF SR（唯一档）<span class="badge anf">ANF</span></div>
+      <div class="d">固定 2× · SP=50 · <code>1068×540 → 2136×1080</code> · 屏显 <code>ANF - Adreno Neural Fusion (SR)</code></div></div></div>
+  </div>
+</section>
+
+<section>
+  <h2>TAAU vs TAA —— 画质对比（S1Game / 荣耀 8 Elite Gen 6 / 大厅）</h2>
+  <p style="color:#9aa4b2;font-size:13px;margin:0 0 12px">
+    设置：<code>r.Mobile.AntiAliasing=2</code> + <code>r.Mobile.SupportsGen4TAA=1</code>；
+    TAAU 需 <code>r.TemporalAA.Upsampling=1</code> 且 <code>ScreenPercentage&lt;100</code>。
+    日志证据：TAAU 生效时事件树为 <code>TAA(MainUpsampling Quality=High) 712x360 -&gt; 1424x720</code>，原生 TAA 为 <code>Quality=Low</code>。
+  </p>
+  <div class="grid">
+    <div class="card" data-idx="15"><img src="S1Game-移动端超分四方案对比-assets/taau/taa_100.png" alt="TAA 100%">
+      <div class="meta"><div class="t">TAA 100%（原生）<span class="badge base">基线</span></div>
+      <div class="d">Upsampling=0 · SP=100 · <code>1424×720</code> 原生渲染</div></div></div>
+    <div class="card" data-idx="16"><img src="S1Game-移动端超分四方案对比-assets/taau/taau_80.png" alt="TAAU 80%">
+      <div class="meta"><div class="t">TAAU 80%<span class="badge sr">SP80</span></div>
+      <div class="d"><code>1708×864 → 2136×1080</code> · TAA 上采样</div></div></div>
+    <div class="card" data-idx="17"><img src="S1Game-移动端超分四方案对比-assets/taau/taau_6667.png" alt="TAAU 66.67%">
+      <div class="meta"><div class="t">TAAU 66.67%<span class="badge sr">SP66.7</span></div>
+      <div class="d"><code>1424×720 → 2136×1080</code></div></div></div>
+    <div class="card" data-idx="18"><img src="S1Game-移动端超分四方案对比-assets/taau/taau_588.png" alt="TAAU 58.8%">
+      <div class="meta"><div class="t">TAAU 58.8%<span class="badge sr">SP58.8</span></div>
+      <div class="d"><code>1256×635 → 2136×1080</code></div></div></div>
+    <div class="card" data-idx="19"><img src="S1Game-移动端超分四方案对比-assets/taau/taau_50.png" alt="TAAU 50%">
+      <div class="meta"><div class="t">TAAU 50%<span class="badge sr">SP50</span></div>
+      <div class="d"><code>1068×540 → 2136×1080</code></div></div></div>
+  </div>
+  <h2>锐度对比（角色区域 Laplacian 方差，5 帧中位数）</h2>
+  <table>
+    <tr><th>档位</th><th>Laplacian 方差</th><th>梯度均值</th><th>相对 TAA 100%</th><th>截图</th></tr>
+    <tr><td>TAA 100%（原生）</td><td><b>374.4</b></td><td>7.048</td><td>基准</td><td><code>taa_100.png</code></td></tr>
+    <tr><td>TAAU 80%</td><td><b>308.1</b></td><td>6.929</td><td><b>−17.7%</b></td><td><code>taau_80.png</code></td></tr>
+    <tr><td>TAAU 66.67%</td><td>286.8</td><td>6.800</td><td>−23.4%</td><td><code>taau_6667.png</code></td></tr>
+    <tr><td>TAAU 58.8%</td><td>249.8</td><td>6.568</td><td>−33.3%</td><td><code>taau_588.png</code></td></tr>
+    <tr><td>TAAU 50%</td><td>210.6</td><td>6.243</td><td>−43.7%</td><td><code>taau_50.png</code></td></tr>
+  </table>
+  <p style="color:#9aa4b2;font-size:12.5px;margin:8px 0 0">
+    说明：2026-11-23 在全量重测中补齐了全部档位的单帧 Laplacian 统计（2136×1080 口径）。单帧采样受角色动画影响，用于看档位趋势而非绝对值。
+  </p>
+  <div style="margin-top:14px">
+    <div style="color:#9aa4b2;font-size:12.5px;margin-bottom:6px">TAA 100% vs TAAU 80% 发丝区域 1.45× 放大（左侧原生 / 右侧 TAAU）</div>
+    <img src="S1Game-移动端超分四方案对比-assets/taau/sharpness_taa_vs_taau80.png" style="width:100%;max-width:1200px;border:1px solid #2a2f3a;border-radius:10px" alt="hair compare">
+  </div>
+
+  <h2>SP=50 四方案画质对比（TAAU / SGSR / ASR / ANF）</h2>
+  <p style="color:#9aa4b2;font-size:13px;margin:0 0 12px">
+    条件：同一会话、同一大厅场景、SP=50（输入 <code>1068×540 → 2136×1080</code>）。四张为"姿态最接近"的近似帧（角色动画在跑，非严格同帧）。
+    脚本：TAAU（Upsampling=1）/ SGSR Q3 / ASR Q1 / ANF。
+  </p>
+  <img src="S1Game-移动端超分四方案对比-assets/taau/four_modes_sp50.png" style="width:100%;max-width:1800px;border:1px solid #2a2f3a;border-radius:10px" alt="four modes at SP50">
+  <table style="margin-top:12px">
+    <tr><th>方案</th><th>Laplacian 方差</th><th>梯度均值</th><th>相对 TAAU</th><th>目视观感</th></tr>
+    <tr><td><b>TAAU 50%</b></td><td><b>289.2</b></td><td>6.487</td><td>基准</td><td>整体柔和，发丝边缘发软</td></tr>
+    <tr><td><b>SGSR Q3</b></td><td><b>343.6</b></td><td>5.832</td><td><b>+18.8%</b></td><td>比 TAAU 更锐，边缘干净</td></tr>
+    <tr><td>ASR SP50</td><td>213.3</td><td>6.018</td><td>−26.3%</td><td>最软，默认不锐化</td></tr>
+    <tr><td><b>ANF</b></td><td><b>591.6</b></td><td>7.716</td><td><b>+104.5%</b></td><td>最锐，发丝根根分明；无明显过锐光晕</td></tr>
+  </table>
+  <p style="color:#9aa4b2;font-size:12.5px;margin:8px 0 0">
+    <b>画质排序（同 SP=50 · 2136×1080 重测）：ANF &gt; SGSR &gt; TAAU &gt; ASR</b>。
+    修正口径下 SGSR 明显好于 TAAU（旧 1424 数据里 ASR 排第二是错误配置导致的假象）；
+    以上为静态画质，动态表现（TAAU 拖影、时域稳定性）需录屏评估。
+  </p>
+</section>
+
+<section>
+  <h2>GPU 耗时对比（stat gpu） <span class="old">2136×1080 修正口径</span></h2>
+  <h2 style="font-size:13px;color:#4da3ff">表 6 · GPU Time 对比（正确口径：逐命令缓冲区计时 · 2136×1080 · 每方案 40 次均值）</h2>
+  <p style="color:#9aa4b2;font-size:12.5px;margin:0 0 10px">
+    条件：<code>r.Vulkan.UseCmdBufferTimingForGPUTime 1</code> + 解除帧率限制（<code>s1.maxfps 0</code> /
+    <code>t.MaxFPS 0</code> / <code>rhi.SyncInterval 0</code>）+ <code>showflag.slateui 0</code>。
+    GPU 时间 = <code>CommandBufferManager-&gt;CalculateGPUTime()</code>（逐 cmd buffer 的时间戳累加），不是整帧跨度。
+  </p>
+  <table>
+    <tr><th>方案</th><th>GPU Time 均值（40 次）</th><th>相对 TAA 100%</th><th>对应 stat gpu pass</th></tr>
+    <tr><td><b>SGSR 50%</b></td><td><b>7.28 ms</b></td><td><b>−0.96 ms</b></td><td>SGSR SU 0.33</td></tr>
+    <tr><td><b>TAAU 50%</b></td><td><b>7.49 ms</b></td><td>−0.75 ms</td><td>TAA 2.14</td></tr>
+    <tr><td>ASR 50%</td><td>7.92 ms</td><td>−0.32 ms</td><td>ArmASR 4.02</td></tr>
+    <tr><td>ANF 50%</td><td>7.93 ms</td><td>−0.31 ms</td><td>ANF 3.31</td></tr>
+    <tr><td><b>TAA 100%（原生）</b></td><td><b>8.24 ms</b></td><td>基准</td><td>TAA 0.91</td></tr>
+  </table>
+  <p style="color:#9aa4b2;font-size:12.5px;margin:8px 0 14px">
+    <b>采样方法：</b>40 次 = 20 轮交替采样 × 2 批。<b>交替采样</b>（每轮五方案各采一次）用于抵消设备状态随时间的漂移；
+    每轮之间切换方案并等待 3s 稳定。单次仍波动 3~12ms，取 40 次<b>均值</b>。
+    <br><b>可信度：</b>40 次排序与 stat gpu 的 pass 成本方向一致
+    （SGSR 0.33 &lt; TAAU 2.14 &lt; ANF 3.31 &lt; ASR 4.02），
+    <b>SGSR 最便宜、TAA 100% 最贵</b>可信；<b>ASR 与 ANF 相差 0.01ms，仍不可区分</b>。
+  </p>
+  <div style="margin:10px 0 14px;padding:12px 14px;border:1px solid #2f6b3a;background:#16281a;border-radius:10px;color:#c9e8cf;font-size:12.5px;line-height:1.75">
+    <b style="color:#5fd08a">✅ 默认 GPU Time 为什么不可用（已定位到源码）</b><br>
+    <code>VulkanQuery.cpp:388</code> <code>ReadAndCalculateGPUFrameTime()</code>：
+    <br>· 默认（<code>r.Vulkan.UseCmdBufferTimingForGPUTime=0</code>）：<code>Delta = FrameTiming-&gt;GetTiming()</code>
+    —— <b>帧开始→帧结束的整帧跨度</b>，包含 GPU 空闲，所以恒 ≈ 帧时间、与帧率耦合；
+    <br>· 打开后：<code>Delta = CommandBufferManager-&gt;CalculateGPUTime()</code> —— <b>逐命令缓冲区的时间戳累加</b>，反映真实 GPU 工作。
+    <br>验证：同一场景 SP100 / SP25 / SP1 → 默认口径 17.00 / 15.70 / 15.80（无区分度）；
+    正确口径 <b>8.96 / 5.62 / 5.96</b>（随负载变化且 &lt; Frame）。
+  </div>
+
+  <h2 style="font-size:13px;color:#4da3ff">表 7 · 输出分辨率 vs 渲染像素：低分辨率 TAA 能否替代 50% 超分？</h2>
+  <p style="color:#9aa4b2;font-size:12.5px;margin:0 0 10px">
+    问题：把 3D buffer 降到 1424×720（<code>r.MobileContentScaleFactor=1.0</code>）后跑 TAA 100%，
+    是否比 2136×1080 输出下跑 50% 超分更省 GPU？
+  </p>
+  <table>
+    <tr><th>配置</th><th>渲染像素</th><th>到屏幕的最后一步</th><th>GPU Time</th><th>画质（相对 TAA100@2136）</th></tr>
+    <tr><td><b>TAA 100% @ 1424×720</b></td><td>0.92 M</td><td>1424 → 系统 1.5× <b>双线性放大</b></td><td><b>7.40 ms</b>（30 次）</td><td>系统放大，细节损失最大</td></tr>
+    <tr><td>SGSR 50% @ 2136×1080</td><td>1.07 M</td><td>超分到<b>原生</b></td><td>7.28 ms</td><td>−8.2%</td></tr>
+    <tr><td>TAAU 50% @ 2136×1080</td><td>1.07 M</td><td>超分到<b>原生</b></td><td>7.49 ms</td><td>−22.7%</td></tr>
+    <tr><td>ASR 50% @ 2136×1080</td><td>1.07 M</td><td>超分到<b>原生</b></td><td>7.92 ms</td><td>−43.0%</td></tr>
+    <tr><td>ANF 50% @ 2136×1080</td><td>1.07 M</td><td>超分到<b>原生</b></td><td>7.93 ms</td><td>+58.0%</td></tr>
+  </table>
+  <div style="margin:10px 0 16px;padding:12px 14px;border:1px solid #2f6b3a;background:#16281a;border-radius:10px;color:#c9e8cf;font-size:12.5px;line-height:1.75">
+    <b style="color:#5fd08a">✅ 结论：低分辨率 TAA 没有性能优势</b><br>
+    TAA 100% @1424（7.40ms）与 SGSR 50% @2136（7.28ms）<b>持平</b>（差 0.12ms，噪声内），
+    比 TAAU（7.49）只便宜 0.09ms。<br>
+    <b>原因：</b>决定 GPU 时间的是「<b>实际渲染像素 + 固定 pass 开销</b>」，不是「输出分辨率」。
+    两者渲染像素接近（0.92M vs 1.07M，差 16%），几何/光照/阴影的量级相同；
+    超分方案虽然多一个超分 pass，但输入像素略少，正好抵消。<br>
+    <b>但画质差一档：</b>1424 方案最后一步是<b>系统 1.5× 双线性放大</b>（不利用历史帧/运动矢量），
+    而 2136 方案输出到<b>原生分辨率</b>。同等 GPU 成本下，50% 超分是明显更优的选择。
+  </div>
+
+  <h2 style="font-size:13px;color:#4da3ff">表 5 · FrameTime 对比（解除帧率限制 · 2136×1080 · 每方案 10 次采样）</h2>
+  <p style="color:#9aa4b2;font-size:12.5px;margin:0 0 10px">
+    条件：<code>s1.maxfps 0</code> + <code>t.MaxFPS 0</code> + <code>rhi.SyncInterval 0</code>（解除 60Hz vblank 锁帧）+
+    <code>showflag.slateui 0</code>（隐藏 UI，减少 CPU 瓶颈）+ stat gpu 关闭。
+    实测帧率 60~83 FPS，因此 FrameTime 反映的是真实端到端耗时（含 CPU + GPU）。
+  </p>
+  <table>
+    <tr><th>方案</th><th>中位数</th><th>均值</th><th>样本范围</th><th>相对 TAA 100%（中位）</th></tr>
+    <tr><td><b>TAAU 50%</b></td><td><b>15.34 ms</b></td><td><b>15.25 ms</b></td><td>12.87 ~ 17.83</td><td><b>−2.19 ms</b></td></tr>
+    <tr><td>SGSR 50%</td><td>16.34 ms</td><td>16.54 ms</td><td>15.88 ~ 19.02</td><td>−1.19 ms</td></tr>
+    <tr><td>ASR 50%</td><td>16.40 ms</td><td>16.26 ms</td><td>13.31 ~ 18.23</td><td>−1.13 ms</td></tr>
+    <tr><td>ANF 50%</td><td>16.46 ms</td><td>16.83 ms</td><td>14.12 ~ 21.33</td><td>−1.07 ms</td></tr>
+    <tr><td><b>TAA 100%（原生）</b></td><td><b>17.53 ms</b></td><td>16.88 ms</td><td>12.09 ~ 20.36</td><td>基准</td></tr>
+  </table>
+  <p style="color:#9aa4b2;font-size:12.5px;margin:8px 0 14px">
+    <b>读数注意：</b>单次采样波动 ±2~3 ms（角色动画/后台加载），因此用<b>中位数</b>做排序；均值受个别尖峰拉偏。
+    中位与均值两种统计下，<b>TAAU 50% 都是最快</b>，TAA 100% 都是最慢；
+    <b>SGSR / ASR / ANF 三者相差 0.12 ms 以内，落在噪声范围内，不可区分</b>。
+  </p>
+
+  <h2 style="font-size:13px;color:#4da3ff">表 4 · stat unit 原始数据（GPU Time 列不可用，仅存档）</h2>
+  <p style="color:#9aa4b2;font-size:12.5px;margin:0 0 10px">
+    条件：CSF=1.5 冷启动 / SP=50（TAA 100% 除外）/ 各方案正确上采样路径 / <code>r.Android.SupportsTimestampQueries=1</code>。
+    每方案等 8s 后采两次取均值。
+  </p>
+  <table>
+    <tr><th>方案</th><th>Frame</th><th>Game</th><th>Draw</th><th>RHIT</th><th>GPU Time</th></tr>
+    <tr><td><b>TAA 100%（原生）</b></td><td>16.82</td><td>7.96</td><td>6.68</td><td>7.12</td><td><b>16.53</b></td></tr>
+    <tr><td>TAAU 50%</td><td>16.83</td><td>9.13</td><td>7.15</td><td>7.84</td><td><b>16.51</b></td></tr>
+    <tr><td>SGSR 50%</td><td>16.97</td><td>9.28</td><td>7.23</td><td>7.82</td><td><b>16.27</b></td></tr>
+    <tr><td>ASR 50%</td><td>17.45</td><td>9.14</td><td>7.25</td><td>7.49</td><td><b>16.31</b></td></tr>
+    <tr><td>ANF 50%</td><td>16.80</td><td>10.04</td><td>7.33</td><td>7.93</td><td><b>16.11</b></td></tr>
+  </table>
+  <div style="margin:10px 0 14px;padding:12px 14px;border:1px solid #8a6d1f;background:#2b2410;border-radius:10px;color:#f0dfa8;font-size:12.5px;line-height:1.7">
+    <b style="color:#ffd166">⚠️ 该指标的局限（实测 + 源码确认）</b><br>
+    默认口径的 GPU Time 来自 <code>VulkanQuery.cpp:388 ReadAndCalculateGPUFrameTime()</code>：
+    <code>Delta = FrameTiming-&gt;GetTiming()</code> 是 <b>帧开始→帧结束的整帧跨度</b>，包含 GPU 空闲，
+    因此 ≈ 帧时间、与帧率耦合、不随渲染负载变化（正确口径见上方表 6）：<br>
+    · TAA100 @SP100：<b>16.53 ms</b>　· 关 VSync：<b>16.32 ms</b>　· <b>SP25（像素降到 1/16）：16.26 ms</b><br>
+    ⇒ 五方案 GPU Time 全部落在 <b>16.11~16.53</b>（最大差 0.42 ms），<b>在噪声范围内，不能用于方案排序</b>。
+    表中 Frame/Game/Draw/RHIT 是 CPU/帧级指标，可正常参考。
+  </div>
+
+  <h2 style="font-size:13px;color:#4da3ff">表 3 · stat gpu 逐 pass（2136×1080 · 隐藏骨骼网格 · 两轮均值 · TBDR 下仅作相对参考）</h2>
+  <p style="color:#9aa4b2;font-size:12.5px;margin:0 0 10px">
+    条件：CSF=1.5 冷启动 → 3D 输出 <b>2136×1080 原生</b>（无系统放大）；SP=50 → 输入 <b>1068×540</b>；
+    各方案走各自正确路径（SGSR <code>up=0</code>，ASR/ANF <code>up=1</code>）。
+    <code>stat gpu</code> 每次切换后<b>关闭再打开重置统计</b>，等 6s 采样，两轮取均值。
+  </p>
+  <table>
+    <tr><th>方案</th><th>TOTAL</th><th>Mobile Scene Renderer</th><th>超分/上采样行</th><th>Postprocessing</th><th>Slate UI</th><th>3D 净额¹</th><th>相对 TAA 100%</th></tr>
+    <tr><td><b>TAA 100%（原生）</b></td><td><b>14.12 ms</b></td><td>10.11</td><td>TAA 0.91</td><td>0.61</td><td>0.63</td><td><b>13.49</b></td><td>基准</td></tr>
+    <tr><td>TAAU 50%</td><td>13.24 ms</td><td>7.51</td><td><b>TAA 2.14</b></td><td>0.81</td><td>1.07</td><td>12.17</td><td>−1.32 ms</td></tr>
+    <tr><td><b>SGSR 50%</b></td><td><b>12.67 ms</b></td><td>7.84</td><td><b>SGSR SU 0.33</b></td><td>0.36</td><td>1.43</td><td><b>11.24</b></td><td><b>−2.25 ms</b></td></tr>
+    <tr><td>ASR 50%</td><td>13.40 ms</td><td>6.11</td><td><b>ArmASR 4.02</b></td><td>0.71</td><td>1.00</td><td>12.40</td><td>−1.09 ms</td></tr>
+    <tr><td>ANF 50%</td><td>13.13 ms</td><td>6.24</td><td><b>ANF 3.31</b></td><td>0.77</td><td>1.08</td><td>12.05</td><td>−1.44 ms</td></tr>
+  </table>
+  <p style="color:#9aa4b2;font-size:12.5px;margin:6px 0 12px">
+    ¹ 3D 净额 = TOTAL − Slate UI。UI 走原生分辨率、与 3D 无关，但统计窗口内波动 0.6~1.4ms，扣除后比较更稳。
+  </p>
+  <div style="margin-bottom:12px">
+    <div style="color:#9aa4b2;font-size:12.5px;margin-bottom:6px">stat gpu 面板原图（修正口径，顺序：TAA 100% / TAAU 50% / SGSR 50% / ASR 50% / ANF 50%）</div>
+    <img src="S1Game-移动端超分四方案对比-assets/native1080/gpu_panels_1080.png" style="width:100%;max-width:1500px;border:1px solid #2a2f3a;border-radius:10px" alt="stat gpu panels native 1080">
+  </div>
+  <table>
+    <tr><th>结论</th><th>依据</th></tr>
+    <tr><td><b>SGSR 综合成本最低</b></td>
+        <td>超分 pass 仅 0.33ms、Postprocessing 0.36ms（本次无 1424 时代那个 1.99ms 异常）；
+            虽然 MSR 7.84 偏高，3D 净额仍最低（11.24）</td></tr>
+    <tr><td><b>ASR 的超分最贵</b>（4.02ms）</td>
+        <td>ArmASRPass 4.02 ≈ ANF（3.31）+ TAAU（2.14）之和；MSR 最低（6.11）但被超分吃掉，净额只剩 −1.09</td></tr>
+    <tr><td><b>ANF 成本居中</b>（3.31ms）</td>
+        <td>画质最高（+58.0%）但代价是每帧多 3.3ms，接近 60fps 预算（16.67ms）的 1/5</td></tr>
+    <tr><td><b>SP50 的省时主要来自 MSR</b></td>
+        <td>TAA 100% → 各 SP50 方案：MSR 10.11 → 6.11~7.84（−2.3~−4.0ms），超分 pass 再把其中 0.3~4.0ms 吃掉</td></tr>
+  </table>
+  <p style="color:#9aa4b2;font-size:12.5px;margin:8px 0 18px">
+    ⚠️ 注意：本表在「隐藏骨骼网格」下采集（面板需可读），场景负载低于真实大厅；
+    真实场景 MSR 占比更高，SP50 的相对收益会放大。
+  </p>
+
+  <p style="color:#9aa4b2;font-size:13px;margin:0 0 12px">
+    前置：<code>r.Android.SupportsTimestampQueries=1</code>（S1Game DeviceProfile 已配）→ <code>stat gpu</code> 面板可见。
+    设备：荣耀 BRM-AN00（8 Elite Gen 6 / Adreno 850）/ S1Game Development / Vulkan / 大厅。
+  </p>
+
+  <h2 style="font-size:13px;color:#4da3ff">表 1 · TAAU 各档（正常画面，角色可见）</h2>
+  <table>
+    <tr><th>档位</th><th>TOTAL</th><th>Mobile Scene Renderer</th><th>TAA 行</th><th>像素数</th></tr>
+    <tr><td><b>TAA 100%（原生）</b></td><td><b>14.09 ms</b></td><td>9.73 ms</td><td><b>0.65 ms</b></td><td>1,025,280</td></tr>
+    <tr><td>TAAU 80%</td><td>13.51 ms</td><td>8.41 ms</td><td>1.14 ms</td><td>656,064（−36%）</td></tr>
+    <tr><td>TAAU 66.67%</td><td>13.44 ms</td><td>7.75 ms</td><td>1.36 ms</td><td>455,520</td></tr>
+    <tr><td>TAAU 58.8%</td><td>13.24 ms</td><td>7.31 ms</td><td>1.40 ms</td><td>354,132</td></tr>
+    <tr><td>TAAU 50%</td><td><b>12.68 ms</b></td><td>6.53 ms</td><td>1.35 ms</td><td>256,320（−75%）</td></tr>
+  </table>
+  <p style="color:#9aa4b2;font-size:12.5px;margin:6px 0 14px">
+    每档 3 次采样取均值。关键机制：MSR 随像素数下降（9.73→6.53，−33%），TAA 上采样本身 +0.49~0.70ms（输出分辨率固定）。
+    净收益：80% 档 −0.58ms（画质 −4.8%）；50% 档 −1.41ms（画质明显软化）。
+  </p>
+
+  <h2 style="font-size:13px;color:#4da3ff">表 2 · 四方案同条件对比（隐藏骨骼网格以读取面板，SP=50 除 TAA 100%）</h2>
+  <table>
+    <tr><th>方案</th><th>TOTAL</th><th>Mobile Scene Renderer</th><th>超分/上采样行</th><th>Postprocessing</th><th>相对 TAA 100%</th></tr>
+    <tr><td><b>TAA 100%（原生）</b></td><td><b>13.83 ms</b></td><td>9.81 ms</td><td>TAA 0.71</td><td>0.61</td><td>基准</td></tr>
+    <tr><td><b>TAAU 50%</b></td><td>12.03 ms</td><td>6.29 ms</td><td><b>TAA 1.49</b></td><td>0.68</td><td>−1.80 ms</td></tr>
+    <tr><td><b>SGSR</b>（SP50）</td><td>12.25 ms</td><td>6.48 ms</td><td><b>SGSRPass 0.29</b>¹</td><td>1.99</td><td>−1.58 ms</td></tr>
+    <tr><td><b>ASR</b>（SP50）</td><td>12.51 ms</td><td>5.79 ms</td><td><b>ArmASRPass 2.69</b></td><td>0.64</td><td>−1.32 ms</td></tr>
+    <tr><td><b>ANF</b>（SP50）</td><td>12.18 ms</td><td>5.89 ms</td><td><b>ANFPass 2.36</b></td><td>0.59</td><td>−1.65 ms</td></tr>
+  </table>
+  <p style="color:#9aa4b2;font-size:12.5px;margin:6px 0 14px">
+    ¹ SGSR 的 <code>SGSRPass</code> 仅 0.29ms，但其 <code>Postprocessing</code> 为 1.99ms（其余档 0.59~0.68ms）——
+    差额约 1.3ms 疑似 SGSR 的部分 Pass 计入 Postprocessing 作用域。按总成本看 SGSR ≈ 1.6ms，
+    与 ASR（2.69）/ANF（2.36）同量级。
+  </p>
+
+  <div style="display:grid;grid-template-columns:1fr;gap:12px">
+    <div>
+      <div style="color:#9aa4b2;font-size:12.5px;margin-bottom:6px">stat gpu 面板原图（四方案，自上而下：TAA 100% / TAAU 50% / ASR / ANF）</div>
+      <img src="S1Game-移动端超分四方案对比-assets/taau/gpu_statgpu_panels.png" style="width:100%;max-width:900px;border:1px solid #2a2f3a;border-radius:10px" alt="stat gpu panels">
+    </div>
+    <div>
+      <div style="color:#9aa4b2;font-size:12.5px;margin:6px 0">TAA 行三行采样（TAA 100% / TAAU 80% / 66.7% / 58.8% / 50%，各 3 次）</div>
+      <img src="S1Game-移动端超分四方案对比-assets/taau/gpu_taau_rows.png" style="width:100%;max-width:1200px;border:1px solid #2a2f3a;border-radius:10px" alt="TAA rows">
+    </div>
+  </div>
+
+  <h2 style="font-size:13px;color:#4da3ff">分析结论</h2>
+  <table>
+    <tr><th>结论</th><th>依据</th></tr>
+    <tr><td><b>省时的本质是渲染分辨率降低</b>，不是 GBuffer 格式变化</td>
+        <td>GBuffer/Depth/Velocity 等 RT 尺寸 = 渲染分辨率（像素 −36% @80%）；Basepass/Prepass 本身仅 0.01~0.03ms，主要成本在 MSR 内的阴影/光照/半透明等按像素缩放的 pass</td></tr>
+    <tr><td><b>TAA 上采样有固定成本</b>（+0.49~0.70ms）</td>
+        <td>TAA 行：原生 0.65 → TAAU 1.14~1.49；且 80%→50% 仅从 1.14 涨到 1.35，说明由输出分辨率决定</td></tr>
+    <tr><td><b>三套超分的 GPU 成本同量级</b>（1.6~2.7ms）</td>
+        <td>ASR 2.69 / ANF 2.36 / SGSR ≈1.6（0.29+Postproc 差额）；TAAU 1.49 最省但画质最差</td></tr>
+    <tr><td><b>净收益随 SP 降低递增</b></td>
+        <td>TAAU 80% −0.58ms（画质 −4.8%）/ 50% −1.41ms（画质 −18%）；实战重负载场景 MSR 占比更高，收益成倍放大</td></tr>
+    <tr><td><b>ANF FG 成本另计</b></td>
+        <td>FG 的 FrameGeneration pass ~3.9ms（大厅），与超分叠加会占满 16.6ms 预算的 1/3 以上</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>并排对比</h2>
+  <div class="cmpbar">
+    <label>左：<select id="cmpL"></select></label>
+    <label>右：<select id="cmpR"></select></label>
+    <label><input type="checkbox" id="cmpOn"> 启用对比视图</label>
+  </div>
+  <div id="cmpView">
+    <div class="imgs">
+      <div><img id="cmpImgL" alt="left"><div class="cap"><span id="capL"></span><span>左</span></div></div>
+      <div><img id="cmpImgR" alt="right"><div class="cap"><span id="capR"></span><span>右</span></div></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>口径汇总</h2>
+  <table>
+    <tr><th>模式</th><th>档位</th><th>SP</th><th>输入 → 输出</th><th>备注</th></tr>
+    <tr><td>TAA 100%</td><td>—</td><td>100</td><td>原生</td><td>画质上限参考</td></tr>
+    <tr><td>TAA 50%</td><td>—</td><td>50</td><td>1068×540 → 2136×1080</td><td>传统上采样基线</td></tr>
+    <tr><td><b>TAAU 80%</b></td><td>—</td><td>80</td><td>1708×864 → 2136×1080</td><td>锐度 −4.8% · GPU −0.58ms（性价比最优）</td></tr>
+    <tr><td><b>TAAU 50%</b></td><td>—</td><td>50</td><td>1068×540 → 2136×1080</td><td>锐度明显软化 · GPU −1.41ms</td></tr>
+    <tr><td>SGSR</td><td>Q0 / Q1 / Q2 / Q3</td><td>80 / 66.67 / 58.8 / 50</td><td>1139×576 / 949×480 / 837×423 / 1068×540 → 2136×1080</td><td>档位即渲染比例（设计值）</td></tr>
+    <tr><td>ASR（SP 档）</td><td>—</td><td>80 / 66.67 / 58.8 / 50</td><td>1140×576 / 950×481 / 837×423 / 1068×540 → 2136×1080</td><td>SP 由项目控制，任意比例</td></tr>
+    <tr><td>ASR（Shader 档）</td><td>Q1 / Q2 / Q3 / Q4</td><td>50</td><td>1068×540 → 2136×1080</td><td>仅影响 Shader 内部分支</td></tr>
+    <tr><td>ANF</td><td>唯一档</td><td>50</td><td>1068×540 → 2136×1080</td><td>固定 2×，GPU pass ~3.9ms（大厅）</td></tr>
+  </table>
+</section>
+
+<footer>
+  生成于 2026-11-21 · 全量重测 2026-11-23 · 截图与本文档位于 <code>.planning/2026-11-20-mobile-upscaler-arbiter-4-plugins/compare/</code>
+  · 点击任意图片放大，←/→ 切换，Esc 关闭。
+</footer>
+
+<div id="lb" style="display:none">
+  <img id="lbImg" alt="enlarged">
+  <div class="nav" id="prev">‹</div>
+  <div class="nav" id="next">›</div>
+  <div class="bar"><b id="lbTitle"></b><span id="lbDesc"></span><span id="lbIdx"></span></div>
+</div>
+
+<script>
+const items = [
+  {src:'S1Game-移动端超分四方案对比-assets/01_taa_100.png', title:'TAA 100%（原生）', desc:'SP=100 · 无上采样', idx:''},
+  {src:'S1Game-移动端超分四方案对比-assets/02_taa_50.png', title:'TAA 50%（上采样）', desc:'1068×540 → 2136×1080', idx:''},
+  {src:'S1Game-移动端超分四方案对比-assets/03_sgsr_q0.png', title:'SGSR Ultra Quality (Q0)', desc:'设计 1.25× / SP 80% · 实测 SP=50', idx:''},
+  {src:'S1Game-移动端超分四方案对比-assets/03_sgsr_q1.png', title:'SGSR Quality (Q1)', desc:'设计 1.5× / SP 66.67% · 实测 SP=50', idx:''},
+  {src:'S1Game-移动端超分四方案对比-assets/03_sgsr_q2.png', title:'SGSR Balanced (Q2)', desc:'设计 1.7× / SP 58.8% · 实测 SP=50', idx:''},
+  {src:'S1Game-移动端超分四方案对比-assets/03_sgsr_q3.png', title:'SGSR Performance (Q3)', desc:'设计 2.0× / SP 50%', idx:''},
+  {src:'S1Game-移动端超分四方案对比-assets/06_asr_sp80.png', title:'ASR @ SP=80 (1.25×)', desc:'ShaderQuality=1 · 1708×864 → 2136×1080', idx:''},
+  {src:'S1Game-移动端超分四方案对比-assets/06_asr_sp6667.png', title:'ASR @ SP=66.67 (1.5×)', desc:'ShaderQuality=1 · 1424×720 → 2136×1080', idx:''},
+  {src:'S1Game-移动端超分四方案对比-assets/06_asr_sp588.png', title:'ASR @ SP=58.8 (1.7×)', desc:'ShaderQuality=1 · 1256×635 → 2136×1080', idx:''},
+  {src:'S1Game-移动端超分四方案对比-assets/06_asr_sp50.png', title:'ASR @ SP=50 (2.0×)', desc:'ShaderQuality=1 · 1068×540 → 2136×1080', idx:''},
+  {src:'S1Game-移动端超分四方案对比-assets/04_asr_q1.png', title:'ASR Quality (Q1)', desc:'SP=50 · 1068×540 → 2136×1080', idx:''},
+  {src:'S1Game-移动端超分四方案对比-assets/04_asr_q2.png', title:'ASR Balanced (Q2)', desc:'SP=50 · 1068×540 → 2136×1080', idx:''},
+  {src:'S1Game-移动端超分四方案对比-assets/04_asr_q3.png', title:'ASR Performance (Q3)', desc:'SP=50 · 1068×540 → 2136×1080', idx:''},
+  {src:'S1Game-移动端超分四方案对比-assets/04_asr_q4.png', title:'ASR Ultra Performance (Q4)', desc:'SP=50 · 1068×540 → 2136×1080', idx:''},
+  {src:'S1Game-移动端超分四方案对比-assets/05_anf.png', title:'ANF SR（唯一档）', desc:'固定 2× · 1068×540 → 2136×1080', idx:''},
+  {src:'S1Game-移动端超分四方案对比-assets/taau/taa_100.png', title:'TAA 100%（原生）', desc:'Upsampling=0 · SP=100', idx:''},
+  {src:'S1Game-移动端超分四方案对比-assets/taau/taau_80.png', title:'TAAU 80%', desc:'1708×864 → 2136×1080 · 锐度 −4.8%', idx:''},
+  {src:'S1Game-移动端超分四方案对比-assets/taau/taau_6667.png', title:'TAAU 66.67%', desc:'1424×720 → 2136×1080', idx:''},
+  {src:'S1Game-移动端超分四方案对比-assets/taau/taau_588.png', title:'TAAU 58.8%', desc:'1256×635 → 2136×1080', idx:''},
+  {src:'S1Game-移动端超分四方案对比-assets/taau/taau_50.png', title:'TAAU 50%', desc:'1068×540 → 2136×1080', idx:''},
+];
+let cur = 0;
+const lb = document.getElementById('lb');
+const lbImg = document.getElementById('lbImg');
+const lbTitle = document.getElementById('lbTitle');
+const lbDesc = document.getElementById('lbDesc');
+const lbIdx = document.getElementById('lbIdx');
+
+function openLB(i){
+  cur = (i + items.length) % items.length;
+  const it = items[cur];
+  lbImg.src = it.src;
+  lbTitle.textContent = it.title;
+  lbDesc.textContent = ' — ' + it.desc;
+  lbIdx.textContent = `${cur+1} / ${items.length}`;
+  lb.style.display='flex';
+  lb.classList.add('on');
+}
+function closeLB(){ lb.classList.remove('on'); lb.style.display='none'; lbImg.src=''; }
+
+document.querySelectorAll('.card').forEach(c=>{
+  c.addEventListener('click', ()=>openLB(parseInt(c.dataset.idx,10)));
+});
+lb.addEventListener('click', e=>{ if(e.target===lb || e.target===lbImg) closeLB(); });
+document.getElementById('prev').addEventListener('click', e=>{e.stopPropagation(); openLB(cur-1);});
+document.getElementById('next').addEventListener('click', e=>{e.stopPropagation(); openLB(cur+1);});
+document.addEventListener('keydown', e=>{
+  if(!lb.classList.contains('on')) return;
+  if(e.key==='Escape') closeLB();
+  if(e.key==='ArrowLeft') openLB(cur-1);
+  if(e.key==='ArrowRight') openLB(cur+1);
+});
+
+// 并排对比
+const selL = document.getElementById('cmpL');
+const selR = document.getElementById('cmpR');
+items.forEach((it,i)=>{
+  for(const s of [selL, selR]){
+    const o=document.createElement('option'); o.value=i; o.textContent=it.title; s.appendChild(o);
+  }
+});
+selL.value = 1; // TAA 50
+selR.value = 10; // ANF
+function updCmp(){
+  const l=items[+selL.value], r=items[+selR.value];
+  document.getElementById('cmpImgL').src=l.src;
+  document.getElementById('cmpImgR').src=r.src;
+  document.getElementById('capL').textContent=l.title+' · '+l.desc;
+  document.getElementById('capR').textContent=r.title+' · '+r.desc;
+}
+selL.addEventListener('change', updCmp);
+selR.addEventListener('change', updCmp);
+document.getElementById('cmpOn').addEventListener('change', e=>{
+  document.getElementById('cmpView').classList.toggle('on', e.target.checked);
+  if(e.target.checked) updCmp();
+});
+document.querySelectorAll('#cmpView img').forEach(img=>{
+  img.addEventListener('click', ()=>{
+    if(!document.getElementById('cmpOn').checked) return;
+    const l=items[+selL.value], r=items[+selR.value];
+    openLB(items.indexOf(img.id==='cmpImgL'?l:r));
+  });
+});
+updCmp();
+</script>
+</body>
+</html>

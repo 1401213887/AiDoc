@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UE-Android-stat-unit-GPU-Time-校准-帧率耦合与CmdBuffer计时</title><style>
+:root{--bg:#0f1420;--panel:#161d2e;--panel2:#1c2540;--line:#2a3552;--txt:#dbe4f5;--dim:#8b96b5;--acc:#35d0a5;--warn:#f0b95c;--bad:#f07c7c;--info:#5aa7ff}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--txt);font-family:"Segoe UI",system-ui,-apple-system,sans-serif;line-height:1.75;padding:32px 20px 80px}
+.wrap{max-width:1080px;margin:0 auto}
+h1{font-size:26px;margin-bottom:6px}h1 .tag{color:var(--acc);font-size:15px;vertical-align:2px;margin-left:8px}
+.sub{color:var(--dim);font-size:13px;margin-bottom:22px}
+h2{font-size:19px;margin:34px 0 14px;padding-left:10px;border-left:4px solid var(--acc)}
+h3{font-size:15px;margin:22px 0 10px;color:var(--info)}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:12px 0}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{color:var(--dim);font-weight:600;font-size:12px;white-space:nowrap}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+code{font-family:Consolas,monospace;font-size:12.5px;background:var(--panel2);padding:1px 6px;border-radius:4px;color:#9fd4ff}
+.mono{font-family:Consolas,monospace;font-size:12px;color:var(--dim);word-break:break-all}
+.callout{border-radius:10px;padding:14px 16px;margin:14px 0;font-size:13.5px}
+.callout.good{background:rgba(53,208,165,.10);border:1px solid rgba(53,208,165,.35)}
+.callout.warn{background:rgba(240,185,92,.10);border:1px solid rgba(240,185,92,.35)}
+.callout.bad{background:rgba(240,124,124,.10);border:1px solid rgba(240,124,124,.35)}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:18px 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+.card .num{font-size:26px;font-weight:700}
+.card .lbl{color:var(--dim);font-size:12.5px;margin-top:2px}
+.card .sub{color:var(--dim);font-size:11.5px;margin-top:4px}
+.card.good .num{color:var(--acc)}.card.bad .num{color:var(--bad)}.card.warn .num{color:var(--warn)}
+.toc a{color:var(--info);text-decoration:none;margin-right:14px;font-size:13px}
+.svgbox{text-align:center;margin:14px 0}
+.svgbox .cap{color:var(--dim);font-size:12px;margin-top:6px}
+pre{background:#1c2540;padding:14px;border-radius:8px;font-size:12.5px;overflow-x:auto;color:#dbe4f5}
+@media(max-width:760px){.cards{grid-template-columns:repeat(2,1fr)}}
+</style></head><body><div class="wrap">
+
+<h1>stat unit GPU Time 校准<span class="tag">Android Vulkan · 逐命令缓冲区计时</span></h1>
+<div class="sub">对象：UE5.5 Android Vulkan · <code>stat unit</code> 的 GPU Time 行 · 设备：荣耀 BRM-AN00（8 Elite Gen 6 / Adreno 850）· 记录于 2026-11-24</div>
+
+<div class="toc stage"><b>目录</b><br>
+<a href="#s1">① 核心结论</a><a href="#s2">② 默认 GPU Time 与帧率耦合的根因</a><a href="#s3">③ 修正：逐命令缓冲区计时</a><a href="#s4">④ 帧率限制的三层</a><a href="#s5">⑤ 采样方法</a><a href="#s6">⑥ 校准后的五方案数据</a><a href="#s7">⑦ 附：输出分辨率与 GPU 时间</a><a href="#s8">⑧ Checklist</a><a href="#s9">⑨ 源码索引</a>
+</div>
+
+<div class="callout bad"><b>一句话结论：</b><code>stat unit</code> 的 GPU Time 默认取「帧开始→帧结束的整帧跨度」，与帧率耦合、对渲染负载不敏感；
+加 <code>r.Vulkan.UseCmdBufferTimingForGPUTime=1</code> 改为逐命令缓冲区累加后，才恢复负载敏感性（SP100/25/1：17.00/15.70/15.80 → 8.96/5.62/5.96 ms）。</div>
+
+<h2 id="s1">① 核心结论</h2>
+<div class="cards">
+<div class="card bad"><div class="num">17.00</div><div class="lbl">默认口径 GPU Time</div><div class="sub">@SP100，约等于帧时间</div></div>
+<div class="card good"><div class="num">8.96</div><div class="lbl">修正口径 GPU Time</div><div class="sub">@SP100，真实 GPU 工作</div></div>
+<div class="card warn"><div class="num">0.89</div><div class="lbl">CSF 1.5→1.0 仅省</div><div class="sub">像素降 2.5 倍，收益有限</div></div>
+<div class="card"><div class="num">40</div><div class="lbl">五方案采样次数</div><div class="sub">20 轮交替 x 2 批</div></div>
+</div>
+<div class="stage"><table>
+<tr><th>结论</th><th>依据</th></tr>
+<tr><td>默认 GPU Time 不可用</td><td>SP100/25/1 三点读数 17.00 / 15.70 / 15.80，像素降 100 倍无单调性</td></tr>
+<tr><td>修正后可用</td><td>同场景 8.96 / 5.62 / 5.96，随负载变化且恒小于 Frame 时间</td></tr>
+<tr><td>帧率仍受 60 限制</td><td>三层限制：<code>rhi.SyncInterval</code> / present mode FIFO / SurfaceFlinger 60Hz</td></tr>
+<tr><td>单次采样噪声大</td><td>4.18~12.33 ms（2.5 倍），必须交替采样 + 多次取均值</td></tr>
+</table></div>
+
+<h2 id="s2">② 默认 GPU Time 与帧率耦合的根因</h2>
+<div class="stage">
+<p><b>取值位置：</b><code>VulkanQuery.cpp:390</code> 的 <code>ReadAndCalculateGPUFrameTime()</code>。</p>
+<pre><code>if (GSupportsTimestampRenderQueries &amp;&amp; FrameTiming)
+{
+    if (GVulkanUseCmdBufferTimingForGPUTime)
+        Delta = CommandBufferManager-&gt;CalculateGPUTime();   // 逐 cmd buffer
+    else
+        Delta = FrameTiming-&gt;GetTiming(false);              // 默认：整帧跨度
+    GGPUFrameTime = Delta / Frequency / SecondsPerCycle;
+}</code></pre>
+<p><code>FrameTiming</code> 在帧首尾各打一个时间戳，<code>GetTiming()</code> 返回两者之差——<b>包含 GPU 在帧内的空闲与等待</b>。所以它必然大于等于真实 GPU 忙时，且随帧率变化。</p>
+<p><b>与 Swappy 无关：</b><code>VulkanAndroidPlatform.cpp:33-37</code> 里确有一段 <code>GGPUFrameTime</code> 的赋值，但只在 Swappy 启用时注入（<code>VulkanAndroidPlatform.cpp:1711-1713</code> 要求 <code>a.UseSwappyForFramePacing != 0</code>）。本项目 DeviceProfile 配的是 <code>0</code>，设备回读 <code>LastSetBy: DeviceProfile</code> 且值为 0，所以走的是 VulkanQuery 这条路径。</p>
+<p><b>旁证：</b><code>RHI.Build.cs:16</code> 定义 <code>RHI_NEW_GPU_PROFILER=0</code>，<code>GPUProfiler.cpp</code> 里基于 <code>FTimestampStream::ComputeUnion</code> 的那套（真正的「忙时并集」算法）在 <code>#else</code> 分支，本 fork 不编译。</p>
+</div>
+<div class="stage">
+<p><b>2.1 为什么它等于「整帧跨度」而不等于 GPU 忙时</b></p>
+<p><code>FrameTiming</code> 每帧只打<b>一对</b>时间戳，不是每个 cmd buffer 一对：start 在 Present 之后写进<b>下一帧第一个</b> active cmd buffer 开头（<code>VulkanRHI.cpp:1273</code>），end 在 Present 之前写进<b>本帧最后一个</b> active cmd buffer 末尾（<code>VulkanRHI.cpp:1263</code>）。</p>
+<p>UE 一帧内会多次调用 <code>PrepareForNewActiveCommandBuffer()</code>：RenderTarget 切换（<code>VulkanRenderTarget.cpp:249/424/522/577</code>）、Barrier（<code>VulkanBarriers.cpp:1562/1575</code>）、Upload（<code>VulkanBuffer.cpp:294</code>）、PipelineState（<code>VulkanPipelineState.cpp:600</code>）。一旦 start 和 end 落在<b>不同</b> cmd buffer，<code>end - start</code> 就把中间的 GPU 排队、等 vblank、等 CPU 提交<b>全部吞进去</b>——这才是「整帧跨度」的根因，而不是简单的帧内空闲。</p>
+<p>对照修正口径：每个 cmd buffer 在 <code>Begin()</code>/<code>End()</code> 各打一对（<code>VulkanCommandBuffer.cpp:323-332</code> / <code>:233-247</code>），<code>CalculateGPUTime()</code> 遍历累加（<code>:776-788</code>），buffer 之间的间隙不计入，所以恢复了对负载的敏感性。</p>
+</div>
+<div class="callout warn">
+<b>2.2 读数可能超过 Frame：阻塞路径多帧累加。</b>默认口径理论上应 ≤ Frame，但实测 SP100 出现 17.00 &gt; 12.76。原因是 <code>GetTiming(false)</code> 两条读取路径的累计方式不同：非阻塞路径（fence 已 signaled）<code>TotalTime = EndTime - StartTime</code> <b>覆盖</b>，只取最新一帧（<code>VulkanUtil.cpp:351</code>）；阻塞路径（GPU 落后、fence 未 signaled）<code>TotalTime += EndTime - StartTime</code> <b>累加</b>（<code>VulkanUtil.cpp:393</code>）。GPU 落后时 CPU 会在 <code>RHIEndFrame</code> 里阻塞等 GPU（<code>VulkanUtil.cpp:357-380</code>），把积压的多帧 query 加总，读数因此可能超过单帧帧耗时——默认口径不仅是「整帧跨度」，<b>上限还可达多帧之和</b>。
+</div>
+<div class="svgbox"><svg viewBox="0 0 1000 260" width="100%" style="max-width:1000px" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="a1" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><path d="M0,0 L9,3.5 L0,7 z" fill="#5aa7ff"/></marker>
+<marker id="a2" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><path d="M0,0 L9,3.5 L0,7 z" fill="#35d0a5"/></marker></defs>
+<g font-family="Segoe UI, sans-serif" font-size="12">
+<rect x="20" y="60" width="130" height="46" rx="7" fill="#1c2540" stroke="#2a3552"/><text x="85" y="88" text-anchor="middle" fill="#dbe4f5">Game Thread</text>
+<rect x="180" y="60" width="140" height="46" rx="7" fill="#1c2540" stroke="#2a3552"/><text x="250" y="88" text-anchor="middle" fill="#dbe4f5">Render Thread</text>
+<rect x="350" y="60" width="130" height="46" rx="7" fill="#1c2540" stroke="#2a3552"/><text x="415" y="88" text-anchor="middle" fill="#dbe4f5">RHI Thread</text>
+<rect x="510" y="60" width="160" height="46" rx="7" fill="#2a1f1f" stroke="#f07c7c"/><text x="590" y="80" text-anchor="middle" fill="#f0b0b0">vkQueuePresentKHR</text><text x="590" y="96" text-anchor="middle" fill="#8b96b5" font-size="10.5">present mode 决定是否等 vblank</text>
+<rect x="700" y="60" width="140" height="46" rx="7" fill="#1c2540" stroke="#2a3552"/><text x="770" y="80" text-anchor="middle" fill="#dbe4f5">SurfaceFlinger</text><text x="770" y="96" text-anchor="middle" fill="#8b96b5" font-size="10.5">合成周期 60Hz</text>
+<rect x="870" y="60" width="110" height="46" rx="7" fill="#1c2540" stroke="#2a3552"/><text x="925" y="88" text-anchor="middle" fill="#dbe4f5">屏幕</text>
+<line x1="150" y1="83" x2="178" y2="83" stroke="#5aa7ff" stroke-width="1.6" marker-end="url(#a1)"/>
+<line x1="320" y1="83" x2="348" y2="83" stroke="#5aa7ff" stroke-width="1.6" marker-end="url(#a1)"/>
+<line x1="480" y1="83" x2="508" y2="83" stroke="#5aa7ff" stroke-width="1.6" marker-end="url(#a1)"/>
+<line x1="670" y1="83" x2="698" y2="83" stroke="#5aa7ff" stroke-width="1.6" marker-end="url(#a1)"/>
+<line x1="840" y1="83" x2="868" y2="83" stroke="#5aa7ff" stroke-width="1.6" marker-end="url(#a1)"/>
+<rect x="290" y="160" width="250" height="66" rx="8" fill="#16281a" stroke="#35d0a5"/>
+<text x="415" y="184" text-anchor="middle" fill="#5fd08a" font-weight="600">GGPUFrameTime 取值点</text>
+<text x="415" y="202" text-anchor="middle" fill="#c9e8cf" font-size="11">ReadAndCalculateGPUFrameTime()</text>
+<text x="415" y="218" text-anchor="middle" fill="#8b96b5" font-size="10.5">VulkanQuery.cpp:390</text>
+<line x1="415" y1="106" x2="415" y2="158" stroke="#35d0a5" stroke-width="1.6" marker-end="url(#a2)"/>
+</g></svg><div class="cap">图 1 · Android 帧链路与 GPU Time 取值点</div></div>
+
+<h2 id="s3">③ 修正：逐命令缓冲区计时</h2>
+<div class="callout good"><b>一行 CVar：</b><code>r.Vulkan.UseCmdBufferTimingForGPUTime 1</code>（<code>ECVF_Default</code>，运行期可设）</div>
+<p>打开后走 <code>VulkanQuery.cpp:399-401</code> 的分支，调用 <code>FVulkanCommandBufferManager::CalculateGPUTime()</code>：遍历池中所有命令缓冲区，累加各自 <code>Timing-&gt;GetTiming()</code>。这是「命令缓冲区实际执行时长之和」，不含帧间空闲。</p>
+<div class="stage"><table>
+<tr><th>SP（渲染比例）</th><th>默认口径 GPU Time</th><th>修正口径 GPU Time</th><th>Frame 时间</th></tr>
+<tr><td class="num">100%</td><td class="num">17.00</td><td class="num"><b>8.96</b></td><td class="num">12.76</td></tr>
+<tr><td class="num">25%</td><td class="num">15.70</td><td class="num"><b>5.62</b></td><td class="num">16.08</td></tr>
+<tr><td class="num">1%</td><td class="num">15.80</td><td class="num"><b>5.96</b></td><td class="num">17.75</td></tr>
+</table></div>
+<div class="svgbox"><svg viewBox="0 0 1000 300" width="100%" style="max-width:1000px" xmlns="http://www.w3.org/2000/svg">
+<g font-family="Segoe UI, sans-serif" font-size="12">
+<text x="20" y="30" fill="#f0b95c" font-weight="600">默认（r.Vulkan.UseCmdBufferTimingForGPUTime=0）</text>
+<line x1="40" y1="60" x2="940" y2="60" stroke="#2a3552" stroke-width="1"/>
+<rect x="40" y="44" width="880" height="32" fill="rgba(240,124,124,.18)" stroke="#f07c7c"/>
+<text x="480" y="65" text-anchor="middle" fill="#f0b0b0">FrameTiming-&gt;GetTiming() = 帧开始 → 帧结束的整帧跨度（含 GPU 空闲）</text>
+<text x="40" y="100" fill="#8b96b5" font-size="11">实测：SP100 / SP25 / SP1 → 17.00 / 15.70 / 15.80 ms（像素降 100 倍，读数几乎不变）</text>
+
+<text x="20" y="150" fill="#5fd08a" font-weight="600">修正（r.Vulkan.UseCmdBufferTimingForGPUTime=1）</text>
+<line x1="40" y1="185" x2="940" y2="185" stroke="#2a3552" stroke-width="1"/>
+<rect x="40" y="169" width="210" height="32" fill="rgba(53,208,165,.18)" stroke="#35d0a5"/>
+<text x="145" y="190" text-anchor="middle" fill="#c9e8cf" font-size="11">cmd buffer A 忙时</text>
+<rect x="330" y="169" width="180" height="32" fill="rgba(53,208,165,.18)" stroke="#35d0a5"/>
+<text x="420" y="190" text-anchor="middle" fill="#c9e8cf" font-size="11">cmd buffer B 忙时</text>
+<rect x="600" y="169" width="120" height="32" fill="rgba(53,208,165,.18)" stroke="#35d0a5"/>
+<text x="660" y="190" text-anchor="middle" fill="#c9e8cf" font-size="11">C 忙时</text>
+<text x="790" y="190" fill="#8b96b5" font-size="11">← 空闲不计入</text>
+<text x="40" y="225" fill="#8b96b5" font-size="11">CalculateGPUTime() 逐命令缓冲区累加时间戳；实测 SP100 / SP25 / SP1 → 8.96 / 5.62 / 5.96 ms（随负载变化，且 &lt; Frame）</text>
+
+<rect x="40" y="245" width="880" height="46" rx="8" fill="#16281a" stroke="#35d0a5"/>
+<text x="480" y="264" text-anchor="middle" fill="#5fd08a" font-weight="600">判据：GPU Time 必须 &lt; Frame 时间；且降低渲染像素时应下降</text>
+<text x="480" y="282" text-anchor="middle" fill="#c9e8cf" font-size="11">两条都满足，才说明这个指标可用于方案对比</text>
+</g></svg><div class="cap">图 2 · 两种计时口径的差异</div></div>
+<p><b>判据（两条都满足才可用）：</b>① GPU Time 小于 Frame 时间；② 降低渲染像素时 GPU Time 应下降。修正口径下 SP100 到 25 下降 3.34ms；默认口径下只动 1.3ms 且方向不稳。</p>
+
+<h2 id="s4">④ 帧率限制的三层</h2>
+<div class="stage">
+<p>即使修好了计时口径，帧率仍被卡在约 60fps。实测逐层排查，三层叠加：</p>
+<table>
+<tr><th>层</th><th>机制</th><th>源码</th><th>能否解除</th></tr>
+<tr><td>① 引擎节流</td><td><code>rhi.SyncInterval</code> 默认 1（每 vblank present）</td><td><code>RHIUtilities.cpp:103</code> / <code>GenericPlatformFramePacer.cpp:7</code></td><td>可设 0，实测 FPS 60.77 到 63.56</td></tr>
+<tr><td>② Vulkan present</td><td>请求 IMMEDIATE 但驱动回退 FIFO</td><td><code>VulkanSwapChain.cpp:436-446</code></td><td>设备只提供 FIFO</td></tr>
+<tr><td>③ 系统合成</td><td>SurfaceFlinger 显示模式锁 60Hz</td><td>设备侧 <code>activeFrameRateMode</code></td><td>需系统高刷设置</td></tr>
+</table>
+<p><b>怎么确认 present mode 实际值：</b>搜日志 <code>Creating new VK swapchain with N, ...</code> 的第一个数字——<code>0=IMMEDIATE / 1=MAILBOX / 2=FIFO</code>。本机实测是 <code>2</code>。注意回退是<b>静默</b>的：<code>VulkanSwapChain.cpp:425</code> 的告警被 <code>UE_CLOG(bFirstTimeLog, ...)</code> 抑制（非 debug 构建 <code>bFirstTimeLog=false</code>）。</p>
+</div>
+<div class="svgbox"><svg viewBox="0 0 1000 300" width="100%" style="max-width:1000px" xmlns="http://www.w3.org/2000/svg">
+<g font-family="Segoe UI, sans-serif" font-size="12">
+<rect x="30" y="20" width="940" height="62" rx="8" fill="#1c2540" stroke="#2a3552"/>
+<text x="50" y="44" fill="#5aa7ff" font-weight="600">① 引擎节流 — rhi.SyncInterval（默认 1）</text>
+<text x="50" y="64" fill="#dbe4f5" font-size="11">RHIUtilities.cpp:103 默认 1 = 每个 vblank present；GenericPlatformFramePacer.cpp:7 换算 FramePace = 最大刷新率 / SyncInterval</text>
+<text x="50" y="78" fill="#8b96b5" font-size="10.5">→ 设 0 可解除（实测同场景 FPS 60.77 → 63.56）</text>
+
+<rect x="30" y="96" width="940" height="72" rx="8" fill="#2a1f1f" stroke="#f07c7c"/>
+<text x="50" y="120" fill="#f0b95c" font-weight="600">② Vulkan present mode — 请求 IMMEDIATE 但回退 FIFO</text>
+<text x="50" y="140" fill="#dbe4f5" font-size="11">VulkanSwapChain.cpp:436-446 按 IMMEDIATE → MAILBOX → FIFO 依次回退；失败路径用 UE_CLOG(bFirstTimeLog) 静默不打印</text>
+<text x="50" y="156" fill="#f0b0b0" font-size="11">日志实测：Creating new VK swapchain with 2, 37, 0, num images 4 → mode=2 即 FIFO（强制等 vblank）</text>
+
+<rect x="30" y="182" width="940" height="72" rx="8" fill="#1c2540" stroke="#2a3552"/>
+<text x="50" y="206" fill="#5aa7ff" font-weight="600">③ 系统显示模式 — SurfaceFlinger 合成周期</text>
+<text x="50" y="226" fill="#dbe4f5" font-size="11">设备支持 60/90/120/144/165/185Hz，但 activeFrameRateMode 实测锁在 60Hz（render: (0.0 60.0)）</text>
+<text x="50" y="242" fill="#8b96b5" font-size="10.5">→ settings put peak_refresh_rate 120 写入成功但未生效；该设备的 cmd display 不支持切换模式</text>
+
+<rect x="30" y="268" width="940" height="24" rx="6" fill="#16281a" stroke="#35d0a5"/>
+<text x="480" y="285" text-anchor="middle" fill="#5fd08a" font-size="11.5">结论：三层叠加后帧率上限 = 60fps；只解 ① 不够，②③ 都需要设备/系统侧配合</text>
+</g></svg><div class="cap">图 3 · 帧率限制的三层来源</div></div>
+
+<h2 id="s5">⑤ 采样方法</h2>
+<div class="stage">
+<p><b>问题：</b>单次 GPU Time 采样在 4.18~12.33 ms 之间跳动（2.5 倍）。原因是大厅的角色动画、后台加载、设备热状态在持续变化。</p>
+<p><b>错误做法：</b>按方案分批采（一个方案采完 10 次再换下一个）——设备状态在批次间漂移，两批数据的中位排序互相矛盾（例：ANF 分批第 2、交替第 5）。</p>
+<p><b>正确做法：交替采样。</b>每轮五个方案各采一次，重复 N 轮。这样每个方案的样本跨越相同时间窗口，抵消漂移。</p>
+<table>
+<tr><th>方法</th><th>样本数/方案</th><th>排序稳定性</th></tr>
+<tr><td>分批发 10 次</td><td>10</td><td>与交替批排序矛盾</td></tr>
+<tr><td>交替 10 轮</td><td>10</td><td>仍不稳（正负 0.5ms）</td></tr>
+<tr><td><b>交替 20 轮 x 2 批</b></td><td><b>40</b></td><td><b>与 stat gpu 交叉验证一致</b></td></tr>
+</table>
+<p><b>其他条件：</b><code>s1.maxfps 0</code> + <code>t.MaxFPS 0</code> + <code>rhi.SyncInterval 0</code>（解帧率）+ <code>showflag.slateui 0</code>（减 CPU 瓶颈）+ 每轮切换后等 3s 稳定。</p>
+</div>
+
+<h2 id="s6">⑥ 校准后的五方案数据</h2>
+<div class="stage"><table>
+<tr><th>方案</th><th>GPU Time 均值（40 次）</th><th>对应 stat gpu pass</th><th>相对 TAA 100%</th></tr>
+<tr><td style="color:#35d0a5;font-weight:700;">SGSR 50%</td><td class="num"><b>7.28 ms</b></td><td>SU 0.33</td><td class="num">-0.96</td></tr>
+<tr><td style="">TAAU 50%</td><td class="num"><b>7.49 ms</b></td><td>TAA 2.14</td><td class="num">-0.75</td></tr>
+<tr><td style="">ASR 50%</td><td class="num"><b>7.92 ms</b></td><td>ArmASR 4.02</td><td class="num">-0.32</td></tr>
+<tr><td style="">ANF 50%</td><td class="num"><b>7.93 ms</b></td><td>ANF 3.31</td><td class="num">-0.31</td></tr>
+<tr><td style="">TAA 100%</td><td class="num"><b>8.24 ms</b></td><td>TAA 0.91</td><td class="num">基准</td></tr>
+
+</table></div>
+<div class="callout good"><b>交叉验证：</b>40 次 GPU Time 排序与 stat gpu 的逐 pass 成本方向一致——
+<code>SGSR SU 0.33 &lt; TAAU 2.14 &lt; ANF 3.31 &lt; ASR 4.02</code>。
+两套完全独立的测量机制（逐 pass 时间戳 vs 逐 cmd buffer 累加）给出同一排序，可作为结论可信的证据。
+<b>ASR 与 ANF 相差 0.01ms，仍不可区分。</b></div>
+<div class="callout warn"><b>可靠性边界：</b>单次波动 3~12ms，40 次均值只能支撑「量级 + 明确的高低位」；
+中间档位的细粒度排序（正负 0.3ms）仍不可信。若要更高精度需 Snapdragon Profiler 或更稳定的场景。</div>
+
+<h2 id="s7">⑦ 附：输出分辨率与 GPU 时间</h2>
+<div class="stage">
+<p>顺带验证了 <code>r.MobileContentScaleFactor</code>（CSF）对 GPU 时间的影响。CSF 语义是「1280x720 的倍数」，<code>AndroidWindowUtils.h:111</code>：</p>
+<pre><code>Height = TruncToInt32(720.f * RequestedContentScaleFactor);   // 横屏短边
+Width  = TruncToInt32(Height * AspectRatio + 0.5f);</code></pre>
+<table>
+<tr><th>配置</th><th>渲染像素</th><th>GPU Time</th></tr>
+<tr><td>CSF=1.5 + SP=100（2136x1080）</td><td class="num">2.31 M</td><td class="num">8.24 ms</td></tr>
+<tr><td>CSF=1.0 + SP=100（1424x720）</td><td class="num">0.92 M</td><td class="num">7.40 ms</td></tr>
+<tr><td>CSF=1.0 + SP=10（451x227）</td><td class="num">0.09 M</td><td class="num">约 5.80 ms</td></tr>
+</table>
+<div class="callout warn"><b>发现：约 5.5ms 是固定开销。</b>像素从 2.31M 降到 0.09M（25 倍），GPU 时间只降 2.44ms。
+说明 UI / 后处理 / 阴影等与渲染分辨率无关的 pass 占了大头，3D 场景渲染只占约三分之一。
+因此「降分辨率省 GPU」的收益远小于直觉。</div>
+<p>这也解释了为什么 <b>TAA 100% @1424x720</b>（7.40ms）和 <b>SGSR 50% @2136x1080</b>（7.28ms）性能几乎持平——
+两者渲染像素接近（0.92M vs 1.07M），而超分方案输出到原生分辨率，画质更好。</p>
+</div>
+
+<h2 id="s8">⑧ Checklist</h2>
+<div class="stage"><table>
+<tr><th>#</th><th>检查项</th><th>命令 / 判据</th></tr>
+<tr><td>1</td><td>已开启逐 cmd buffer 计时</td><td><code>r.Vulkan.UseCmdBufferTimingForGPUTime 1</code></td></tr>
+<tr><td>2</td><td>GPU Time 小于 Frame</td><td>stat unit 面板两行对比</td></tr>
+<tr><td>3</td><td>对负载敏感</td><td>SP 100 到 25，GPU Time 应明显下降</td></tr>
+<tr><td>4</td><td>解帧率</td><td><code>s1.maxfps 0</code> + <code>t.MaxFPS 0</code> + <code>rhi.SyncInterval 0</code></td></tr>
+<tr><td>5</td><td>present mode 实际值</td><td>日志 <code>Creating new VK swapchain with 2,...</code> = FIFO</td></tr>
+<tr><td>6</td><td>交替采样</td><td>每轮五方案各 1 次，共 20 轮</td></tr>
+<tr><td>7</td><td>交叉验证</td><td>与 stat gpu 逐 pass 排序比对</td></tr>
+</table></div>
+
+<h2 id="s9">⑨ 源码索引</h2>
+<div class="stage"><table>
+<tr><th>文件:行</th><th>内容</th></tr>
+<tr><td class="mono">VulkanRHI/Private/VulkanQuery.cpp:390</td><td>ReadAndCalculateGPUFrameTime() 入口</td></tr>
+<tr><td class="mono">VulkanRHI/Private/VulkanQuery.cpp:399-405</td><td>CmdBuffer vs FrameTiming 分支</td></tr>
+<tr><td class="mono">VulkanRHI/Private/VulkanRHI.cpp:1263</td><td>FrameTiming end：Present 前写 end</td></tr>
+<tr><td class="mono">VulkanRHI/Private/VulkanRHI.cpp:1273</td><td>FrameTiming begin：Present 后写进新 active buffer</td></tr>
+<tr><td class="mono">VulkanRHI/Private/VulkanViewport.cpp:1187-1191</td><td>Present 末尾按 HasBegun() 触发 PrepareForNewActiveCommandBuffer</td></tr>
+<tr><td class="mono">VulkanRHI/Private/VulkanCommandBuffer.cpp:323-332</td><td>per-cmdbuffer Timing StartTiming</td></tr>
+<tr><td class="mono">VulkanRHI/Private/VulkanCommandBuffer.cpp:233-247</td><td>per-cmdbuffer Timing EndTiming</td></tr>
+<tr><td class="mono">VulkanRHI/Private/VulkanCommandBuffer.cpp:776-788</td><td>CalculateGPUTime：逐 cmd buffer 累加</td></tr>
+<tr><td class="mono">VulkanRHI/Private/VulkanUtil.cpp:351</td><td>非阻塞读：覆盖赋值（单帧）</td></tr>
+<tr><td class="mono">VulkanRHI/Private/VulkanUtil.cpp:393</td><td>阻塞读：累加赋值（多帧之和）</td></tr>
+<tr><td class="mono">RHI/RHI.Build.cs:16</td><td>RHI_NEW_GPU_PROFILER=0</td></tr>
+<tr><td class="mono">VulkanRHI/Private/Android/VulkanAndroidPlatform.cpp:33-37</td><td>Swappy 回调中的 GGPUFrameTime 赋值</td></tr>
+<tr><td class="mono">VulkanRHI/Private/Android/VulkanAndroidPlatform.cpp:1711-1713</td><td>Swappy 启用条件（需 a.UseSwappyForFramePacing != 0）</td></tr>
+<tr><td class="mono">VulkanRHI/Private/VulkanSwapChain.cpp:436-446</td><td>present mode 回退顺序</td></tr>
+<tr><td class="mono">RHI/Private/RHIUtilities.cpp:103</td><td>rhi.SyncInterval 默认 1</td></tr>
+<tr><td class="mono">ApplicationCore/Private/GenericPlatform/GenericPlatformFramePacer.cpp:7</td><td>GetFramePaceFromSyncInterval()</td></tr>
+<tr><td class="mono">ApplicationCore/Public/Android/AndroidWindowUtils.h:111</td><td>CSF 到 720 基准尺寸换算</td></tr>
+<tr><td class="mono">Engine/Private/SceneView.cpp:1022-1031</td><td>TemporalUpscale 路径判定（依赖 r.TemporalAA.Upsampling）</td></tr>
+<tr><td class="mono">Engine/Plugins/ArmASR/Source/ArmASR/Private/ArmASR.cpp:884</td><td>ASR 注册条件（PrimaryScreenPercentageMethod == TemporalUpscale）</td></tr>
+</table></div>
+
+<div class="sub" style="margin-top:40px">生成于 2026-11-24 · 数据来源：本次 session 的实机采集（荣耀 BRM-AN00 / S1Game Development / Vulkan）</div>
+</div></body></html>
