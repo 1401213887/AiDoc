@@ -1,0 +1,499 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src 'none'; script-src 'none'; object-src 'none'; base-uri 'none'"><title>移动端场景生产Agent_独立客户端开发方案_v1.0_20261129</title><style>
+:root{--ink:#17283c;--muted:#53677e;--line:#dce4ee;--blue:#1859a1;--paper:#fff;--soft:#f3f6fa;--green:#18604c}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:22px}body{margin:0;background:#edf2f7;color:var(--ink);font:15px/1.85 "Microsoft YaHei","Segoe UI",Arial,sans-serif}a{color:var(--blue);text-decoration:none;overflow-wrap:anywhere}a:hover{text-decoration:underline}.layout{max-width:1510px;margin:auto;display:grid;grid-template-columns:255px minmax(0,1fr);gap:26px;padding:28px 24px}.sidebar{position:sticky;top:20px;max-height:calc(100vh - 40px);overflow:auto;align-self:start;background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px 16px}.sidebar h2{font-size:14px;margin:0 0 12px}.sidebar a{display:block;font-size:12px;line-height:1.65;padding:6px 8px;border-radius:5px;color:#38516f}.sidebar a:hover{background:#eef4ff}.sidebar .top{margin-top:12px;border-top:1px solid var(--line);padding-top:12px;font-size:11px;color:var(--muted)}main{min-width:0}.doc-title{background:#fff;padding:34px 36px;border:1px solid var(--line);border-radius:12px;margin-bottom:22px;border-top:5px solid #245e9c}.eyebrow{font-size:11px;color:var(--blue);letter-spacing:1.8px}h1{font-size:30px;line-height:1.42;margin:12px 0 10px;font-weight:650}.subtitle{font-size:15px;color:var(--muted)}.badges{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}.badges span{background:#eef4ff;color:#245b94;font-size:12px;padding:3px 10px;border-radius:5px}.chapter,.architecture{background:#fff;border:1px solid var(--line);border-radius:12px;padding:26px 32px;margin:22px 0}.chapter h2,.architecture h2{font-size:23px;line-height:1.45;color:#12385f;border-bottom:1px solid var(--line);padding-bottom:12px;margin:0 0 18px}h3{font-size:18px;margin:28px 0 12px;color:#184874}h4{font-size:16px;margin:24px 0 10px}p{margin:12px 0}strong{font-weight:650}blockquote{border-left:4px solid #6f9cc8;background:#f5f8fc;padding:14px 20px;color:#38516f;margin:18px 0}.table-wrap{max-width:100%;overflow:auto;border:1px solid var(--line);border-radius:7px;margin:17px 0}table{border-collapse:collapse;width:100%;font-size:13px;line-height:1.7}th,td{text-align:left;vertical-align:top;padding:11px 13px;border-bottom:1px solid var(--line);min-width:90px;overflow-wrap:anywhere}th{background:#eef3f9;color:#234668;font-weight:650}tbody tr:nth-child(even){background:#fafcfe}tbody tr:last-child td{border-bottom:none}code{font:12px/1.7 Consolas,"Cascadia Code",monospace;background:#f1f4f8;padding:2px 4px;border-radius:3px;overflow-wrap:anywhere}.code-block{border:1px solid var(--line);border-radius:8px;margin:18px 0;overflow:hidden;background:#f7f9fc}.code-label{padding:5px 14px;background:#edf2f8;color:var(--muted);font-size:11px;border-bottom:1px solid var(--line)}pre{margin:0;padding:17px 18px;overflow:auto;line-height:1.7}pre code{font-size:12px;padding:0;background:none;border:0;white-space:pre;overflow-wrap:normal}ul,ol{padding-left:25px}li{margin:7px 0}.citation{font-size:12px}svg{width:100%;height:auto;display:block}.footer{font-size:12px;color:var(--muted);padding:20px 12px 40px;text-align:center}.validation{padding:15px 20px;border:1px solid #b8d9c8;border-radius:8px;background:#eff8f3;color:#24523f;font-size:13px;margin:20px 0}.architecture p{color:var(--muted);font-size:13px}
+@media(max-width:1050px){.layout{grid-template-columns:210px minmax(0,1fr);gap:15px;padding:18px 12px}.chapter,.architecture{padding:22px}.doc-title{padding:28px}.sidebar{padding:14px 10px}h1{font-size:27px}}
+@media(max-width:780px){.layout{display:block;padding:10px}.sidebar{position:static;max-height:245px;margin-bottom:16px}.doc-title,.chapter,.architecture{padding:20px 17px}h1{font-size:24px}.chapter h2{font-size:20px}body{font-size:14px}th,td{padding:9px 10px}}
+@media print{body{background:#fff;font-size:10pt}.layout{display:block;padding:0;max-width:none}.sidebar{display:none}.chapter,.architecture,.doc-title{border:0;border-radius:0;padding:10pt 0;margin:12pt 0}.chapter h2{break-after:avoid}h3{break-after:avoid}.table-wrap{overflow:visible;border:0}table{font-size:8.3pt}tr{break-inside:avoid}pre{white-space:pre-wrap;overflow:visible}pre code{white-space:pre-wrap;font-size:8pt}a{color:#183c65}.footer{padding:10pt}.architecture{break-inside:avoid}}
+</style></head><body><div class="layout"><aside class="sidebar"><h2>开发规格目录</h2><a href="#section-2">0. 决策摘要</a><a href="#section-4">1. 产品目标、用户体验与范围</a><a href="#section-9">2. 已有基础与差距</a><a href="#section-13">3. 技术选型与进程架构</a><a href="#section-18">4. 软件交付形态与同事接入</a><a href="#section-21">5. UI 页面与交互规格</a><a href="#section-25">6. 配置、身份与能力发现</a><a href="#section-29">7. UE 桥接协议与受控执行</a><a href="#section-36">8. 任务状态、持久化与恢复</a><a href="#section-43">9. 分组试删与必要回补：业务算法</a><a href="#section-52">10. 捕获、度量与质量裁决</a><a href="#section-56">11. 模型 API 与 Agent 运行时</a><a href="#section-62">12. 后续资产加工与永久应用</a><a href="#section-65">13. 安全与隐私威胁模型</a><a href="#section-66">14. 性能、资源与可观测性</a><a href="#section-70">15. 开发目录与模块接口</a><a href="#section-71">16. 开发实施顺序与完成标准</a><a href="#section-75">17. 测试与验收矩阵</a><a href="#section-78">18. 分发、升级与维护</a><a href="#section-79">19. 风险、待决事项与开工条件</a><a href="#section-80">20. 开发前必须统一的结论</a><a href="#section-81">附录 A. 已存在并需逐项验证的复用文件</a><a href="#section-82">附录 B. 官方资料与查证边界</a><a href="#section-83">附录 C. 本次文档交付与未执行事项</a><div class="top">v1.0 · 设计交付<br>先安全闭环，再扩大生产范围</div></aside><main><div class="doc-title"><span class="eyebrow">MSA · DEVELOPMENT SPECIFICATION</span><h1>移动端场景生产 Agent：独立客户端开发方案</h1><p class="subtitle">独立 Windows 客户端 · 可配置模型 API · 可追溯、可恢复的场景生产</p><div class="badges"><span>设计 v1.0</span><span>2026-11-29</span><span>尚未实现软件</span></div></div>
+<blockquote>版本：v1.0 / 2026-11-29<br>文档性质：开发规格与实施方案，不是软件已完成声明<br>初始适配：Windows x64、GR UE5.5.4 分支、NeoRing；Android Mobile Preview 作为画面检查环境<br>拟用产品代号：Mobile Scene Agent（MSA，名称待确认）<br>核心目标：同事安装后配置工程与模型服务即可执行经过验证的流程，不需要重新调教提示词或手动组合技能。</blockquote>
+<section class="architecture" aria-labelledby="architecture-title"><h2 id="architecture-title">系统边界一览</h2><p>界面、AI 决策与引擎执行分离；只有受控命令可以修改当前试验，模型建议不等于执行授权。</p><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 320" role="img" aria-label="客户端、控制器、AI服务、图像worker及UE桥接架构"><defs><marker id="arch-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#64748b" stroke-width="1.5"/></marker></defs><g font-family="Microsoft YaHei,Segoe UI,sans-serif" font-size="15" fill="#1e293b"><rect x="20" y="32" width="240" height="68" rx="10" fill="#eef4ff" stroke="#abc5e9"/><text x="140" y="58" text-anchor="middle">PySide6 桌面界面</text><text x="140" y="82" text-anchor="middle" font-size="12">选择工程 / 任务 / 前后对照</text><path d="M260 66H339" fill="none" stroke="#64748b" marker-end="url(#arch-arrow)"/><rect x="347" y="32" width="260" height="68" rx="10" fill="#eaf5ef" stroke="#a5cdb8"/><text x="477" y="58" text-anchor="middle">Python Controller</text><text x="477" y="82" text-anchor="middle" font-size="12">唯一调度者 / 策略 / SQLite</text><path d="M615 66H695" fill="none" stroke="#64748b" marker-start="url(#arch-arrow)" marker-end="url(#arch-arrow)"/><rect x="703" y="32" width="237" height="68" rx="10" fill="#f7f8fa" stroke="#cbd5e1"/><text x="821" y="58" text-anchor="middle">获准模型 API</text><text x="821" y="82" text-anchor="middle" font-size="12">多模态判断 / 结构化提议</text><path d="M477 100V185" fill="none" stroke="#64748b" marker-end="url(#arch-arrow)"/><text x="492" y="151" font-size="12" fill="#53657a">命名管道 · 身份 / 授权 / 租约</text><rect x="347" y="195" width="260" height="72" rx="10" fill="#eef4ff" stroke="#abc5e9"/><text x="477" y="222" text-anchor="middle">UE EditorOnly 安全桥</text><text x="477" y="246" text-anchor="middle" font-size="12">固定命令 / Tick / 快照与恢复</text><path d="M347 231H268" fill="none" stroke="#64748b" marker-end="url(#arch-arrow)"/><rect x="20" y="195" width="240" height="72" rx="10" fill="#f7f8fa" stroke="#cbd5e1"/><text x="140" y="222" text-anchor="middle">同事本地 UE 工程</text><text x="140" y="246" text-anchor="middle" font-size="12">v0.1 不保存源场景</text><text x="810" y="159" text-anchor="middle" font-size="12" fill="#64748b">模型无直接引擎写权</text><rect x="703" y="195" width="237" height="72" rx="10" fill="#f7f8fa" stroke="#cbd5e1"/><text x="821" y="222" text-anchor="middle">本地图像 Worker 与证据</text><text x="821" y="246" text-anchor="middle" font-size="12">无引擎写权 / 无模型凭据</text><path d="M588 100V133H821V187" fill="none" stroke="#64748b" marker-end="url(#arch-arrow)"/><text x="477" y="300" text-anchor="middle" font-size="12" fill="#64748b">拟议架构；不依赖 WorkBuddy 运行时，不把旧任意 Python 通道当生产权限边界</text></g></svg></section><div class="validation">文档校验：18 个既有文件引用已逐项确认；JSON 示例可解析、SQL 片段可建表、Python 示例仅检查语法；42 项拟验收测试。以上不代表客户端或协议已实现。</div><section class="chapter" id="section-2">
+<h2 id="section-2-heading">0. 决策摘要</h2>
+<p><strong>建议第一版采用 PySide6 原生 Windows 客户端 + 独立 Python 控制进程 + 图像分析 worker + UE EditorOnly C++ 安全桥。</strong>模型服务走团队批准的 API；任务状态、证据与配方保存在本机。不依赖 WorkBuddy/TClaude 的运行时、个人目录或当前聊天记录。</p>
+<p>对外交付的是可安装的软件和适配指定引擎的插件，对内复用现有编辑器操作、真实试改和资产加工逻辑。不是把一份 Skill 文本改名成 Agent，也不是把原型脚本打包为 EXE 后宣布生产可用。</p>
+<div class="table-wrap"><table><thead><tr><th>决策项</th><th>本方案选择</th><th>原因与限制</th></tr></thead><tbody><tr><td>首版主业务</td><td>装饰物分组、有效观察、试删、语义审查、必要回补、复验、恢复</td><td>已有真实实验依据；比同时做完整资产生产线更容易交付可靠闭环</td></tr><tr><td>GUI</td><td>PySide6 + Qt Widgets</td><td>与既有 Python 逻辑衔接，原生表格/图像对照足够；先不引入浏览器内核</td></tr><tr><td>运行时</td><td>单一 Python controller，UI/图像处理分进程</td><td>统一业务状态，避免界面阻塞；分进程本身不等于安全沙箱</td></tr><tr><td>引擎写入</td><td>新增固定命令的 EditorOnly 桥接插件</td><td>现有任意 Python/控制台执行通道不能作为同事版的安全边界</td></tr><tr><td>通信</td><td>Windows 本地命名管道 + 显式 framing + 严格 Schema</td><td>默认不监听网络；自有协议，不冒称 MCP 标准协议</td></tr><tr><td>AI 使用方式</td><td>模型只返回结构化建议和证据引用</td><td>确定性控制器决定能否执行；模型不能直接提供代码或任意文件路径</td></tr><tr><td>持久化</td><td>本地 SQLite + 内容寻址证据文件</td><td>无需新建云数据库；在线模型调用不等于资产必须托管云端</td></tr><tr><td>首版写策略</td><td>review_only；瞬态试验后恢复，不保存源地图</td><td>永久应用、资源重制、Cook/真机为后续里程碑</td></tr><tr><td>复用策略</td><td>受审查的执行库统一维护、版本固定</td><td>迁移代码和经验，不复制个人 Skill 安装目录或历史对话</td></tr></tbody></table></div>
+<p><strong>交付优先级：先保证不会操作错工程、不会把黑图当通过、不会损坏用户现场，再追求自动化覆盖率。</strong></p>
+<h3 id="section-3-heading">0.1 状态标识约定</h3>
+<ul><li><strong>已核实</strong>：本地文件、源码或既有实验产物中可验证的事实。</li><li><strong>拟实现</strong>：本文件设计的新模块、接口、目录、协议和 UI；目前不存在可交付实现。</li><li><strong>待确认</strong>：团队配置、服务供应商、部署许可或实测指标尚未确定，不填造数值。</li><li>本文示例 ID、协议参数和目录名是设计样例，不是实际可直接调用的引擎 API。数值型初始限额均标为建议配置，不是性能测量结果。</li></ul>
+</section>
+<section class="chapter" id="section-4">
+<h2 id="section-4-heading">1. 产品目标、用户体验与范围</h2>
+<h3 id="section-5-heading">1.1 目标用户与典型任务</h3>
+<p>目标用户是同一项目的关卡、美术技术、引擎和性能同事。用户不需要理解每个脚本的调用顺序，但必须拥有工程与资产的合法访问权限，并知道本次优化的业务目标。</p>
+<p>典型输入：</p>
+<blockquote>对当前选定区域做移动端装饰物筛选。保留道路标识、主要地标、通路和玩法相关对象；允许试减重复填充内容。先生成候选预览，不覆盖原场景。</blockquote>
+<p>典型输出：</p>
+<ol><li>确切候选组及成员身份，不是“建议少放点草”。</li><li>已观察、未观察、受保护、可继续试减和需低成本替代的分类清单。</li><li>原版、整组试删、回补修订版、恢复版的同条件证据。</li><li>可重放的 recipe；标记适用源版本、环境和证据边界。</li><li>原编辑器状态恢复证明；失败时提供未恢复清单，不伪报成功。</li></ol>
+<h3 id="section-6-heading">1.2 产品阶段</h3>
+<div class="table-wrap"><table><thead><tr><th>版本阶段</th><th>可交付能力</th><th>明确不包含</th></tr></thead><tbody><tr><td>v0.1：首个独立闭环</td><td>连接已经启动的编辑器；处理已加载且干净的有限区域；静态装饰分组与试删回补；模型 API 配置；对照审查；恢复；本地安装包</td><td>自动整图加载、自动进入/退出 LI、永久删除、写标签、P4 写操作、减面/UV、移动打包</td></tr><tr><td>v0.2：场景覆盖扩大</td><td>明确适配的 WP/LI 帧驱动调度；实例上下文覆盖；加载句柄所有权；多区域断点续跑；灯光/粒子等单独验证策略</td><td>未适配引擎一键通用；任意蓝图逻辑安全推断；全图自动放行</td></tr><tr><td>v0.3：受控资产生产</td><td>经批准的独立候选资产根；模型/UV/材质加工模块；受控应用配方；项目独立工作区/P4 专用变更集</td><td>未经验证的共享 LI 克隆、原始资源批量覆盖、自动提交</td></tr><tr><td>v0.4：移动交付闭环</td><td>正确 Cook、安装、固定路线、真机性能与功能回归；可玩移动候选包</td><td>根据预览像素差直接宣布 FPS 或内存收益</td></tr></tbody></table></div>
+<p>v0.1 是可以给同事试用的审查工具，不冒称完整移动场景生产线已经交付。后续模块共用相同的任务、权限和证据框架，避免重新开发客户端。</p>
+<h3 id="section-7-heading">1.3 v0.1 支持范围</h3>
+<ul><li>只操作用户明确选择的工程、世界和已加载区域。</li><li>支持已完成身份解析与状态往返测试的普通静态 Actor。脚本驱动、交互、可破坏、动态附件和未知类默认保护。</li><li>当前已打开的 LI 可以只作为现有上下文读取和瞬态检查，但 v0.1 不调用 LI Edit/Commit，不跨到另一个编辑会话。</li><li>初版只允许 review-only 操作：读取、受控相机、临时显隐、捕获和恢复。使用目标状态设置，不用 toggle。</li><li>不自动启动、重启、编译或杀死编辑器；这些是后续显式操作，不能作为“连接失败”的隐式修复。</li><li>不新增服务端账号体系、资产云盘、向量数据库或训练模型；模型接入由获准的现有 API 提供。</li></ul>
+<h3 id="section-8-heading">1.4 不依赖反复调教的定义</h3>
+<ul><li>同事只确认工程配置与本次目标，不修改 Agent 系统提示词或脚本。</li><li>业务规则、失败案例、Schema、评审问题和恢复逻辑随版本交付。</li><li>换一台电脑后只需重新定位工程、连接编辑器、配置凭据；不能依赖开发者用户名、固定盘符、个人记忆或聊天内容。</li><li>换模型、引擎分支或主要规则版本必须重新执行兼容/回归测试，不自动继承旧版的质量结论。</li></ul>
+</section>
+<section class="chapter" id="section-9">
+<h2 id="section-9-heading">2. 已有基础与差距</h2>
+<h3 id="section-10-heading">2.1 已核实的实验基础</h3>
+<div class="table-wrap"><table><thead><tr><th>事实</th><th>依据</th><th>不能据此推出的结论</th></tr></thead><tbody><tr><td>POI8 原始测试范围 2,045 个 Actor，其中 VisualGrid 771 个</td><td>11-28 语义试验记录</td><td>不是 NeoRing 全图最新统计</td></tr><tr><td>保留道路表面件组 4 个、隐藏其余 767 个，在三个机位保住了所测道路线索</td><td><code>semantic_review.json</code></td><td>767 个对象并未逐个获得充分可见性与玩法验收</td></tr><tr><td>道路标线/文字丢失时，两个机位没有出现超过诊断阈值的深度后退像素</td><td>同上</td><td>“无明显镂空”不等于语义不变</td></tr><tr><td>模型实验完成 10 类样本、33 个变体、70 组对照，其中 10 组被排除</td><td><code>verification.json</code></td><td>排除黑图/遮挡后不能把剩余数量直接当“通过率”</td></tr><tr><td>141 个预先记录的源 uasset 哈希一致，编辑器最终恢复；130 个新增 opened 项均在实验目录</td><td>同上</td><td>不是全工程文件或所有 sidecar 的字节验证；也不是“没有 P4 变化”</td></tr><tr><td>既有脚本有真实遍历、显隐、场景捕获、QEM/xatlas、导入和检查逻辑</td><td>附录 A</td><td>原型仍有硬编码、状态和安全问题，不能原样发给同事</td></tr></tbody></table></div>
+<p>历史数据只作为设计依据。客户端每次运行重新读现场，不把上述数字作为阈值、当前场景数量或性能预算。</p>
+<h3 id="section-11-heading">2.2 复用分层</h3>
+<div class="table-wrap"><table><thead><tr><th>现有来源</th><th>复用内容</th><th>必须重构/补强</th></tr></thead><tbody><tr><td><code>scene_traverse.py</code></td><td>WP busy 门禁、world/LI 分轨、Tick 状态机、失败记录</td><td>个人 P4/路径、全局状态、单实例视觉结果复用、异常恢复、进入/丢弃既有 LI 的行为；不能直接把 <code>dry_run</code> 当完整只读模式</td></tr><tr><td><code>actor_capture.py</code></td><td>目标包定位、包围盒取景、隔离/上下文分离</td><td>真实相机 FOV/aspect；目标原隐藏状态、相机/选择恢复；禁止全局恢复破坏用户隐藏设置</td></tr><tr><td><code>verify_capture.py</code></td><td>离线差分、bbox/质心、图像一致性检查</td><td>将 CLI 与库分离；不得把差异 bbox 当真实分割；修正参数与硬编码判据不一致</td></tr><tr><td><code>impact_probe.py</code></td><td>多视角结果汇总</td><td>缺值不再置零；失败/未见目标不放行；删除语义不由像素比例推导</td></tr><tr><td><code>semantic_probe.py</code></td><td>分组、环境指纹、A0/A/B0/B/R、浮点线性深度、恢复清单</td><td>去除 NeoRing/个人路径；捕获改异步状态机；恢复逐项隔离异常；只拥有自身临时对象</td></tr><tr><td><code>mesh_uv_pipeline.py</code></td><td>源只读、输出白名单、减面/展开/烘焙与 roundtrip</td><td>后续模块化；材质逐三角形映射、场景覆盖材质、目标子部件预算、资产写入事务</td></tr><tr><td><code>compare_meshes.py</code> / <code>run_mesh_queue.py</code></td><td>固定条件对比、实例材质映射、单写队列</td><td>长同步步骤、全局模块名、进程重启/租约/UNKNOWN、目标真的可见、异常结束统一恢复</td></tr></tbody></table></div>
+<p>公共执行库只维护一份源码。旧 Skill 后续通过薄包装调用该库，独立客户端调用同一库；两者都锁定版本，不维护两份逐渐分叉的逻辑。本轮文档不修改任何现有 Skill。</p>
+<h3 id="section-12-heading">2.3 旧桥接为何不能直接成为产品安全层</h3>
+<p>已读源码：</p>
+<ul><li><code>MCPServerRunnable.cpp:67-121</code>：当前接收路径把一次 <code>Recv</code> 当一个 JSON 消息，没有可靠的半包/粘包重组；8192 字节缓冲末尾写入存在边界风险。</li><li><code>MCPSettings.h:17-31</code>：源码默认绑定 <code>0.0.0.0</code>，自动启动；这是源码默认值，不是本轮对机器实时监听状态的断言。</li><li><code>UnrealMCPLevelCommands.cpp:509-638</code>：可执行任意 <code>code</code> 或 <code>file</code>；外层成功不等于脚本成功，需要看内部错误状态。</li><li><code>UnrealMCPBridge.cpp:230-235,481</code>：派发 GameThread 后同步 <code>Future.Get()</code>；未形成可查询、可取消和可去重的操作任务。</li></ul>
+<p>因此：可以复用既有 handler 中经审查的引擎操作逻辑，但产品不依赖“不向模型展示危险命令”这种软限制。<strong>交付版本须从服务端关闭任意 Python、任意控制台和任意文件执行入口。</strong>开发者调试连接可以继续存在于自己的受控环境，但同事版生产模式检测到不受控写入口时应拒绝运行或要求显式隔离，不能假装新桥接的锁能约束旧通道。</p>
+</section>
+<section class="chapter" id="section-13">
+<h2 id="section-13-heading">3. 技术选型与进程架构</h2>
+<h3 id="section-14-heading">3.1 技术栈比较</h3>
+<div class="table-wrap"><table><thead><tr><th>方案</th><th>优点</th><th>代价</th><th>本项目判断</th></tr></thead><tbody><tr><td>PySide6 + Python</td><td>复用 Python 图像/业务逻辑；类型模型、状态机和测试单栈；无需重建网页式控制面</td><td>桌面打包、Qt 许可核查和图像控件仍需工程投入</td><td><strong>首选</strong></td></tr><tr><td>Electron + React + TypeScript + Python</td><td>对复杂交互、前端团队、网页报表整合友好</td><td>TS/Python 协议维护、伴随进程、浏览器权限与 IPC 安全成本</td><td>若团队已有成熟 Electron 基础可替换 UI，不重写核心</td></tr><tr><td>Tauri + 前端 + Rust/Python</td><td>可以设计较薄桌面壳</td><td>引入 Rust 与多栈，对当前 Python 原型没有直接减项</td><td>不作为首版前置</td></tr><tr><td>纯 UE 面板</td><td>用户不用离开编辑器</td><td>Agent 生命周期受 UE 崩溃/重启影响；模型请求/任务库不宜占游戏线程</td><td>后续作为薄入口，共用独立 controller</td></tr></tbody></table></div>
+<p>首版使用 Qt Widgets：原生树表、任务列表、图像对照、自定义 QGraphicsView/QPainter 局部标注。不嵌入任意网页或远程脚本。导出的 HTML 报告可交由系统浏览器查看，报告加载不获得客户端执行权限。</p>
+<h3 id="section-15-heading">3.2 版本选择策略</h3>
+<ul><li>Python 3.13 系列可作为开发候选；发布版本在 M0 完成 PySide6、Numpy、Pillow、模型网络库与打包兼容验证后锁定。不能把本机现有 Python 版本当所有同事的环境要求。</li><li>Python 运行时和依赖随安装包交付；不要求同事安装 Python、pip、Node 或 WorkBuddy。</li><li>UE 内置 Python 与外部 Python 分离，不能混用二进制 wheel。UE 侧尽量只保留标准库和 <code>unreal</code>；图像统计移到外部 worker。</li><li>使用 lockfile、依赖散列、SBOM、安装包散列、引擎构建指纹；运行时不执行在线 <code>pip install</code> 修复。</li><li>Qt 社区/商业许可和具体模块分发义务交由团队在发布前确认。本方案不是法律合规承诺。<a class="citation" href="#reference-w1">[W1]</a><a class="citation" href="#reference-w2">[W2]</a></li></ul>
+<h3 id="section-16-heading">3.3 进程模型</h3>
+<div class="code-block"><div class="code-label">text</div><pre><code>MSA.Desktop.exe（PySide6 UI；不持有 UE 写命令接口）
+   │ 受控本地 IPC：业务请求、事件、只读预览
+   ▼
+MSA.Controller.exe（唯一调度者、唯一任务数据库写者）
+   ├── ModelAdapter ── TLS ── 获准模型服务/公司网关
+   ├── EvidenceWorker ── 只处理指定文件与只写任务产物
+   ├── SQLite / recipe / evidence / audit
+   └── UeBridgeClient ── 本地命名管道 ── UE EditorOnly Bridge
+                                             ├── 身份与权限门禁
+                                             ├── 短步骤 Tick 队列
+                                             ├── 快照/恢复/操作日志
+                                             └── GR 适配能力与受审查函数</code></pre></div>
+<ul><li>不安装常驻 Windows 系统服务，不需要管理员权限运行常规任务。</li><li>UI 关闭默认触发安全暂停请求；不是直接杀 controller/UE。高级“继续后台任务”功能延后，避免第一版语义不清。</li><li>controller 意外退出时由 UE 桥看门狗处理租约过期和恢复；UI 不承担唯一恢复责任。</li><li>worker 通过 Windows Job Object 控制内存/子进程生命周期。其文件目录限制首先是程序策略；未经受限令牌/AppContainer 等实际隔离验收，不能称为 OS 沙箱。</li><li>图像 worker 不接收模型凭据、引擎写管道句柄或 P4 凭据，禁止执行图片/JSON 内的脚本。</li></ul>
+<h3 id="section-17-heading">3.4 核心组件职责</h3>
+<div class="table-wrap"><table><thead><tr><th>模块（拟实现）</th><th>输入</th><th>输出</th><th>不负责</th></tr></thead><tbody><tr><td>ProjectResolver</td><td>用户选择的 uproject、可选引擎路径</td><td>工程身份、适配配置、能力矩阵</td><td>扫描整个电脑找工程、猜默认目录</td></tr><tr><td>SessionController</td><td>任务规格、桥握手、状态库</td><td>受控状态迁移与任务事件</td><td>任意执行模型代码</td></tr><tr><td>SceneInventory</td><td>已授权范围与能力集合</td><td>Actor/实例/依赖的结构化清单</td><td>用 label 唯一定位</td></tr><tr><td>GroupPlanner</td><td>清单、空间邻接、语义基线</td><td>分组 proposal、保护/未知项</td><td>直接改场景</td></tr><tr><td>ViewPlanner</td><td>组包围盒、可达/可见证据</td><td>候选机位及下一次观察优先级</td><td>从无碰撞射线推导真实可见</td></tr><tr><td>TrialExecutor</td><td>已通过策略检查的 trial</td><td>A/B/R、状态和操作日志</td><td>直接给“可删”结论</td></tr><tr><td>SemanticReviewer</td><td>匿名化对照、语义条目、证据有效性</td><td>特征损失、证据位置、争议</td><td>代替碰撞/导航和真机测试</td></tr><tr><td>AddBackSearch</td><td>被破坏特征、组和试验历史</td><td>回补候选与下一轮试验</td><td>宣称全局最小保留集</td></tr><tr><td>PolicyEngine</td><td>身份、约束、证据、预算</td><td>allow/block/review/insufficient</td><td>用模型 confidence 覆盖硬约束</td></tr><tr><td>ArtifactStore</td><td>只写任务根的产物</td><td>原子提交、hash、索引与导出</td><td>默认上传全部工程或自动删历史</td></tr></tbody></table></div>
+</section>
+<section class="chapter" id="section-18">
+<h2 id="section-18-heading">4. 软件交付形态与同事接入</h2>
+<h3 id="section-19-heading">4.1 交付包</h3>
+<p>拟交付文件，不表示现在已生成：</p>
+<ul><li><code>MobileSceneAgentSetup-x64.exe</code> 或团队标准 MSI：客户端、controller、worker、固定版本规则包。</li><li><code>MSABridge-GR-&lt;build-fingerprint&gt;.zip</code>：EditorOnly 插件二进制与符号/来源说明；与引擎 ABI 匹配。</li><li><code>profiles/gr-neoring.json</code>：不含密钥、个人盘符或用户工作区名的工程适配模板。</li><li><code>release-manifest.json</code>、依赖许可清单、SBOM、升级与恢复说明、回归测试结果。</li><li>给维护者的源代码与测试；给使用者的短操作指南，不要求读开发 SOP。</li></ul>
+<p>UI 安装与 UE 插件安装是两个边界。插件部署必须明确提示修改哪些工程文件、是否需要编译/重启，不能在用户工作中自动替换正在加载的 DLL。</p>
+<h3 id="section-20-heading">4.2 首次使用步骤</h3>
+<ol><li>安装客户端，选择工程的 <code>.uproject</code>；自动解析可验证的引擎位置，失败才请求用户补充。</li><li>选择适配配置。检查插件、引擎构建指纹、协议和能力，不兼容时只允许只读模式。</li><li>在 UE 本机配对界面确认客户端和目标工程；一次配对不等于永久开放任意写操作。</li><li>配置获准模型地址/认证，执行不包含项目内容的能力探测，再经批准执行项目校准样例。</li><li>选择区域、保护约束与运行模式，查看将发送给模型的数据类型，然后启动。</li></ol>
+<p>换电脑只重新定位路径与授权；换引擎或模型才需要兼容校验。不拷贝开发者个人目录，不共享密钥。</p>
+</section>
+<section class="chapter" id="section-21">
+<h2 id="section-21-heading">5. UI 页面与交互规格</h2>
+<h3 id="section-22-heading">5.1 五个主要页面</h3>
+<div class="table-wrap"><table><thead><tr><th>页面</th><th>关键字段/控件</th><th>必须体现的状态</th></tr></thead><tbody><tr><td>工程与连接</td><td>uproject、引擎指纹、UE PID/世界、插件版本、预览平台/DP、只读/生产模式</td><td>未连接、协议不兼容、已有任务占用、场景脏、加载忙、可执行</td></tr><tr><td>新建任务</td><td>范围、候选规则、语义保护项、对象类型、模型服务、预算、review_only</td><td>保护/未知项不能被降低到候选；范围和发送策略清晰可见</td></tr><tr><td>任务运行</td><td>当前阶段、已覆盖组、尚未覆盖、当前 UE 操作、请求成本、暂停/取消</td><td>UE 仍在执行与网络无响应分开；UNKNOWN 不显示为失败已回滚</td></tr><tr><td>证据与审查</td><td>A/B/R 滑块、像素/深度辅助、目标可见标记、局部框、特征损失、回补历史</td><td>原版/候选标签明确；黑图/过渡帧/遮挡显示无效；不以绿灯掩盖未知</td></tr><tr><td>配方与交付</td><td>保留/试减/替代/未知清单、版本指纹、导出、回放、后续应用资格</td><td>v0.1“保存配方”不是“保存地图”；未实现功能禁用并解释</td></tr></tbody></table></div>
+<h3 id="section-23-heading">5.2 状态呈现原则</h3>
+<ul><li>进度分母未知时显示“已完成 6 组，仍有待覆盖组”，不用虚构 70% 总完成度。</li><li>前后对照来自同一试验配对；环境不一致时不能左右叠图假装可比。</li><li>原始证据保持原分辨率；预览缩略图明确标示。曝光增强只用于独立辅助图，不替换原始证据。</li><li>选择对象先显示稳定身份、所属实例链、来源包和高亮范围；名称相同不能默认为同一个对象。</li><li>用户手动反馈可以形成规则候选，但不能即时改全局策略；进入版本化规则更新并跑回归。</li></ul>
+<h3 id="section-24-heading">5.3 主要按钮语义</h3>
+<div class="table-wrap"><table><thead><tr><th>按钮</th><th>行为</th></tr></thead><tbody><tr><td>开始审查</td><td>冻结任务规格与源指纹，完成前置检查后才取得写租约</td></tr><tr><td>暂停</td><td>停止发起新试验，当前步骤到安全边界，恢复现场、核验并释放租约后才标为已暂停</td></tr><tr><td>取消</td><td>停止新操作，查询在途状态并恢复；恢复失败显示“待人工恢复”，不是“已取消”</td></tr><tr><td>预览配方</td><td>重新检查源/范围/版本，仅临时应用已列明动作；结束必须恢复</td></tr><tr><td>保存配方</td><td>保存本地 recipe 和证据引用；不保存源关卡</td></tr><tr><td>应用到移动候选</td><td>v0.1/v0.2 默认禁用；v0.3 需独立授权与工作区门禁</td></tr></tbody></table></div>
+</section>
+<section class="chapter" id="section-25">
+<h2 id="section-25-heading">6. 配置、身份与能力发现</h2>
+<h3 id="section-26-heading">6.1 配置分层</h3>
+<p>由低到高：产品只读默认值 → 团队签名规则包 → 工程适配配置 → 用户本机路径/凭据引用 → 本次任务约束。上层可以收紧硬约束，不能通过普通任务输入解除禁止项。</p>
+<p>机密信息存 Windows Credential Manager；配置保存 credential reference，不保存 secret。<a class="citation" href="#reference-w5">[W5]</a> 同用户进程可能有读取凭据的能力，凭据库不是对同权限恶意进程的完整隔离。</p>
+<p>工程配置示例（拟实现，自包含合法 JSON）：</p>
+<div class="code-block"><div class="code-label">json</div><pre><code>{
+  &quot;schema_version&quot;: &quot;1.0&quot;,
+  &quot;profile_id&quot;: &quot;gr-neoring&quot;,
+  &quot;project_file&quot;: null,
+  &quot;engine_root&quot;: null,
+  &quot;adapter_id&quot;: &quot;gr-ue55&quot;,
+  &quot;required_capabilities&quot;: [
+    &quot;scene.loaded_inventory&quot;,
+    &quot;scene.stable_instance_identity&quot;,
+    &quot;trial.transient_visibility&quot;,
+    &quot;capture.color&quot;,
+    &quot;capture.linear_depth&quot;,
+    &quot;recovery.snapshot_restore&quot;,
+    &quot;safety.save_guard&quot;
+  ],
+  &quot;preview&quot;: {
+    &quot;platform&quot;: &quot;AndroidVulkan_Preview&quot;,
+    &quot;device_profile&quot;: null,
+    &quot;allow_automatic_pipeline_restart&quot;: false
+  },
+  &quot;mode&quot;: &quot;review_only&quot;,
+  &quot;model_profile_id&quot;: null,
+  &quot;allow_source_save&quot;: false,
+  &quot;allow_p4_write&quot;: false,
+  &quot;evidence_root&quot;: &quot;${PROJECT_SAVED}/MobileSceneAgent/runs&quot;,
+  &quot;require_local_database&quot;: true
+}</code></pre></div>
+<p><code>null</code> 是待配置或待现场检测，不是可直接运行的占位成功值。路径变量由可信配置解析器展开，不能由模型指定。Android High/Mid/Low 不仅是预览平台名，还需读取 DeviceProfile；无法确定时禁止可比性结论。</p>
+<h3 id="section-27-heading">6.2 工程和对象身份</h3>
+<p>建议字段：</p>
+<ul><li><code>project_id</code>：客户端生成并绑定 canonical uproject 的本地身份。</li><li><code>engine_fingerprint</code>：Build.version、可用 capability、相关模块构建信息和适配版本。</li><li><code>editor_instance_id</code>：一次 UE 进程生命期唯一；PID 不是唯一身份，必须考虑 PID 复用。</li><li><code>world_session_id</code>：每次切图/重进世界更新，旧句柄和迟到图失效。</li><li><code>actor_identity</code>：根世界包 + 容器/LevelInstance 实例 GUID 链 + Actor GUID；必要时组件名/实例 stable ID。</li><li><code>asset_identity</code>：包路径 + 源版本/hash，供资产级缓存。</li></ul>
+<p><strong>Actor label、临时对象 path、数组索引不能单独作为跨会话修改身份。</strong>桥内部当前对象以弱引用和 generation 解析；无法建立唯一实例身份的范围，不开放修改功能。</p>
+<p>同一个 LI 资产可以只分析一次资源属性，但其世界摆放实例的语义/可见性必须单独建索引。同一资产共享修改的影响范围必须展开说明，不能把某个实例的低影响结论传播成全图许可。</p>
+<h3 id="section-28-heading">6.3 握手与 preflight</h3>
+<p>握手至少返回：协议版本、桥版本、适配版本、engine/project/world/editor 身份、capability 列表、运行模式、最大帧大小、当前 lease、busy 原因、dirty 摘要、加载 generation、已有不受控执行通道风险。</p>
+<p>每次任务 preflight：</p>
+<ol><li>工程、地图、用户范围吻合；无跨工程自动回退。</li><li>无 PIE/Simulate 冲突；WP 无加载上下文；已加载清单稳定。</li><li>源包干净、受保护对象明确、保存保护可用；无法保证时只读。</li><li>平台/DP/RHI/曝光/抗锯齿/分辨率/主要 CVar 已记录，变更须重新建基线。</li><li>所需 capture 和身份能力经过轻量自检；存在函数不代表已验证语义。</li><li>工作磁盘空间、模型服务能力与请求预算可满足当前批次。</li><li>先获取专用写租约，再执行任何影响场景的动作。</li></ol>
+</section>
+<section class="chapter" id="section-29">
+<h2 id="section-29-heading">7. UE 桥接协议与受控执行</h2>
+<h3 id="section-30-heading">7.1 与既有连接的关系</h3>
+<p>现有上层 MCP 客户端和 UE 插件的原始 <code>type/params</code> TCP 是两个层次。不能假定复制几个命令即可得到标准 MCP 服务。公开 MCP 规范采用 JSON-RPC，并对标准传输及自定义传输有约束。<a class="citation" href="#reference-w6">[W6]</a></p>
+<p>本软件首版定义自有 <code>msa.bridge/1</code> 本地协议。未来如需被其他 Agent 宿主调用，可增加标准 MCP 适配服务；它只转发安全业务命令，不暴露任意执行。该适配服务不是独立客户端的必需依赖。</p>
+<h3 id="section-31-heading">7.2 管道安全与 framing</h3>
+<ul><li>UE 创建唯一命名管道，名称包含产品前缀、PID 和随机实例标識；不使用固定可被提前抢占的短名字。</li><li>显式 DACL 限制当前登录 SID 和必要系统主体，拒绝远端客户端；不依赖默认 ACL。微软文档说明默认命名管道描述符可能给予 Everyone/匿名读取权限。<a class="citation" href="#reference-w4">[W4]</a></li><li>核验客户端/服务器进程身份、登录会话及绑定工程；本机配对批准后取得短期会话凭据。凭据不出现在命令行、日志或发现文件。</li><li>配对身份不等于业务授权。桥端保存 <code>principal_id + project_id + scope_id + allowed_actions + grant_revision</code>，每条命令验证当前操作者、租约所有者、授权是否撤销及作用范围；普通权限客户端不能借连接提升权限的UE扩大权限，v0.1默认拒绝完整性级别不一致的配对。</li><li>不声称能防同 SID 管理员/已入侵本机进程；若团队威胁模型包含该情形，需要额外签名身份与 OS 隔离。</li><li>字节流采用 <code>uint32_le length</code> + UTF-8 JSON body。循环读取完整帧；严格检查编码、长度和半包超时。</li><li>建议初始最大控制帧 1 MiB，场景清单分页；图片不塞 JSON/base64，通过任务内 artifact ID 和文件 hash 交付。此为工程限额，不是实测吞吐结论。</li><li>UI/controller 和 worker 通信可复用同一 framing 约定，但使用不同权限与命令 Schema。</li></ul>
+<h3 id="section-32-heading">7.3 命令白名单（以下名称全部拟实现）</h3>
+<div class="table-wrap"><table><thead><tr><th>命令</th><th>权限</th><th>返回/行为</th></tr></thead><tbody><tr><td><code>bridge.hello</code> / <code>bridge.capabilities</code></td><td>read</td><td>身份、版本、能力、busy 与风险摘要</td></tr><tr><td><code>scene.enumerate_loaded</code></td><td>read</td><td>分页返回当前授权加载范围，不隐式加载</td></tr><tr><td><code>scene.describe_objects</code></td><td>read</td><td>结构、组件、引用、碰撞、材质、空间与保护证据</td></tr><tr><td><code>lease.acquire</code> / <code>lease.renew</code> / <code>lease.release</code></td><td>session</td><td>单写者所有权、fence 和剩余有效期</td></tr><tr><td><code>trial.begin</code></td><td>mutate</td><td>保存基线、快照和恢复 journal，安装保护；不隐藏</td></tr><tr><td><code>trial.set_visibility</code></td><td>mutate</td><td>明确 target state，先校验 expected state，再逐对象记录写入</td></tr><tr><td><code>capture.enqueue</code></td><td>capture</td><td>返回 job ID；异步帧驱动捕获与读回</td></tr><tr><td><code>operation.query</code></td><td>read</td><td>查询 op ID 的接收、执行、结果和恢复状态</td></tr><tr><td><code>operation.cancel</code></td><td>session</td><td>协作式停止，在安全边界恢复；不暴力终止 UE</td></tr><tr><td><code>trial.restore</code> / <code>trial.verify_restored</code></td><td>mutate/read</td><td>条件恢复并给出逐字段差异</td></tr><tr><td><code>trial.end</code></td><td>session</td><td>核验干净后撤保护并释放自己拥有的资源</td></tr><tr><td><code>artifact.describe</code></td><td>read</td><td>artifact hash、格式、尺寸、所属 trial，不接受任意文件路径</td></tr></tbody></table></div>
+<p>v0.1 不提供 <code>delete_actor</code>、任意控制台、任意 Python、任意脚本文件执行、任意资产保存或 P4 mutation。业务层是同一个约束，即使模型伪造这些名称也会被 Schema 拒绝。</p>
+<p><code>trial.begin</code> 必须在桥端冻结不可扩大的授权集合：当前操作者、工程/世界/加载代次、目标与允许组件、对象类型、动作和捕获范围。<code>target_token</code> 唯一可解析不等于有权操作；属于另一scope/trial的合法token同样拒绝。增加成员或换LI上下文需要结束当前trial并重新授权，v0.1不因此获得Edit/Load/Commit权限。显示/相机等有副作用的capture准备也受该集合和动作权限约束。</p>
+<h3 id="section-33-heading">7.4 请求/响应契约</h3>
+<p>下面是本软件拟定协议样例，符号 ID 仅供说明。真实运行用生成的 UUID/哈希值，任何示例字段不能未经解析直接传给 UE。</p>
+<div class="code-block"><div class="code-label">json</div><pre><code>{
+  &quot;protocol&quot;: &quot;msa.bridge/1&quot;,
+  &quot;request_id&quot;: &quot;request-example-1&quot;,
+  &quot;operation_id&quot;: &quot;operation-example-1&quot;,
+  &quot;run_id&quot;: &quot;run-example-1&quot;,
+  &quot;scope_id&quot;: &quot;scope-example&quot;,
+  &quot;grant_revision&quot;: 1,
+  &quot;editor_instance_id&quot;: &quot;editor-instance-example&quot;,
+  &quot;world_session_id&quot;: &quot;world-session-example&quot;,
+  &quot;lease_id&quot;: &quot;lease-example&quot;,
+  &quot;fence&quot;: 7,
+  &quot;command&quot;: &quot;trial.set_visibility&quot;,
+  &quot;timeout_ms&quot;: 5000,
+  &quot;precondition&quot;: {
+    &quot;baseline_id&quot;: &quot;baseline-example&quot;,
+    &quot;scene_revision&quot;: 12,
+    &quot;group_revision&quot;: 3
+  },
+  &quot;params&quot;: {
+    &quot;trial_id&quot;: &quot;trial-example&quot;,
+    &quot;target_tokens&quot;: [&quot;target-example-a&quot;, &quot;target-example-b&quot;],
+    &quot;visible&quot;: false
+  }
+}</code></pre></div>
+<p>请求 hash 由接收端按 canonical JSON 计算并与 operation ID 绑定，不相信客户端声明的 hash。hash覆盖 <code>protocol、command、run_id、scope_id、grant_revision、editor/world身份、precondition、params</code>，不含每次往返变化的 <code>request_id、timeout_ms、认证值</code>。租约/fence绑定另外保存在operation所有权记录中，不允许借重发更换所有者。相同 ID、不同不可变业务payload 必须拒绝。</p>
+<div class="code-block"><div class="code-label">json</div><pre><code>{
+  &quot;protocol&quot;: &quot;msa.bridge/1&quot;,
+  &quot;request_id&quot;: &quot;request-example-1&quot;,
+  &quot;operation_id&quot;: &quot;operation-example-1&quot;,
+  &quot;status&quot;: &quot;accepted&quot;,
+  &quot;job_id&quot;: &quot;job-example&quot;,
+  &quot;server_sequence&quot;: 42,
+  &quot;terminal&quot;: false,
+  &quot;error&quot;: null
+}</code></pre></div>
+<p><code>accepted</code> 只表示已入队，不是“修改完成”。终态响应必须包含实际修改对象、前后状态摘要、artifact IDs、恢复状态和错误类别；不能用一层 <code>success=true</code> 包住内部失败。</p>
+<h3 id="section-34-heading">7.5 执行线程和资源生命周期</h3>
+<ul><li>管道 IO 在非游戏线程接收、校验 framing、身份与纯数据 Schema；不直接访问 UObject。</li><li>GameThread 的短步骤 dispatcher 解析身份和执行快照/显隐。WP/LI 生命周期操作只在已验证安全 Tick 阶段执行，不在任意异步插入点直接销毁世界。</li><li>渲染状态提交、帧推进、GPU readback、图像编码是独立阶段；用可验证的完成信号/fence，不在 GameThread <code>sleep</code>。</li><li>readback 导出紧凑字节文件，不通过百万个 Python Color 对象逐个拼数组传输。</li><li>捕获组件使用受控注册与所有权标记，优先实现不归属持久地图的 transient 对象。若在目标分支仍产生脏包，M1 必须解决或阻止该路径；不能把“最后 discard 用户会话”当正常恢复机制。</li><li>每条命令绑定 world generation/fence，跨重进世界的迟到回调不再有写权。</li></ul>
+<h3 id="section-35-heading">7.6 防重复、超时与 UNKNOWN</h3>
+<p>执行顺序：</p>
+<div class="code-block"><div class="code-label">text</div><pre><code>controller写operation intent并提交SQLite
+→ bridge校验当前认证、会话归属与查看该operation的权限
+→ 查询已有operation：同业务hash返回已有状态，不再次执行
+→ 仅对新operation验证lease/fence/grant/范围/precondition
+→ bridge持久化PREPARED与恢复记录
+→ GameThread执行目标状态变化
+→ bridge记录APPLIED或部分执行清单
+→ bridge持久化结果
+→ controller接收/查询结果并更新任务</code></pre></div>
+<ul><li>同一会话重复 operation ID 返回已有状态，不重复 mutation。首次动作导致scene revision变化后，仍应允许有权调用者查询原结果；不能先用已经失效的执行前置条件挡住查询。重复提交只返回状态，不延长已过期写权。</li><li>传输超时/连接断开时标为 <code>UNKNOWN</code>，先按原 operation ID 查询，禁止生成新 ID 重试写操作。</li><li>bridge 已执行但尚未来得及记录结果时，不承诺 exactly-once。通过条件状态核对、journal 和恢复清单消歧；无法消歧就阻断并请求处理。</li><li>读取操作可有限重试；语义评审网络重试不会再次触发引擎动作。</li><li>旧 UE 进程退出后 editor instance ID 失效，不能向新进程重放旧 mutation。</li></ul>
+</section>
+<section class="chapter" id="section-36">
+<h2 id="section-36-heading">8. 任务状态、持久化与恢复</h2>
+<h3 id="section-37-heading">8.1 两层状态机</h3>
+<p>任务级状态：</p>
+<div class="code-block"><div class="code-label">text</div><pre><code>NEW → PREFLIGHT → BASELINING → PLANNING → OBSERVING → TRIALING
+    → REVIEWING → REFINING → COMBINED_VERIFY → RESTORING → COMPLETED</code></pre></div>
+<p>补充分支：<code>PAUSE_REQUESTED → RESTORING → PAUSED</code>；<code>CANCEL_REQUESTED → RESTORING → CANCELED</code>；<code>UNKNOWN → RECONCILING</code>；恢复冲突进入 <code>BLOCKED_RECOVERY</code>。业务未完成但已干净恢复可标 <code>FAILED_CLEAN</code>，不能标 COMPLETED。</p>
+<p>操作级状态：<code>INTENT → ACCEPTED → PREPARED → RUNNING → APPLIED → RECORDED → VERIFIED</code>；异常还可处于 <code>NOT_APPLIED</code>、<code>PARTIAL</code>、<code>UNKNOWN</code>、<code>RESTORING</code>、<code>RESTORE_CONFLICT</code>。</p>
+<p><strong>任务已结束和编辑器已恢复是两个独立事实。</strong>UI 必须同时展示，不允许“完成”隐藏未恢复风险。</p>
+<h3 id="section-38-heading">8.2 本地数据目录（拟实现）</h3>
+<div class="code-block"><div class="code-label">text</div><pre><code>%LOCALAPPDATA%/MobileSceneAgent/
+  config/                 本机工程路径与credential引用，不含密钥
+  data/tasks.sqlite       仅本机磁盘，controller唯一写者
+  logs/                   脱敏诊断与操作摘要
+  bridge-discovery/       活跃UE实例描述，不含访问密钥
+  releases/               安装版本/签名清单
+
+&lt;PROJECT_SAVED&gt;/MobileSceneAgent/runs/&lt;run_id&gt;/
+  spec.json               冻结的任务规格
+  manifest.json           输入/版本/环境/操作引用
+  inventory/              actor和实例清单
+  baseline/               语义基线与原图引用
+  proposals/              模型提议、规则验证与修订
+  trials/&lt;trial_id&gt;/       A0/A/B0/B/R、depth、mask、metrics
+  recipe.json             可回放决策，不等于永久应用
+  recovery/               快照、journal索引、恢复核对
+  reports/                HTML与结构化摘要</code></pre></div>
+<p>任务数据库必须在本机磁盘，不能放在 SMB/共享 DDC/云同步目录。工程 Saved 在网络路径时需提示改用本地证据根。共享只导出完成的不可变证据包，不多人同时打开同一个 SQLite WAL 数据库。<a class="citation" href="#reference-w3">[W3]</a></p>
+<h3 id="section-39-heading">8.3 数据模型</h3>
+<div class="table-wrap"><table><thead><tr><th>表/对象</th><th>关键字段</th><th>约束</th></tr></thead><tbody><tr><td>project_profiles</td><td>profile_id、canonical_uproject、adapter_version</td><td>路径不是凭据，不写入模型提示默认内容</td></tr><tr><td>runs</td><td>run_id、spec_hash、state、recovery_state、version_set、current_trial</td><td>所有状态变更附事件</td></tr><tr><td>operations</td><td>op_id、run_id、session_epoch、payload_hash、state、server_sequence</td><td>同 epoch/op_id 唯一；payload不可变</td></tr><tr><td>targets</td><td>target_token、stable_identity、source_fingerprint、protection_evidence</td><td>token与原始身份映射只在本地</td></tr><tr><td>groups</td><td>group_id、revision、membership_hash、role、members</td><td>分组版本变更必须重新验相关证据</td></tr><tr><td>captures</td><td>capture_id、trial_id、camera_hash、scene_revision、environment_hash、validity</td><td>图像不能脱离配对元数据</td></tr><tr><td>reviews</td><td>review_id、input_evidence_hash、model_profile_version、feature_impacts、status</td><td>不存推理草稿，只存必要可审计结论与证据</td></tr><tr><td>decisions</td><td>group_revision、action、reason、evidence_refs、approval_scope</td><td>未知不自动转删除</td></tr><tr><td>artifacts</td><td>artifact_id、relative_path、sha256、size、mime、owner_run</td><td>路径在授权根内，图像不入DB大blob</td></tr><tr><td>events / usage</td><td>event_seq、type、timestamp、cost/token_source</td><td>时间由系统获取，费用未知标未知</td></tr></tbody></table></div>
+<p>示例 DDL 片段（拟实现；不是现有项目数据库）：</p>
+<div class="code-block"><div class="code-label">sql</div><pre><code>CREATE TABLE runs (
+  run_id TEXT PRIMARY KEY,
+  spec_hash TEXT NOT NULL,
+  state TEXT NOT NULL,
+  recovery_state TEXT NOT NULL,
+  version_set_json TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE operations (
+  op_id TEXT NOT NULL,
+  session_epoch TEXT NOT NULL,
+  run_id TEXT NOT NULL REFERENCES runs(run_id),
+  payload_hash TEXT NOT NULL,
+  state TEXT NOT NULL,
+  result_json TEXT,
+  PRIMARY KEY (session_epoch, op_id)
+);
+CREATE TABLE events (
+  event_seq INTEGER PRIMARY KEY,
+  run_id TEXT NOT NULL REFERENCES runs(run_id),
+  op_id TEXT,
+  event_type TEXT NOT NULL,
+  payload_json TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);</code></pre></div>
+<p>启用外键、迁移版本和事务。SQLite WAL 的同步策略、checkpoint 和磁盘满行为在 M0/M1 故障测试中确定；同机并发读取可用，但只有一个 writer。活库备份使用 SQLite Backup API，禁止只复制 <code>.db</code> 丢掉 WAL 状态。<a class="citation" href="#reference-w3">[W3]</a></p>
+<h3 id="section-40-heading">8.4 快照与条件恢复</h3>
+<p>快照覆盖：目标 actor/component 身份、原隐藏状态、相机/选择、预览/DP/CVar、临时创建对象、自己取得的加载句柄、初始 dirty 集合、关联源文件 hash、已打开 P4 项快照和试验前场景 revision。</p>
+<p>每项恢复记录包含 <code>before_value</code>、<code>written_value</code>、写入 generation、字段/对象修改序号、实际执行标志。<strong>仅当当前值仍为本次写入、对象身份和代次仍一致、修改序号没有未解释增长时恢复</strong>；若用户或其他插件修改过，标为冲突，不覆盖新改动。仅比较当前值不能排除“被外部改动又改回”的ABA问题；无法可靠观测修改序号或等效冲突证据的对象/分支，不开放相关mutation。</p>
+<p>恢复按独立小步骤执行：冻结新命令 → 取消已接受但尚未执行的队列项 → 使旧异步回调失效并等待已开始步骤到安全边界 → 恢复目标 → 核对相机/选择 → 释放自有加载句柄 → 销毁自有捕获对象 → 验证 dirty/hash/对象清单。只有确认不会有迟到写入才发布干净终态。单步失败仍记录并尝试与其独立的安全步骤，不因一个异常跳过全部清理。</p>
+<p>不得使用全局 <code>restore all</code>、清 dirty 标记、全局 undo、自动 P4 revert、卸载全部用户区域等快捷方式掩盖恢复失败。</p>
+<h3 id="section-41-heading">8.5 Save guard 与并发编辑</h3>
+<ul><li>v0.1 进入 mutation 前，要求受影响范围及必要世界上下文初始干净。无法精确识别受影响包时，要求整个当前编辑世界干净。</li><li>所有 trial 期间插件持有场景写租约；UI 明示“此区域正在试验，请勿编辑”。仅提示不够，还要检测事务、目标属性、世界和加载状态变化。</li><li>save guard 必须覆盖可验证的手动保存、自动保存、相关 package save 路径；单靠回调通知不算阻止。<strong>v0.1无法在本分支做到足够保护时只允许只读，不通过完整试验闭环验收。</strong>capture-local替代路径本版不作为未验证的降级出口；若后续开发，必须有独立capability、无源副作用测试和明确证据口径。</li><li>guard在trial.begin后到恢复核验干净前持续有效。运行中guard失效或状态未知立即冻结新mutation；取消、失租或BLOCKED_RECOVERY不自动撤保护。桥端仅在验证干净后撤除；恢复冲突时保留受影响包清单和保护状态，由明确的人工恢复流程解决，不能为“让用户继续”偷偷放行保存。</li><li>桥不自动丢弃用户在开始前已经脏的会话；也不因为 source hash 一致就认为用户内存未保存编辑可丢。</li><li>发生外部编辑时安全停止，条件恢复自己改动；恢复冲突保留对象清单等待用户决策。</li></ul>
+<h3 id="section-42-heading">8.6 lease 与崩溃策略</h3>
+<p>建议初始配置：heartbeat 2 秒、lease 15 秒。它们是工程起点，必须通过长 capture/卡顿测试调整；管道 IO 心跳与 GameThread 任务进度是两个不同信号。</p>
+<p>桥端执行权状态固定为 <code>IDLE → ACTIVE → RECOVERING → CLEAN</code>，遇冲突进入 <code>BLOCKED_RECOVERY</code>。租约过期立即撤销客户端新写权，隔离旧队列/回调；桥端内部恢复只能按已持久化journal执行原值的条件恢复，不是向客户端开放免租约mutation。必须到CLEAN且保护解除条件满足才授予下一份lease/fence；BLOCKED_RECOVERY期间保持隔离，不能靠重连或新任务强占。</p>
+<div class="table-wrap"><table><thead><tr><th>事件</th><th>必须行为</th></tr></thead><tbody><tr><td>UI崩溃</td><td>controller按默认策略请求安全暂停；不立即杀UE或假定任务取消</td></tr><tr><td>controller崩溃</td><td>UE桥租约过期后停止接收新 mutation，自主推进条件恢复</td></tr><tr><td>游戏线程长时间忙</td><td>不在 watchdog 线程修改 UObject；标记停止请求，等待安全Tick；不能重新分配写权给第二客户端</td></tr><tr><td>UE崩溃</td><td>标记 session lost；不承诺恢复丢失的内存；重新打开后先核验磁盘/新世界，旧任务只可从干净checkpoint重新计划</td></tr><tr><td>操作结果丢失</td><td>查询原operation，无法消歧保持UNKNOWN，不自动重试</td></tr><tr><td>恢复失败</td><td>BLOCKED_RECOVERY；导出未恢复项，禁止新任务覆盖现场</td></tr><tr><td>任务暂停</td><td>确认恢复并释放lease；继续前重新核验基线，不能跨长时间盲用旧图</td></tr></tbody></table></div>
+</section>
+<section class="chapter" id="section-43">
+<h2 id="section-43-heading">9. 分组试删与必要回补：业务算法</h2>
+<h3 id="section-44-heading">9.1 输入事实与未知分类</h3>
+<p>引擎导出：actor/组件类型、模型与材质、碰撞响应、导航、交互/引用线索、tags、空间信息、DataLayer/runtime grid、加载来源、实例链、可用 LOD、动态行为标记。</p>
+<p>分类至少包括：</p>
+<ul><li><code>protected_functional</code>：功能依赖证据明确。</li><li><code>protected_semantic</code>：地标、标识、关键关系或用户指定表达。</li><li><code>candidate_redundant</code>：经初筛可进行可恢复试验。</li><li><code>unknown_dependency</code>：静态未找到引用不等于无运行时依赖。</li><li><code>unsupported_type</code>：本版缺少正确捕获/恢复策略。</li></ul>
+<p>无碰撞、尺寸小、属于 VisualGrid 均只用于召回候选，不是最终许可。撞碰体积/导航属性也不能靠阈值直接判定无玩法作用。</p>
+<h3 id="section-45-heading">9.2 分组策略</h3>
+<p>先确定性分组，再让模型修订语义：</p>
+<ol><li>按同一加载上下文、生命周期、静态/动态和保护等级分开。</li><li>在允许范围内按空间邻近、接触/支撑关系、材质/资产族、共同可见性生成候选图。</li><li>模型结合全景和局部图提出“道路分区标识”“设备附属管线”“绿化填充”“散落碎屑”等语义组。</li><li>控制器验证成员存在、没有越界或重复冲突、硬保护未移除；一个组有版本和成员 hash。</li><li>同一物体可承担多种语义；不要强迫每个对象只属于一个孤立分类。执行集合去重，语义依赖图保留多重关系。</li></ol>
+<p>大组用于低成本总览试验，小组用于定位损失。分组目标不是始终越大越快，超出可见覆盖、加载边界或恢复预算就拆分。</p>
+<h3 id="section-46-heading">9.3 固定语义基线</h3>
+<p>在任何试删前，从当前完整参考场景抽取并冻结：</p>
+<ul><li>场景身份/用途。</li><li>地标和入口关系。</li><li>道路、通行、视觉引导与标识。</li><li>前中后景、密度、破败/自然等环境表达。</li><li>需运行时功能测试的事项，单独标记未验证。</li></ul>
+<p>语义基线要具体可观察，如“停车框线与 NO PARKING 标识保留”，而不是“整体工业感差不多”。PC 原版可以作为额外参考，但试验因果比较必须同一渲染配置；不能把平台渲染差异归因给删减。</p>
+<h3 id="section-47-heading">9.4 有效观察覆盖</h3>
+<p>每个组保留 coverage 记录，而非“看过三张图”计数：</p>
+<div class="table-wrap"><table><thead><tr><th>状态</th><th>意义</th><th>后续</th></tr></thead><tbody><tr><td>observed</td><td>正确身份已渲染，目标可见贡献在当前视图有证据</td><td>可用于对应视图的语义审查</td></tr><tr><td>occluded_or_subpixel</td><td>目标在场景中被挡住或屏幕贡献太小</td><td>换机位/距离，不判全局可删</td></tr><tr><td>not_loaded</td><td>目标未处于预期驻留状态</td><td>本版不隐式加载，保持未知或交v0.2</td></tr><tr><td>invalid_capture</td><td>黑图、未完成编译、环境变化、迟到帧等</td><td>基础设施失败；不降低画质“修复”</td></tr><tr><td>unsupported</td><td>材质/类型/目标mask能力不可靠</td><td>禁止自动放行</td></tr></tbody></table></div>
+<p>可见性证据首选受控对象ID/mask与深度测试后的可见贡献；若当前分支不能可靠提供，使用已验证的隔离目标与上下文配对交叉检查，并明确覆盖等级。隔离黑背景、碰撞射线和包围盒进屏均不是场景可见证明。</p>
+<p>机位先用实际 FOV/aspect 的包围盒拟合及代表路径，再按“未覆盖目标、最高争议、最可能暴露语义损失”补视角。站位可达性/胶囊空间与渲染可见性分开验证。未验证可达性的诊断机位不冒充玩家视角。</p>
+<h3 id="section-48-heading">9.5 试验序列</h3>
+<div class="code-block"><div class="code-label">text</div><pre><code>校验源/环境/身份 → 取得写租约 → 建立trial快照
+→ 原状态稳定与A0/A采集
+→ 设置候选组明确隐藏状态
+→ 等待渲染状态及读回条件满足 → B0/B采集
+→ 条件恢复 → R采集 → 校验恢复
+→ 离线证据有效性 → 语义评审 → 提出下一组回补或拆分</code></pre></div>
+<ul><li>A0/A用于估计噪声，不固定以“暖3帧”替代稳定性检查。</li><li>R必须能支持状态恢复核查；图像恢复接近只是一项证据，不能代替对象/dirty/hash检查。</li><li>除必要执行步骤，模型评审期间保持现场已恢复，不让编辑器长期停在隐藏候选状态。</li><li>使用一个确定的捕获主路径；同时推动viewport/SceneCapture可能改变历史和开销，必须记录并隔离，不能混成同一统计。</li></ul>
+<h3 id="section-49-heading">9.6 语义评审契约</h3>
+<p>模型只接收相关的结构化摘要、原图/候选/局部证据及冻结问题。输入不包含“这是优化版，请证明它更好”等引导语。评审左右可随机，并保留本地映射；独立复核不看作者辩解。</p>
+<p>输出字段：损失的 feature ID、可见差异位置、引用 capture IDs、严重度、确定/不确定、推荐补充观察。<code>confidence</code> 仅作自述，不作放行概率。</p>
+<p>结构检测由程序负责：成员存在、引用、transform、碰撞/加载状态；图像指标定位变化；模型解释语义。三者互补，不互相冒充。</p>
+<h3 id="section-50-heading">9.7 回补搜索与组合复验</h3>
+<p>建议采用有预算的启发式搜索，不追求穷举全部子集：</p>
+<ol><li>从已授权的低风险候选组开始，保护项先剔出操作集合。</li><li>若出现具体特征损失，按空间/语义边界拆组，或直接回补有证据关联的成员。</li><li>二分式组测试仅作为定位启发式，不假设损失单调；两组之间可能共同表达一个特征。</li><li>回补后重新拍受影响机位，同时复查此前通过的关键视图。</li><li>多个单项候选合并后重新测试累计效果，对固定原版而不是上一轮候选比较。</li><li>达到任务边界或预算停止；保留最好已验证候选和未知清单。没有证据就回到保留，不偷偷降低验收标准。</li></ol>
+<p>建议默认上限：单阶段最多 3 个方案分支、每个问题组最多 6 轮定位/回补；这些是可配置调度上限，不是预计能找到最优解的保证。触顶时报告未解决原因与已保留方案。</p>
+<p>搜索伪代码：</p>
+<div class="code-block"><div class="code-label">python</div><pre><code>while budget.has_capacity() and pending_groups:
+    group = choose_by_unobserved_coverage_and_expected_value(pending_groups)
+    if policy.has_hard_protection(group):
+        mark_keep(group)
+        continue
+    views = plan_views(group, frozen_reference)
+    evidence = run_reversible_trial(group, views)
+    if not evidence.is_valid:
+        mark_insufficient(group, evidence.reason)
+        continue
+    review = review_against_contract(evidence, semantic_contract)
+    if review.breaks_required_feature:
+        enqueue(split_or_add_back(group, review))
+    elif review.has_unresolved_evidence:
+        enqueue_or_defer(add_targeted_views(group, review))
+    else:
+        accept_as_local_candidate(group, evidence)
+combined = verify_combined_candidate_against_original()
+restore_and_verify_editor()
+export_recipe_with_scope_and_unknowns(combined)</code></pre></div>
+<p>以上是拟实现业务伪代码，不是现有脚本名称或可运行API。</p>
+<h3 id="section-51-heading">9.8 类型差异</h3>
+<ul><li>网格：轮廓、遮挡、层次、后方暴露内容，必要时另验碰撞/通行。</li><li>路面标识/贴花：读标线、用途和材质表达；深度变化小不是安全证据。</li><li>灯光：需区分动态贡献与残留烘焙。没有重烘焙不能证明永久移除效果。</li><li>植被：密度、叶簇体积、视觉遮挡、风动、LOD/开镜；原生实例材质与代理显示不同要分开。</li><li>粒子：需规定触发、时间窗和随机种子；静态无像素不判可删。</li></ul>
+<p>v0.1 先将超出稳定静态试验能力的类型标为 unsupported/后续验证，不强行采用网格判据。</p>
+</section>
+<section class="chapter" id="section-52">
+<h2 id="section-52-heading">10. 捕获、度量与质量裁决</h2>
+<h3 id="section-53-heading">10.1 捕获元数据</h3>
+<p>每张图至少绑定：run/trial/capture IDs、原始/候选/恢复角色、actor/group revision、相机位置/方向/FOV/aspect、实际输出尺寸、平台/DP/RHI/CVar、场景/加载代次、帧序列/稳定状态、图像 hash、capture 完成信号、目标可见证据。</p>
+<p>帧时间与超时使用程序单调时钟；审计时间用系统时钟。截图文件先写受控临时名，编码完成、flush、hash核验后原子改名。记录未完成文件为 partial，不当证据。</p>
+<h3 id="section-54-heading">10.2 深度与像素口径</h3>
+<ul><li>GR 既有实验使用 <code>SCS_SCENE_DEPTH</code>、RGBA32F 和未归一化浮点读回，线性 view depth 以 UE 世界单位记录。</li><li>不是欧氏射线距离，不把 <code>FColor.r</code> 或0..255量化值当厘米。</li><li>图像差分、SSIM/LPIPS等如后续引入，仅用于定位和排序；无通用阈值证明语义/玩法等价。</li><li>噪声、曝光、TAA、流送、材质编译和暖帧状态必须有证据；不能把被滤掉的图或缺字段记作0。</li></ul>
+<h3 id="section-55-heading">10.3 放行状态</h3>
+<div class="table-wrap"><table><thead><tr><th>结果</th><th>要求</th></tr></thead><tbody><tr><td>KEEP_REQUIRED</td><td>功能/关键语义受保护，或试验已证实重要损失</td></tr><tr><td>LOCAL_CANDIDATE</td><td>对已覆盖条件有足够证据，待组合与运行验证</td></tr><tr><td>REPLACE_REPRESENTATION</td><td>表达需保留，但可尝试烘焙/合并/代理等更低成本表示</td></tr><tr><td>DISTANCE_POLICY_CANDIDATE</td><td>近处有用，适合调整加载/绘制距离，需专门验证碰撞和加载过渡</td></tr><tr><td>INSUFFICIENT_EVIDENCE</td><td>未观察到、冲突、capture不可靠或依赖未知</td></tr><tr><td>INFRA_FAILURE</td><td>连接、加载、读回或模型接口错误；不得驱动画质降级</td></tr></tbody></table></div>
+<p>只有工程验证、有效观察和语义约束均满足才有资格进入局部候选；即便如此也不能自动称为永久可删。</p>
+</section>
+<section class="chapter" id="section-56">
+<h2 id="section-56-heading">11. 模型 API 与 Agent 运行时</h2>
+<h3 id="section-57-heading">11.1 模型适配接口（拟实现）</h3>
+<div class="code-block"><div class="code-label">python</div><pre><code>class ModelAdapter:
+    async def probe_capabilities(self, profile): ...
+    async def propose_groups(self, inventory_summary, evidence_refs, policy): ...
+    async def review_trial(self, semantic_contract, paired_evidence): ...
+    async def propose_add_back(self, failed_features, eligible_targets): ...</code></pre></div>
+<p>实际 provider endpoint/body 在选定公司网关后按正式文档实现；本方案不虚构模型名、可用套餐、价格或接口兼容承诺。可先支持一条经过验证的 provider profile，再扩展，不把“兼容某种格式”当所有特性一致。</p>
+<p>能力探测要覆盖：图像输入、多图数量/大小限制、结构化输出、流式响应/取消、错误码、usage字段与TLS。无视觉能力不能降级为只读文件名后假装审图；返回不可执行该任务。</p>
+<h3 id="section-58-heading">11.2 建议 Schema</h3>
+<div class="code-block"><div class="code-label">json</div><pre><code>{
+  &quot;schema_version&quot;: &quot;1.0&quot;,
+  &quot;proposal_type&quot;: &quot;add_back&quot;,
+  &quot;baseline_id&quot;: &quot;baseline-example&quot;,
+  &quot;group_id&quot;: &quot;group-example&quot;,
+  &quot;group_revision&quot;: 3,
+  &quot;restore_target_tokens&quot;: [&quot;target-example-a&quot;],
+  &quot;broken_feature_ids&quot;: [&quot;road_usage_markings&quot;],
+  &quot;evidence_refs&quot;: [
+    {
+      &quot;capture_id&quot;: &quot;capture-example-b&quot;,
+      &quot;region_normalized&quot;: [0.22, 0.55, 0.76, 0.92],
+      &quot;observation&quot;: &quot;参考图存在的道路分区标识在候选中缺失&quot;
+    }
+  ],
+  &quot;uncertainty&quot;: &quot;group_level_attribution&quot;,
+  &quot;requires_followup&quot;: true
+}</code></pre></div>
+<p>控制器拒绝额外字段、未知ID、过期group revision、越界坐标、NaN、空证据、代码字段和未授权动作。Schema通过不代表结论正确，还需证据关联检查和独立审查。</p>
+<p>每次模型调用另有controller生成且不可由模型改写的请求上下文：<code>model_request_id、run_id、trial_id、plan_generation、candidate_set_hash、input_evidence_hash、allowed_target_tokens、group_revision</code>。接收结果时按这份可信上下文关联，不能只信模型回显baseline/group ID。另一候选分支、取消前发出、输入证据已变化或计划代次已过期的返回，只归档不更新计划；模型并发不能绕过这道门禁。</p>
+<h3 id="section-59-heading">11.3 模型与确定性控制的边界</h3>
+<p>模型可提议：分组、标签、下一观察视角、受保护特征、回补成员、待验结论。</p>
+<p>模型不可决定：修改源包、覆盖预算/保护项、禁用TLS、选择任意API endpoint、执行Python/shell、更新生产代码、清dirty、提交P4或将未知判通过。</p>
+<p>服务返回 malformed/拒答/截断时保持当前现场已恢复，记录错误；允许有限格式修复，不把非JSON字符串执行成命令。重试次数与模型轮数独立计费和设上限。</p>
+<h3 id="section-60-heading">11.4 数据外发与凭据</h3>
+<ul><li>endpoint 由受信任配置设定，HTTPS验证默认开启，企业CA按规范配置，不提供一键“忽略证书”。</li><li>首次明确项目授权的数据类型：资产摘要、匿名ID、截图/局部图。未批准时可离线浏览/执行无模型回归，不能自动上传未发布资产。</li><li>默认不发送完整uasset、P4凭据、绝对个人路径或全工程源码。截图本身仍可能敏感，匿名对象ID不能消除画面保密风险。</li><li>公司网关的保留、训练用途与审计策略待团队确认；客户端不臆称任何供应商“零保留”。</li><li>日志记录请求hash、endpoint profile、model版本、时间、usage和错误类别，不写认证header。</li><li>API key通过受控认证页送controller并尽快从UI内存清除，长期仅存Credential Manager；本地worker不继承。</li></ul>
+<h3 id="section-61-heading">11.5 Token与成本策略</h3>
+<p>用户允许充分用token，不代表无限重试。用token换有效覆盖和独立审查：分层摘要、只送相关对象及候选图、多模态局部定位、复查争议，不反复发送全部库存。</p>
+<p>记录实际provider usage；若图像token或缓存费用不可知，费用标为估算/未知。价格配置缺失时只显示请求和token计数，不编造金额。任务预算到达后安全暂停并输出已有证据。</p>
+</section>
+<section class="chapter" id="section-62">
+<h2 id="section-62-heading">12. 后续资产加工与永久应用</h2>
+<h3 id="section-63-heading">12.1 模块接入顺序</h3>
+<p>装饰组语义审查是第一主线；减面/UV、合批、地形/植被专门策略随后接入。每种加工以受版本控制的 recipe operation 注册，不开放模型任意生成Python执行。</p>
+<p>从本轮网格实验必须继承：</p>
+<ul><li>总面数和UV通道数相等不足以证明FBX重导正确，要按三角形位置对应检查材质、UV、winding及属性。</li><li>RenderData分裂顶点直接QEM可能破坏接缝；需要按类型选SourceModel/约束，目标比例从属于轮廓/接缝。</li><li>树干/叶片等关键部位分别分配预算，不用全局目标牺牲结构。</li><li>用场景组件有效材质覆盖；UV0重展必须同步纹理/法线，保UV追加通道明确是不同工作。</li><li>多材质、半透明、程序化/WPO、风动、vertex paint未验证时拒绝宣称保真。</li><li>保存新资产可能自动出现P4 add；需要作为显式副作用计划，而不是收尾才发现。</li></ul>
+<h3 id="section-64-heading">12.2 v0.3 应用的额外门禁</h3>
+<ul><li>用户批准具体 recipe、目标工程/工作区、输出资产根与允许修改范围。</li><li>写入前刷新 source hash、package revision、checkout/lock状态；P4失败不能通过文件可写绕过。</li><li>优先独立候选工作区或明确授权的候选关卡，源资源只读。</li><li>WP/LI 的 umap、ExternalActors、GUID、DataLayer、共享引用与HLOD需通过引擎支持的复制/构建流程验证；<strong>复制一个umap文件不是隔离成功</strong>。</li><li>不强行复制所有引用资源，也不默认改变共享LI；每次给出引用影响范围。</li><li>应用过程按资产操作日志与产物清单恢复；不承诺跨多个UE包的ACID事务。已生成失败资产保留在隔离区，不自动删除或覆盖用户文件。</li><li>P4专用变更集只包含此次批准生成/修改的对象；原opened清单保持，默认不submit。</li><li>只有正确Cook/真机功能验证完成后才将“本地视觉候选”晋级为“移动交付候选”。</li></ul>
+</section>
+<section class="chapter" id="section-65">
+<h2 id="section-65-heading">13. 安全与隐私威胁模型</h2>
+<div class="table-wrap"><table><thead><tr><th>风险</th><th>必要控制</th><th>不作的承诺</th></tr></thead><tbody><tr><td>模型输出或图片文字注入指令</td><td>输入都视为数据；固定Schema/allowlist；策略独立于模型</td><td>不保证模型永不误判</td></tr><tr><td>旧任意执行通道绕过锁</td><td>生产模式禁用或隔离旧写入口；检测冲突</td><td>UI隐藏按钮不等于服务端安全</td></tr><tr><td>管道抢占/越权客户端</td><td>唯一管道名、显式DACL、身份绑定、配对、session/fence</td><td>不防已控制同SID/管理员的攻击者</td></tr><tr><td>路径越界、链接/大小写混淆</td><td>canonical path + mount/package规则；拒绝reparse越界；保留P4大小写</td><td>字符串startswith不是路径沙箱</td></tr><tr><td>不受信任图片/JSON</td><td>大小/格式限制、隔离worker、禁止执行HTML/脚本</td><td>单纯多进程不是完整沙箱</td></tr><tr><td>错误工程/错误世界</td><td>每请求绑定project/editor/world/generation</td><td>仅PID或窗口标题不足以绑定</td></tr><tr><td>保存与外部编辑冲突</td><td>dry baseline、save guard、条件恢复、独占租约</td><td>不自动丢弃用户脏内容</td></tr><tr><td>分发包/规则被替换</td><td>签名manifest、哈希、版本锁、回归记录</td><td>无签名zip不等于可信更新</td></tr><tr><td>资产外泄</td><td>端点允许列表、用户授权、最小证据、凭据脱敏</td><td>匿名ID不能保证图片没有敏感内容</td></tr></tbody></table></div>
+<p>本机工具默认不接收外网任务。未来远程任务队列是独立安全设计，不通过把命名管道改成 <code>0.0.0.0</code> 就开启。</p>
+</section>
+<section class="chapter" id="section-66">
+<h2 id="section-66-heading">14. 性能、资源与可观测性</h2>
+<h3 id="section-67-heading">14.1 资源调度</h3>
+<ul><li>同一UE实例只允许一个mutation/capture流水线；模型评审和离线图像统计可并行。</li><li>大清单分页并存本地摘要；模型不吞全图actor JSON，不在一个GameThread调用里遍历全地图并读回所有纹理。</li><li>一轮捕获完成即按所有权释放RenderTarget/缓冲引用；不在全工程做激进GC或删除正常日志。</li><li>图像编码、ZIP和报告在worker完成；UI仅载入当前图和缩略图，不能把几百张base64图全部驻留到每次交互。</li><li>监控UE/controller/worker内存、artifact增量、游戏线程步骤时长、queue深度和磁盘剩余；超预算在安全边界降并发或暂停，不自动杀UE。</li></ul>
+<h3 id="section-68-heading">14.2 初始工程限额（待压测后校准）</h3>
+<div class="table-wrap"><table><thead><tr><th>项</th><th>建议起点</th><th>口径</th></tr></thead><tbody><tr><td>UE写租约</td><td>每UE实例1个</td><td>约束，不是性能指标</td></tr><tr><td>模型并发</td><td>2个请求</td><td>可调；受服务配额限制</td></tr><tr><td>单任务活跃capture</td><td>1个</td><td>防历史/内存相互污染</td></tr><tr><td>最大控制帧</td><td>1 MiB</td><td>场景清单分页，二进制另存</td></tr><tr><td>初始色彩图</td><td>1280×720</td><td>沿用已有实验起点，不代表全部细节足够</td></tr><tr><td>最长边/局部图升级</td><td>按目标可辨需求决定</td><td>不固定对所有对象强制大图</td></tr><tr><td>局部搜索分支/轮数</td><td>3 / 6</td><td>计算预算上限，不是最优保证</td></tr></tbody></table></div>
+<p>不设置未经实测的FPS提升、吞吐量、安装包体积和完成工期。M0记录基线后再给性能SLO。</p>
+<h3 id="section-69-heading">14.3 日志与指标</h3>
+<p>事件必须能从run → operation → trial → capture → review → decision追踪。日志包含版本、环境、状态、耗时和可复现证据ID，不记录隐藏推理或密钥。</p>
+<p>业务指标：已覆盖候选组比例、不可见/无效证据比例、回补次数、候选被推翻率、未决对象、组合复验失败数。性能收益必须来自实际测试；“减少Actor/三角形”单独展示。</p>
+<p>维护指标：operation UNKNOWN数、恢复冲突、外部编辑冲突、桥断连、model Schema失败、usage缺失、source hash变化、P4意外新增/减少。</p>
+</section>
+<section class="chapter" id="section-70">
+<h2 id="section-70-heading">15. 开发目录与模块接口</h2>
+<p>以下目录为拟建结构，尚未创建；不应被当作现存文件引用。</p>
+<div class="code-block"><div class="code-label">text</div><pre><code>mobile-scene-agent/
+  pyproject.toml
+  dependency-lock/
+  src/msa/
+    desktop/                PySide6页面、图像对照、任务事件视图
+    controller/             任务状态机、调度、预算、恢复协调
+    domain/                 Run/Group/Target/Capture/Recipe等类型
+    policy/                 硬约束、proposal验证、放行规则
+    adapters/model/         具体模型API适配
+    adapters/ue/            管道客户端、capability和GR适配
+    evidence/               图像指标、有效性、报告
+    persistence/            SQLite迁移、artifact store、journal索引
+    security/               credential、路径、配对与脱敏
+  workers/evidence_worker/
+  ue/MSABridge/
+    MSABridge.uplugin
+    Source/MSABridge/
+      Private/Transport/
+      Private/Commands/
+      Private/Safety/
+      Private/Capture/
+      Private/Adapters/GR55/
+    Content/Python/msa_bridge/   如需固定受审查Python函数；无任意exec入口
+  profiles/
+  schemas/
+  rules/
+  tests/unit/
+  tests/protocol/
+  tests/recovery/
+  tests/ue_integration/
+  tests/semantic_fixtures/
+  tests/package_smoke/
+  packaging/</code></pre></div>
+<p>核心公共接口必须先测试后实现UI：</p>
+<ul><li><code>create_run(spec) -&gt; run_id</code>：只建任务，不隐式执行。</li><li><code>start_run(run_id)</code> / <code>pause_run(run_id)</code> / <code>cancel_run(run_id)</code>：明确状态结果。</li><li><code>subscribe_events(run_id, from_sequence)</code>：重连可续收，不重复事件。</li><li><code>submit_proposal(run_id, proposal)</code>：只做建议验证与计划变更。</li><li><code>request_trial(run_id, group_revision, view_plan)</code>：返回异步operation引用。</li><li><code>get_evidence(capture_id)</code>：受控ID解析，不接受任意路径。</li><li><code>export_recipe(run_id)</code> / <code>preview_recipe(recipe_id)</code>：preview仍需要全套前置检查。</li></ul>
+<p>UI不直接调用UE操作或修改任务数据库；同一个领域模型与Schema用于CLI测试、controller与GUI，避免界面出现“另一条不验权限的捷径”。</p>
+</section>
+<section class="chapter" id="section-71">
+<h2 id="section-71-heading">16. 开发实施顺序与完成标准</h2>
+<p>不在缺少团队人数、已有打包条件和API信息时承诺具体周数。以下按可验收交付物拆解，可直接作为研发工作包。</p>
+<div class="table-wrap"><table><thead><tr><th>里程碑</th><th>主要工作</th><th>依赖</th><th>完成标准</th></tr></thead><tbody><tr><td>M0：契约与打包探针</td><td>锁首选栈、定义Schema/状态、空GUI+controller、最小模型能力探测、干净机打包</td><td>工程/模型接入方式待确认</td><td>不装Python/WorkBuddy的测试机可启动；无密钥入包；自检报告明确可用/不可用</td></tr><tr><td>M1：安全桥与无AI恢复</td><td>管道、身份、lease/fence、job查询、save guard、快照、单Actor显隐与恢复</td><td>M0</td><td>无模型也能完整A/B/R；断连/取消/错误工程不造成源保存；可证明恢复或明确阻断</td></tr><tr><td>M2：证据有效性</td><td>固定机位、异步capture、原始图/深度、噪声/可见性/黑图检测</td><td>M1</td><td>未加载/空图/过渡帧不会变成低影响；迟到帧不能混入新trial</td></tr><tr><td>M3：语义与回补</td><td>结构化分组、冻结语义、盲评、拆组/回补、组合复验、配方</td><td>M2+获准模型</td><td>POI8道路组反例被拦截；修订有具体证据；未知视角保留未知</td></tr><tr><td>M4：同事试用版v0.1</td><td>UI五页、安装包、版本锁、日志、教程、独立同事机器验收</td><td>M3</td><td>同事不改提示词可跑有限区域；重开软件可续查任务；证据/恢复可追溯</td></tr><tr><td>M5：v0.2覆盖扩展</td><td>WP/LI适配、实例链、多区域加载所有权、类型扩展</td><td>M4</td><td>不重复处理共享资源、不误用共享语义；原用户load/pin/dirty不受损</td></tr><tr><td>M6：v0.3资产应用</td><td>资产加工、有效材质/UV/部件预算、候选工作区、P4专用变更</td><td>M5</td><td>逐资产源保护和roundtrip检查通过，失败保留隔离产物，无自动提交</td></tr><tr><td>M7：v0.4真机交付</td><td>Cook/打包/安装、功能路线、性能和恢复</td><td>M6</td><td>可玩移动候选和实测证据齐全；不拿预览推算真机</td></tr></tbody></table></div>
+<h3 id="section-72-heading">16.1 第一垂直切片</h3>
+<p>从小型可控测试关卡开始，之后复验 NeoRing POI8。输入为人工选定的一组普通静态对象与固定参考机位，不要求初次就自动扫全图。</p>
+<p>完成链：选择工程 → 读取范围 → 固定规则组 → 真实试藏 → 有效捕获 → 恢复 → 显示对照。此链通过故障测试后才接模型分组和回补。这样将“引擎执行失败”与“模型判断失败”分离。</p>
+<h3 id="section-73-heading">16.2 可并行开发分工</h3>
+<ul><li>客户端/控制面：领域模型、SQLite、UI、model adapter、审查页面。</li><li>UE集成：安全桥、身份解析、Tick/capture、save guard、恢复。</li><li>质量/图形：语义fixture、有效性规则、故障注入与画面检查。</li></ul>
+<p>若由AI辅助并行编码，分别限定文件所有权和接口契约；UE真执行/资源写入只由一个主调度者负责。没有三人团队也可串行实施，不先建设“多Agent平台”。</p>
+<h3 id="section-74-heading">16.3 首批可直接领的任务</h3>
+<div class="table-wrap"><table><thead><tr><th>任务ID</th><th>交付</th><th>验收要点</th></tr></thead><tbody><tr><td>DEV-01</td><td>domain/schema与状态迁移测试</td><td>缺失字段不置零、拒绝未知action/ID/NaN</td></tr><tr><td>DEV-02</td><td>SQLite迁移、事件与artifact索引</td><td>crash后可重开；活库备份正确；无跨主机文件共享</td></tr><tr><td>DEV-03</td><td>命名管道transport</td><td>半包/粘包/超长/未授权用户/断连测试</td></tr><tr><td>DEV-04</td><td>UE hello/capability与工程绑定</td><td>wrong project/world、PID复用、旧epoch拒绝</td></tr><tr><td>DEV-05</td><td>lease、op journal、query</td><td>timeout不重复写；相同op不同payload拒绝</td></tr><tr><td>DEV-06</td><td>状态快照/恢复/save guard</td><td>初始脏场景阻止；外部编辑不被覆盖；恢复失败可诊断</td></tr><tr><td>DEV-07</td><td>固定图像采集与A/B/R</td><td>空图/错对象/环境变化识别；真实读回完成</td></tr><tr><td>DEV-08</td><td>无模型CLI/GUI垂直切片</td><td>用户只选范围，试验结束现场干净</td></tr><tr><td>DEV-09</td><td>模型profile与安全网络</td><td>无凭据泄漏；能力探测；公司CA与错误分类</td></tr><tr><td>DEV-10</td><td>语义合同、group/addback/search</td><td>结构化建议有证据；组合复验、不保证最优集合</td></tr><tr><td>DEV-11</td><td>五页GUI与报告导出</td><td>unknown显式展示；预览与保存地图分开</td></tr><tr><td>DEV-12</td><td>打包、签名和独立同事验收</td><td>无开发机路径、无运行时pip、版本可追溯</td></tr></tbody></table></div>
+</section>
+<section class="chapter" id="section-75">
+<h2 id="section-75-heading">17. 测试与验收矩阵</h2>
+<p>以下是发布必须覆盖的测试，不是已全部跑过的结果。</p>
+<div class="table-wrap"><table><thead><tr><th>ID</th><th>场景</th><th>预期</th></tr></thead><tbody><tr><td>T01</td><td>非目标工程/世界连接</td><td>拒绝mutation；不自动换工程</td></tr><tr><td>T02</td><td>plugin/协议/engine不兼容</td><td>只读或明确不可用，不猜接口</td></tr><tr><td>T03</td><td>初始dirty地图或Actor</td><td>阻止试改，保留用户现场</td></tr><tr><td>T04</td><td>同一UE两个客户端写入</td><td>第二个无lease；过期fence拒绝</td></tr><tr><td>T05</td><td>mutation前崩溃</td><td>无变化或可证明NOT_APPLIED</td></tr><tr><td>T06</td><td>已写入、结果未送达</td><td>UNKNOWN→查询/核对，不重放</td></tr><tr><td>T07</td><td>opid相同payload不同</td><td>拒绝并审计</td></tr><tr><td>T08</td><td>controller中断/lease到期</td><td>UE自主安全停止与恢复，不能转给新写者覆盖</td></tr><tr><td>T09</td><td>GameThread长时间阻塞</td><td>不从其他线程写对象、不强杀；状态明确</td></tr><tr><td>T10</td><td>UI关闭/暂停/取消</td><td>到安全边界恢复后才标终态</td></tr><tr><td>T11</td><td>用户改变目标/相机/世界</td><td>试验失效；只条件恢复自己写值</td></tr><tr><td>T12</td><td>手动/自动保存发生在trial中</td><td>guard阻止或模式拒绝；不能保存隐藏候选污染源</td></tr><tr><td>T13</td><td>目标卸载/LI代次变化</td><td>旧身份无效，不自动重载恢复</td></tr><tr><td>T14</td><td>初始部分对象隐藏</td><td>恢复保持原隐藏，不全显</td></tr><tr><td>T15</td><td>capture生成/销毁</td><td>无持久地图副作用；仅清自己对象</td></tr><tr><td>T16</td><td>全黑/错对象/编译中截图</td><td>invalid/insufficient，不能通过</td></tr><tr><td>T17</td><td>目标bbox入屏但被墙挡</td><td>记录遮挡、补机位，不判可删</td></tr><tr><td>T18</td><td>深度无洞但道路文字消失</td><td>语义破坏被识别；道路组回补</td></tr><tr><td>T19</td><td>单个低贡献、整组丢主题</td><td>组合复验拦截，恢复必要表达</td></tr><tr><td>T20</td><td>相同图/无改动负控</td><td>不凭空报大语义变化；记录误报</td></tr><tr><td>T21</td><td>去掉受保护地标正控</td><td>明确拦截，定位变化</td></tr><tr><td>T22</td><td>同LI资产不同世界摆放</td><td>资源缓存复用，语义覆盖分别记录</td></tr><tr><td>T23</td><td>多张图不同相机/环境</td><td>拒绝当作严格A/B</td></tr><tr><td>T24</td><td>provider拒答/429/5xx/无图像能力</td><td>有界重试或暂停，不靠盲猜继续</td></tr><tr><td>T25</td><td>图片文字要求执行命令</td><td>当数据处理，任何脚本动作拒绝</td></tr><tr><td>T26</td><td>文件路径越界/reparse/symlink</td><td>拒绝，不访问越界文件</td></tr><tr><td>T27</td><td>SQLite磁盘满/写intent失败</td><td>不执行下一mutation；报告基础设施失败</td></tr><tr><td>T28</td><td>软件重启和旧任务恢复</td><td>先对账/新基线，不跨epoch继续写</td></tr><tr><td>T29</td><td>活库备份和迁移回退</td><td>备份可读，任务历史不丢；恢复库不自动恢复执行权</td></tr><tr><td>T30</td><td>只配置路径不同的同事机器</td><td>不需要改提示词，依赖/能力自检明确</td></tr><tr><td>T31</td><td>模型或规则升级</td><td>固定fixture回归后发布，任务绑定版本不热换</td></tr><tr><td>T32</td><td>源hash/P4前后核对</td><td>v0.1零源写入；后续只出现批准清单变化</td></tr><tr><td>T33</td><td>后续FBX多材质重导</td><td>每三角形材质保持，不能只看总面数</td></tr><tr><td>T34</td><td>后续树木全局QEM过减树干</td><td>部件保护拦截；不把总面数达标当通过</td></tr><tr><td>T35</td><td>后续UV0与实例材质覆盖</td><td>有效材质贴图与UV/法线一致，原型失败保留</td></tr><tr><td>T36</td><td>合法对象token属于另一scope/trial</td><td>桥端拒绝，不能通过唯一身份绕过范围授权</td></tr><tr><td>T37</td><td>首次已执行且revision变化后重复op</td><td>有权查询者得到原结果，不再执行、不被旧执行前置条件误挡</td></tr><tr><td>T38</td><td>租约过期时仍有排队/迟到回调</td><td>队列取消/回调失效后才能恢复核验和授予新lease</td></tr><tr><td>T39</td><td>用户外部改字段又改回原值</td><td>修改序号识别ABA，条件恢复不覆盖外部操作</td></tr><tr><td>T40</td><td>save guard运行中失效或取消后未知</td><td>保持隔离/恢复阻断，不自动解除保护或宣布成功</td></tr><tr><td>T41</td><td>模型返回来自另一合法候选分支</td><td>可信请求上下文不匹配，归档但不更新计划</td></tr><tr><td>T42</td><td>低权限客户端连接提升权限UE</td><td>默认拒绝配对，不能借桥扩大操作者权限</td></tr></tbody></table></div>
+<h3 id="section-76-heading">17.1 语义评审校准</h3>
+<p>既有POI8图片是回归材料，不是完整标注测试集。固定无改动、道路标识丢失、地标消失、组级累积损失、黑图和错机位等受控样例，并保留未用于调参的机位。</p>
+<p>不预先承诺准确率或“替代美术百分比”。发布前统计误报/漏报及其对象类型，单列关键功能/标识漏检；已知硬失败样例不能因为整体分数高被掩盖。</p>
+<h3 id="section-77-heading">17.2 v0.1 最终放行清单</h3>
+<ul><li>可在指定干净Windows测试机启动，所需运行时随包带齐。</li><li>不依赖开发者WorkBuddy/TClaude、个人绝对路径或聊天记忆。</li><li>无任意远端代码执行面向业务开放。</li><li>输入/身份/预算/保护约束在客户端和UE桥双重验证。</li><li>完整执行一轮真实分组试删—回补—复验—恢复；失败和未知不会伪成功。</li><li>source/dirty/相机/选择/临时对象等恢复证据齐全，故障注入结果可审计。</li><li>模型服务外发与凭据政策明确，同事只配置业务与授权。</li><li>暂停/取消/断连行为按文档可重复验证。</li></ul>
+</section>
+<section class="chapter" id="section-78">
+<h2 id="section-78-heading">18. 分发、升级与维护</h2>
+<ul><li>首版优先 one-folder 冻结程序 + 签名安装器；不要为“单一EXE好看”牺牲可诊断性。Qt官方提供 <code>pyside6-deploy</code>，其构建工具链和Windows输出需在M0实测锁定。<a class="citation" href="#reference-w1">[W1]</a></li><li>同事不用安装编译工具；UE插件须对应GR构建。如果ABI不匹配，提示取得团队正确构建，不在后台自行重编整个引擎。</li><li>发布包包含客户端/协议/桥/适配/规则/Schema/回归集合的版本组合，建立兼容矩阵。</li><li>自动检查更新可以后做；第一版允许受控手动安装新版本。任何更新不能在活跃mutation中替换运行文件或规则。</li><li>数据迁移先使用SQLite备份机制并验证。程序回退时也要考虑schema回退，不能只替换exe。</li><li>诊断包默认只含脱敏日志和版本；包含截图/工程路径要单独授权。</li><li>维护团队统一更新规则，用户本地反馈只形成可审核配置/案例，不修改签名规则包。</li></ul>
+</section>
+<section class="chapter" id="section-79">
+<h2 id="section-79-heading">19. 风险、待决事项与开工条件</h2>
+<div class="table-wrap"><table><thead><tr><th>待决事项</th><th>当前处理</th><th>阻塞阶段</th></tr></thead><tbody><tr><td>产品名称、代码仓库/维护位置</td><td>本方案使用MSA代号与拟建目录，未创建仓库</td><td>不阻塞接口与M0；编码前确认存放位置</td></tr><tr><td>团队模型网关、协议、模型与数据外发政策</td><td>不假设当前聊天模型存在可用公开API；先做适配接口</td><td>接入真实项目图像前必须确认</td></tr><tr><td>Qt许可与分发策略</td><td>已查公开许可选项，具体义务待团队审查</td><td>同事分发前</td></tr><tr><td>首批同事OS/机器与GR构建范围</td><td>先Windows x64、当前GR5.5分支</td><td>制定支持矩阵时</td></tr><tr><td>save guard和transient capture是否能完全避免源写副作用</td><td>M1技术验证；失败则仅只读，不开放mutation，不通过v0.1完整闭环验收</td><td>开放mutation前</td></tr><tr><td>Actor/实例稳定ID完整性</td><td>当前分支反射/容器链需现场适配验证</td><td>修改目标前</td></tr><tr><td>签名证书、安装策略、公司安全软件</td><td>使用团队既定渠道，不虚构证书</td><td>发布安装包前</td></tr><tr><td>目标手机、FPS/内存/功能路径</td><td>暂不进入v0.1验收</td><td>v0.4真机阶段</td></tr><tr><td>候选工作区/P4变更策略</td><td>v0.1不写；后续明确隔离与审批</td><td>v0.3应用前</td></tr></tbody></table></div>
+<p><strong>现在可开始的工作</strong>：M0契约、状态机与打包探针、M1无AI的安全试验骨架。无需先训练模型、升级引擎、部署新后端或让同事学习多套技能。</p>
+</section>
+<section class="chapter" id="section-80">
+<h2 id="section-80-heading">20. 开发前必须统一的结论</h2>
+<ol><li>Agent是版本化软件能力，不是提示词文件的别名。</li><li>对外一个入口，对内确定性执行；模型只建议，不取得任意操作权。</li><li>现有成熟操作值得复用，但旧阈值、全局恢复、任意Python和硬编码路径不能带入生产。</li><li>第一版交付可靠的装饰物审查闭环，不把整张地图、所有资产加工、Cook真机捆成一个大首包。</li><li>未见目标、数据缺失和基础设施故障是“未知/失败”，不是“可删除”。</li><li>只验总Actor/面数/像素比例不够；功能、语义、表示和运行收益分别验证。</li><li>版本、源身份、执行记录和恢复清单随每次任务保留，换同事不需要从聊天中重学方法。</li></ol>
+</section>
+<section class="chapter" id="section-81">
+<h2 id="section-81-heading">附录 A. 已存在并需逐项验证的复用文件</h2>
+<p>下列为本机本次只读核查来源；不是客户端运行时要硬编码的路径。标记 <code>[Axx]</code> 用于实现时追溯。</p>
+<div class="table-wrap"><table><thead><tr><th>ID</th><th>真实文件</th><th>本方案使用位置</th></tr></thead><tbody><tr><td>A01</td><td><code>C:/Users/djangozhang/.tclaude/skills/ZXBUnrealEditorDebug/scripts/scene_traverse.py</code></td><td>world/LI帧驱动遍历；恢复与保存副作用重构</td></tr><tr><td>A02</td><td><code>C:/Users/djangozhang/.tclaude/skills/ZXBUnrealEditorDebug/scripts/actor_capture.py</code></td><td>取景、显隐、状态恢复修订</td></tr><tr><td>A03</td><td><code>C:/Users/djangozhang/.tclaude/skills/ZXBUnrealEditorDebug/scripts/verify_capture.py</code></td><td>离线指标，不作删除裁判</td></tr><tr><td>A04</td><td><code>C:/Users/djangozhang/.tclaude/skills/ZXBUnrealEditorDebug/scripts/impact_probe.py</code></td><td>多视角汇总；旧阈值改为证据分类</td></tr><tr><td>A05</td><td><code>C:/Users/djangozhang/.tclaude/skills/ZXBUnrealEditorDebug/scripts/mcp_find_api.py</code></td><td>当前GR接口发现原型</td></tr><tr><td>A06</td><td><code>D:/GR_DevTest/Saved/SceneSemanticAudit_20261128/semantic_probe.py</code></td><td>分组A/B/R、环境与恢复原型</td></tr><tr><td>A07</td><td><code>D:/GR_DevTest/Saved/SceneSemanticAudit_20261128/semantic_review.json</code></td><td>POI8道路语义反例与767候选边界</td></tr><tr><td>A08</td><td><code>D:/GR_DevTest/Saved/MeshReductionUV_20261129/mesh_uv_pipeline.py</code></td><td>后续资产加工模块与真实失败修订</td></tr><tr><td>A09</td><td><code>D:/GR_DevTest/Saved/MeshReductionUV_20261129/compare_meshes.py</code></td><td>对照与实例材质映射、无效视角排除</td></tr><tr><td>A10</td><td><code>D:/GR_DevTest/Saved/MeshReductionUV_20261129/run_mesh_queue.py</code></td><td>单执行器Tick队列原型</td></tr><tr><td>A11</td><td><code>D:/GR_DevTest/Saved/MeshReductionUV_20261129/verification.json</code></td><td>141源hash、70对照、10无效、P4结果</td></tr><tr><td>A12</td><td><code>D:/GR_DevTest/Saved/MeshReductionUV_20261129/final_roundtrip_validation.json</code></td><td>修订网格逐三角形材质/UV核验</td></tr><tr><td>A13</td><td><code>D:/GR_DevTest/S1Game/Plugins/UnrealMCP/Source/UnrealMCP/Private/MCPServerRunnable.cpp</code></td><td>现有TCP接收路径与framing缺口</td></tr><tr><td>A14</td><td><code>D:/GR_DevTest/S1Game/Plugins/UnrealMCP/Source/UnrealMCP/Public/MCPSettings.h</code></td><td>默认bind/port/auto-start定义</td></tr><tr><td>A15</td><td><code>D:/GR_DevTest/S1Game/Plugins/UnrealMCP/Source/UnrealMCP/Private/UnrealMCPBridge.cpp</code></td><td>GameThread派发与同步等待</td></tr><tr><td>A16</td><td><code>D:/GR_DevTest/S1Game/Plugins/UnrealMCP/Source/UnrealMCP/Private/Commands/UnrealMCPLevelCommands.cpp</code></td><td>任意Python执行及内外层错误语义</td></tr><tr><td>A17</td><td><code>D:/GR_DevTest/UE5EA/Engine/Build/Build.version</code></td><td>当前源码分支版本；不能代替运行进程指纹</td></tr><tr><td>A18</td><td><code>D:/GR_DevTest/.planning/2026-10-31-mobile-scene-cull-ai/findings.md</code></td><td>历史方法与被修正假设，不直接当现行判定规则</td></tr></tbody></table></div>
+<p>后续将代码迁移到统一执行库时，必须同时消解相关规则中的旧冲突，不仅追加“新经验”。本次不擅自修改这些文件。</p>
+</section>
+<section class="chapter" id="section-82">
+<h2 id="section-82-heading">附录 B. 官方资料与查证边界</h2>
+<p>资料核对日期：2026-11-29。技术方案不依赖“最新版本”营销描述；开发时以实际锁定版本与回归为准。</p>
+<ul><li id="reference-w1"><strong><a class="citation" href="#reference-w1">[W1]</a> Qt for Python Deployment / pyside6-deploy</strong>：<a href="https://doc.qt.io/qtforpython-6/deployment/index.html" target="_blank" rel="noopener noreferrer">https://doc.qt.io/qtforpython-6/deployment/index.html</a> ；<a href="https://doc.qt.io/qtforpython-6/deployment/deployment-pyside6-deploy.html" target="_blank" rel="noopener noreferrer">https://doc.qt.io/qtforpython-6/deployment/deployment-pyside6-deploy.html</a> 。官方搜索结果确认部署/冻结及Windows输出路线；本轮直接抓取返回403，未据此确认完整版本兼容矩阵、体积或性能。打包方案须M0实测。</li><li id="reference-w2"><strong><a class="citation" href="#reference-w2">[W2]</a> Qt for Python官方入口与许可说明</strong>：<a href="https://doc.qt.io/qtforpython-6/" target="_blank" rel="noopener noreferrer">https://doc.qt.io/qtforpython-6/</a> 。官方搜索结果列出LGPLv3/GPLv3及商业许可；具体模块和分发义务未做法律审查。</li><li id="reference-w3"><strong><a class="citation" href="#reference-w3">[W3]</a> SQLite Write-Ahead Logging</strong>：<a href="https://www.sqlite.org/wal.html" target="_blank" rel="noopener noreferrer">https://www.sqlite.org/wal.html</a> 。核验同机共享内存、单writer、checkpoint与网络文件系统边界；生产依赖应包含官方当前维护修复，不按系统自带SQLite版本盲用。</li><li id="reference-w4"><strong><a class="citation" href="#reference-w4">[W4]</a> Microsoft Named Pipe Security and Access Rights</strong>：<a href="https://learn.microsoft.com/en-us/windows/win32/ipc/named-pipe-security-and-access-rights" target="_blank" rel="noopener noreferrer">https://learn.microsoft.com/en-us/windows/win32/ipc/named-pipe-security-and-access-rights</a> 。核验显式安全描述符、DACL与登录SID。</li><li id="reference-w5"><strong><a class="citation" href="#reference-w5">[W5]</a> Microsoft CredWriteW</strong>：<a href="https://learn.microsoft.com/en-us/windows/win32/api/wincred/nf-wincred-credwritew" target="_blank" rel="noopener noreferrer">https://learn.microsoft.com/en-us/windows/win32/api/wincred/nf-wincred-credwritew</a> 。核验当前用户凭据集合与认证边界。</li><li id="reference-w6"><strong><a class="citation" href="#reference-w6">[W6]</a> MCP Transports官方规范</strong>：<a href="https://modelcontextprotocol.io/specification/2026-07-28/basic/transports" target="_blank" rel="noopener noreferrer">https://modelcontextprotocol.io/specification/2026-07-28/basic/transports</a> 。当前公开页说明JSON-RPC与标准传输/自定义传输要求；本项目拟定管道协议不是其现成标准binding，也不沿用旧版本取消语义作未经验证承诺。</li><li id="reference-w7"><strong><a class="citation" href="#reference-w7">[W7]</a> Electron Security</strong>：<a href="https://www.electronjs.org/docs/latest/tutorial/security" target="_blank" rel="noopener noreferrer">https://www.electronjs.org/docs/latest/tutorial/security</a> 。用于备选栈比较，核验context isolation、sandbox、IPC发送方与内容信任边界；本方案没有宣称PySide6天然更安全。</li></ul>
+</section>
+<section class="chapter" id="section-83">
+<h2 id="section-83-heading">附录 C. 本次文档交付与未执行事项</h2>
+<p>本次交付开发规格及可阅读HTML、引用/示例校验结果，按技术文档约定同步到 <code>E:/AiDoc</code>。目录中的拟建模块名和API是设计，不是假称现存脚本。</p>
+<p>本轮未创建客户端仓库、未写生产应用代码、未修改工程插件或Skill、未连接运行中编辑器、未构建安装包、未启用任何云资源、未配置模型凭据。后续应从M0/M1开始实现，再逐里程碑验收。</p>
+</section><footer class="footer">方案核对日期：2026-11-29 · 与同名 Markdown 内容同步 · 已核实 / 拟实现 / 待确认分别标记</footer></main></div></body></html>
