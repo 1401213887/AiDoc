@@ -4,7 +4,7 @@
 >
 > - **互链约定**：全部相对路径，文件不移动，与 git 自动备份兼容。
 > - **本页由 `generate_index.py` 自动生成**，新增文档后重跑脚本即可刷新。
-> - 文档总数：**238** · 更新：2026-11-30
+> - 文档总数：**240** · 更新：2026-12-01
 
 ---
 
@@ -19,7 +19,7 @@
 | 05 | [05 · 崩溃与稳定性](#05-崩溃与稳定性) | 7 | 崩溃定位与修复：VT / SkeletalMesh / UseAfterFree、帧率掉档排查 |
 | 06 | [06 · Profiling 工具与教程](#06-Profiling-工具与教程) | 11 | 高通 SDP / Adreno / Snapdragon Profiler、UE Insights、CPU Trace 工具链 |
 | 07 | [07 · 项目专项分析](#07-项目专项分析) | 2 | 具体项目（FateTrigger 等）的单帧 / 纹理 / 三角面分析、AO 实践报告 |
-| 99 | [99 · 其它与原始资料](#99-其它与原始资料) | 130 | 未归类资料、大体积归档报告、原始数据（docx/csv/pdf） |
+| 99 | [99 · 其它与原始资料](#99-其它与原始资料) | 132 | 未归类资料、大体积归档报告、原始数据（docx/csv/pdf） |
 
 ---
 
@@ -186,6 +186,8 @@
 
 | 文档 | 类型 | 更新 |
 |------|:---:|:---:|
+| [移动端场景生产 Agent：独立客户端开发方案](./移动端场景生产Agent_独立客户端开发方案_v1.0_20261129.md) | MD | 11-30 |
+| [移动端场景生产Agent_独立客户端开发方案_v1.0_20261129](./移动端场景生产Agent_独立客户端开发方案_v1.0_20261129.html) | HTML | 11-30 |
 | [UE-Android-stat-unit-GPU-Time-校准-帧率耦合与CmdBuffer计时](./UE-Android-stat-unit-GPU-Time-校准-帧率耦合与CmdBuffer计时.html) | HTML | 11-27 |
 | [UE-Android-stat-unit-GPU-Time-校准-帧率耦合与CmdBuffer计时](./UE-Android-stat-unit-GPU-Time-校准-帧率耦合与CmdBuffer计时.md) | MD | 11-27 |
 | [S1Game 移动端超分四方案对比（画质与 GPU 耗时 · 2136×1080）](./S1Game-移动端超分四方案对比-画质与GPU耗时.md) | MD | 11-27 |
