@@ -2,15 +2,16 @@
 
 逆向对象 com.tencent.tmgp.dfm v1.201.37119.49（UE 4.24.2 Shipping / ASTC）· 2026-12-01
 
-**结论**：两条管线不是两套 shader，而是**同一批 MobileBasePass shader 的 permutation 维度**（`EMobileShadingPath`），打包只有一个 shader platform `Android_ASTCClient`、一组 pak；运行时由 CVar **`r.MobileShadingPath`**（腾讯命名，比官方少一个点）选择。而这个 CVar 的取值来自数据表：**GPU 型号 → QCC 6 档分档（level 0-5）→ DeviceLevel → PerfGear DataTable → 逐条 SetCVar**。关键数字：APK 1.62 GB、obb 1.39 GB、17 个 pak、libUE4.so 561 MB、QCC 6 档（defLevel=4）、解码 187,681 条 UTF-16 字符串。
+**结论**：这确实是一个包同时支持两条管线的项目——GDC 2024 官方演讲明确“PC 和高端移动设备运行延迟渲染器，其他移动设备使用前向渲染”。两条管线不是两套 shader，而是**同一批 MobileBasePass shader 的 permutation 维度**（`EMobileShadingPath`）；打包只有一个 shader platform `Android_ASTCClient`、一组 pak，两种 permutation 按设备覆盖范围 cook 进包。**运行时每台设备只生效一条**，由 CVar **`r.MobileShadingPath`**（腾讯命名，比官方少一个点）选择，而它的取值来自数据表：**GPU 型号 → QCC 6 档分档（level 0-5）→ DeviceLevel → PerfGear DataTable → 逐条 SetCVar**。关键数字：APK 1.62 GB、obb 1.39 GB、17 个 pak、libUE4.so 561 MB、QCC 6 档（defLevel=4）、解码 187,681 条 UTF-16 字符串。
 
 ## 一、结论：一个包体怎么装下两条管线
 
 先把答案压缩成三句话，后面各章是证据与展开：
 
-- **打包层没有分家**：全包只有一个 shader platform（`Android_ASTCClient`），17 个 pakchunk 覆盖所有内容，不存在“Forward 包 / Deferred 包”两个 flavor。
+- **官方口径（GDC 2024）**：PC 与高端移动设备运行 Deferred，其余移动设备运行 Forward——两条管线都随包提供，按设备档位切换。
+- **打包层不分 flavor**：全包只有一个 shader platform（`Android_ASTCClient`），17 个 pakchunk 覆盖所有内容，不存在“Forward 包 / Deferred 包”两个下载包。
 - **管线是 shader 的 permutation 维度**：`TMobileBasePassPS` 这一个模板类，参数里带 `Forward | Deferred`；`FMobileDeferredDecalPS` 直接用 `EMobileShadingPath` 做模板参数。
-- **选哪条由数据驱动**：设备启动时按 GPU 型号查 QCC 表得到 level（0-5），转成 DeviceLevel 后从 PerfGear 数据表里取一行 CVar 批量下发，其中包含 `r.MobileShadingPath`。
+- **运行时每台设备只生效一条**：设备启动时按 GPU 型号查 QCC 表得到 level（0-5），转成 DeviceLevel 后从 PerfGear 数据表里取一行 CVar 批量下发，其中包含 `r.MobileShadingPath`；同一时刻只有一个取值。
 
 **图1**（图示要点见下）
 
@@ -20,6 +21,7 @@
 
 | 层 | 事实 | 证据 |
 |---|---|---|
+| 官方 | PC 与高端移动设备 Deferred，其余移动设备 Forward（UE4.24） | GDC 2024 演讲（E13） |
 | 包体 | APK 1,625,586,573 B；内含 `assets/main.obb.png`（实为明文 ZIP 1,391,074,137 B） | APK 内文件表 |
 | 包体 | 17 个 UE4 pak v11，命名 `pak-0-<stage>-pakchunk<N>-Android_ASTCClient.pak` | obb 条目清单 |
 | 引擎 | `libUE4.so` 561,598,448 B，`.text` 331 MB，无 `.symtab` | ELF section 表 |
@@ -119,6 +121,8 @@ Decal 那边换了一种写法：`FMobileDeferredDecalPS` 是 C++ 模板，`EMob
 
 官方 UE4 的 MobileBasePass permutation 里没有 `MiniWorld/MidWorld` 这一维，这是腾讯加的。它把**场景类型**也变成了 shader 变体维度：大世界（MidWorld）和相对封闭的小场景/大厅（MiniWorld）走不同的 BasePass permutation。
 
+注意它与管线是**正交**的：类型名里 `ForwardMiniWorld`、`ForwardMidWorld`、`DeferredMiniWorld`、`DeferredMidWorld` 四种组合都存在，即在每条管线内部再按场景类型分。
+
 配套的是一组场景缩放 CVar 与配置：`r.WorldScale`、`r.AllowSwitchWorldScale`、`[remcheng] ResetSubWorldScale`，以及数据驱动的子关卡表 `[MiniWorldSceneSubLevels] SubLevels[%d] is empty in data table row.`、`LobbyMiniWorldSceneSubLevelsData`。
 
 为什么要多这一维：大世界的性能预算与光照条件（远距阴影、天光主导）和小场景（室内、局部光源、可烘）差别很大，用同一套 permutation 要么浪费要么不够；拆成两维后，每个场景类型各自取最合适的那一组，**用场景维度换掉了部分光源策略组合**，总体 permutation 数量未必增加。
@@ -144,13 +148,16 @@ Decal 那边换了一种写法：`FMobileDeferredDecalPS` 是 C++ 模板，`EMob
 
 ## 七、未确认项与边界
 
-以下三点在纯静态分析下无法闭环，如实记录：
+“是否双管线”已由 GDC 2024 官方资料确认；其余细节仍受静态分析限制，如实记录：
 
-| 问题 | 状态 | 卡点 |
+| 问题 | 状态 | 说明 |
 |---|---|---|
-| PerfGear DataTable 里哪个 DeviceLevel 走 Forward、哪个走 Deferred | 未确认 | DataTable 是 cook 资产，在加密 pak 内 |
+| 是否支持双管线 | 已确认 | GDC 2024 官方演讲：PC + 高端移动端 Deferred，其余移动端 Forward |
+| PerfGear DataTable 里哪个 DeviceLevel 走 Forward、哪个走 Deferred | 未确认 | DataTable 是 cook 资产，在加密 pak 内；只知存在分档链路，不知具体档位阈值 |
 | pak 里实际 cook 了哪些 permutation（两条线是否都实体化） | 未确认 | 同上，需要解 pak 看 shader 内容 |
 | `r.MobileShadingPath` 的默认值 | 未确认 | 字符串无静态引用（ADRP / movz-movk / rela 三种交叉引用均未命中），推断由 DataTable 按名字下发 |
+
+> 方法论教训：**不能拿“so 里搜不到某字符串”反推“功能不存在”**。本项目在 UE4.24 上自研 backport 了移动端 Deferred，pass 命名与标准 UE 不一致，`MobileDeferredShading` 这类字符串缺失属正常现象。判断功能是否启用应以官方资料、配置链路与 shader 类型名共同为准，字符串缺失只能作为“待查”线索，不能当反证。
 
 pak 解不开的原因不是格式，而是 key：文件本身是标准 UE4 pak v11（FPakInfo magic 位于文件尾部 `size-204`，后跟 160 字节零对齐），但 data 与 index 都加密，且引擎字符串明确写了 key 是**运行时注册**的——`Registered encryption key '%s': %d pak files mounted, %d remain pending`、`Using encryption key [%s]`、`Pak signature table validation failed for '%s'! Failed to decrypt signature`。key 不在包里静态存放，可能在 Java 层传入或服务端下发，需要运行时 hook 才能拿到。
 
@@ -162,6 +169,7 @@ pak 解不开的原因不是格式，而是 key：文件本身是标准 UE4 pak 
 - **分档表外置成数据**（QCC JSON），并且支持远端更新（`APM_QCC_URL`）。新机型上市不用发版，下发一行规则即可。
 - **加一维场景分级（MiniWorld/MidWorld）**，把“大世界”和“大厅/小场景”分开取 permutation，往往比继续细分光源策略更划算。
 - **CVar 通过数据表批量下发**（`Applied CVar Settings By DeviceLevel %d, Key: %s, Value: %s`），管线开关不烧进二进制。
+- **材质与渲染器解耦**：GDC 2024 提到 Virtual Material System——正因为多渲染器并存、同一模型内 shader 管理棘手，才把材质与渲染器解耦；逆向侧对应 `UMaterialExpressionShadingPathSwitch` 材质节点。这条对“一份资产跑两种管线”是刚需，不是锦上添花。
 
 需要警惕的是同一个风险：**cook 的 permutation 集合必须覆盖线上所有分档组合**，否则运行时 `GetShaders` 失败就是零 draw call，表现为物件凭空消失，而且只在特定机型上复现。
 
@@ -181,5 +189,6 @@ pak 解不开的原因不是格式，而是 key：文件本身是标准 UE4 pak 
 | E10 | 场景分级 | 字符串池：`r.WorldScale`、`r.AllowSwitchWorldScale`、`[MiniWorldSceneSubLevels]`、`LobbyMiniWorldSceneSubLevelsData` |
 | E11 | pak 加密 | pak 尾部 FPakInfo（v11）；字符串池：`Registered encryption key '%s': %d pak files mounted`、`Using encryption key [%s]`、`Pak signature table validation failed` |
 | E12 | 字符串编码 | `.rodata` ASCII 逐字节 XOR 0x10；UTF-16 每 word XOR 0x1010（以 `DeltaForce` 明文与 `r.MobileShadingPath` 字节结构双向验证） |
+| E13 | GDC 官方口径 | GDC 2024《三角洲行动：双端高品质的一体化生产管线与技术支撑》：“我们在 PC 和高端移动设备上运行延迟渲染器，并在其他移动设备上使用前向渲染。”转录：`https://www.gameres.com/905639.html` |
 
 逆向对象：com.tencent.tmgp.dfm v1.201.37119.49；分析日期 2026-12-01。
