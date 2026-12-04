@@ -1,0 +1,169 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>三角洲行动 VMS 设计架构</title><style>
+:root{--bg:#0f1420;--panel:#161d2e;--panel2:#1c2540;--line:#2a3552;--txt:#dbe4f5;--dim:#8b96b5;--acc:#35d0a5;--warn:#f0b95c;--info:#5aa7ff;--purple:#b58cff}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--txt);font-family:"Segoe UI",system-ui,sans-serif;line-height:1.7;padding:28px 20px 70px}
+.wrap{max-width:1200px;margin:0 auto}
+h1{font-size:24px;margin-bottom:6px}
+h1 .tag{color:var(--acc);font-size:13px;margin-left:8px;vertical-align:2px}
+.sub{color:var(--dim);font-size:13px;margin-bottom:20px}
+h2{font-size:17px;margin:30px 0 12px;padding-left:10px;border-left:4px solid var(--acc)}
+h3{font-size:14px;margin:16px 0 6px;color:var(--info)}
+p{font-size:13.5px;margin:8px 0}
+ul{margin:8px 0 8px 22px;font-size:13.5px}li{margin:5px 0}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;margin:14px 0;overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px;margin:12px 0}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--dim);font-size:12px;font-weight:600;white-space:nowrap}
+code{font-family:Consolas,monospace;font-size:12px;background:var(--panel2);padding:1px 5px;border-radius:4px}
+.callout{border-radius:10px;padding:12px 15px;margin:14px 0;font-size:13.5px}
+.callout.good{background:rgba(53,208,165,.10);border:1px solid rgba(53,208,165,.35)}
+.callout.warn{background:rgba(240,185,92,.10);border:1px solid rgba(240,185,92,.35)}
+.callout.info{background:rgba(90,167,255,.10);border:1px solid rgba(90,167,255,.35)}
+.lead{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:10px;padding:14px 16px;margin:16px 0;font-size:13.5px}
+</style></head><body><div class="wrap">
+<h1>三角洲行动 · Virtual Material System 设计架构<span class="tag">证据分级</span></h1>
+<div class="sub">com.tencent.tmgp.dfm v1.201.37119.49 (UE 4.24.2) · 逆向 + GDC 2024 官方演讲 + 真机验证 · 2026-12-04</div>
+
+<div class="lead">
+<b>一句话</b>：VMS 的本质是<b>把"多态"从运行时挪到了 cook 时</b>——编辑器里一份资产同时装 PC/移动两套 shader 与资源，
+cook 时按平台展开成单态，运行时只做一次按平台枚举的 Pickup，零运行时分支。
+它解决的是"一份资产喂两条完全不同的渲染管线"，不是管管线切换本身。
+</div>
+
+<div class="stage"><svg style="width:100%;height:auto;display:block" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 880" width="1180" height="880" font-family="Segoe UI, sans-serif">
+<rect width="1180" height="880" fill="#0f1420"/>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#35d0a5"/></marker><marker id="ahd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f0b95c"/></marker></defs>
+<text x="590" y="26" font-size="15" fill="#dbe4f5" text-anchor="middle" font-weight="600">三角洲行动 · Virtual Material System 设计架构（证据分级）</text>
+<text x="590" y="46" font-size="10.5" fill="#8b96b5" text-anchor="middle">实线框/箭头 = 官方演讲或二进制字符串证实   虚线 = 基于结构推断</text>
+<text x="590" y="63" font-size="11" fill="#35d0a5" text-anchor="middle">—— 一份资产，两套渲染器 ——</text>
+<text x="20" y="96" font-size="12.5" fill="#5aa7ff" text-anchor="start" font-weight="600">① 美术制作（DCC）</text>
+<rect x="20" y="104" width="250" height="96" rx="9" fill="#161d2e" stroke="#5aa7ff" stroke-width="1.4"/><text x="32" y="125" font-size="12" fill="#dbe4f5" text-anchor="start" font-weight="600">Maya / 3ds Max / SD-SP</text><text x="32" y="145" font-size="10.8" fill="#8b96b5" text-anchor="start">材质在 DCC 中复现引擎材质</text><text x="32" y="161" font-size="10.8" fill="#8b96b5" text-anchor="start">导出时同步全部纹理与参数</text><text x="32" y="177" font-size="10.8" fill="#8b96b5" text-anchor="start">Jade Link 强制走校验(41 项)</text>
+<rect x="300" y="104" width="250" height="96" rx="9" fill="#161d2e" stroke="#5aa7ff" stroke-width="1.4"/><text x="312" y="125" font-size="12" fill="#dbe4f5" text-anchor="start" font-weight="600">Jade Assets Editor</text><text x="312" y="145" font-size="10.8" fill="#8b96b5" text-anchor="start">打标签方式完成跨平台设置</text><text x="312" y="161" font-size="10.8" fill="#8b96b5" text-anchor="start">LOD / 碰撞 / 纹素密度分级</text><text x="312" y="177" font-size="10.8" fill="#8b96b5" text-anchor="start">输出 Asset Info JSON</text>
+<rect x="580" y="104" width="290" height="96" rx="9" fill="#161d2e" stroke="#f0b95c" stroke-width="1.4"/><text x="592" y="125" font-size="12" fill="#dbe4f5" text-anchor="start" font-weight="600">纹素密度双档（GDC 原话）</text><text x="592" y="145" font-size="10.8" fill="#8b96b5" text-anchor="start">PC      768 px/m</text><text x="592" y="161" font-size="10.8" fill="#8b96b5" text-anchor="start">Mobile  128 px/m</text><text x="592" y="177" font-size="10.8" fill="#f0b95c" text-anchor="start">直接缩放内存差 36 倍 → 不可接受</text>
+<line x1="270" y1="152" x2="298" y2="152" stroke="#35d0a5" stroke-width="1.5" marker-end="url(#ah)"/>
+<line x1="550" y1="152" x2="578" y2="152" stroke="#35d0a5" stroke-width="1.5" marker-end="url(#ah)"/>
+<text x="20" y="214" font-size="12.5" fill="#5aa7ff" text-anchor="start" font-weight="600">② 编辑器：虚拟化（一份资产，多平台数据）</text>
+<rect x="20" y="222" width="330" height="118" rx="9" fill="#161d2e" stroke="#35d0a5" stroke-width="1.4"/><text x="32" y="243" font-size="12" fill="#dbe4f5" text-anchor="start" font-weight="600">UVirtualMaterialTemplate</text><text x="32" y="263" font-size="10.8" fill="#8b96b5" text-anchor="start">虚拟材质模板（资产）</text><text x="32" y="279" font-size="10.8" fill="#8b96b5" text-anchor="start">存 平台 × 质量级 的基础材质信息</text><text x="32" y="295" font-size="10.8" fill="#8b96b5" text-anchor="start">Desktop / Mobile  两套 shader 与资源</text><text x="32" y="311" font-size="10.8" fill="#8b96b5" text-anchor="start">不直接渲染，只作数据源</text>
+<rect x="392" y="222" width="320" height="118" rx="9" fill="#161d2e" stroke="#35d0a5" stroke-width="1.4"/><text x="404" y="243" font-size="12" fill="#dbe4f5" text-anchor="start" font-weight="600">UVirtualMaterialInstanceConstant</text><text x="404" y="263" font-size="10.8" fill="#8b96b5" text-anchor="start">实例化后挂到共享模型的材质槽</text><text x="404" y="279" font-size="10.8" fill="#8b96b5" text-anchor="start">继承 UMaterialInstanceConstant</text><text x="404" y="295" font-size="10.8" fill="#8b96b5" text-anchor="start">美术只见"一个材质"，实际内含两份</text><text x="404" y="311" font-size="10.8" fill="#8b96b5" text-anchor="start">支持继承/复用（模块化材质）</text>
+<rect x="750" y="222" width="390" height="118" rx="9" fill="#161d2e" stroke="#b58cff" stroke-width="1.4"/><text x="762" y="243" font-size="12" fill="#dbe4f5" text-anchor="start" font-weight="600">资源组织规则（GDC 原话能力）</text><text x="762" y="263" font-size="10.8" fill="#8b96b5" text-anchor="start">纹理通道重映射 channel remapping</text><text x="762" y="279" font-size="10.8" fill="#8b96b5" text-anchor="start">多平台 / 多质量级 资源配置维护</text><text x="762" y="295" font-size="10.8" fill="#8b96b5" text-anchor="start">模块化材质与功能复用</text><text x="762" y="311" font-size="10.8" fill="#f0b95c" text-anchor="start">所有平台数据在同一份资产里</text>
+<line x1="350" y1="281" x2="390" y2="281" stroke="#35d0a5" stroke-width="1.5" marker-end="url(#ah)"/>
+<text x="370" y="270" font-size="9.5" fill="#8b96b5" text-anchor="middle">实例化</text>
+<text x="20" y="350" font-size="12.5" fill="#5aa7ff" text-anchor="start" font-weight="600">③ Cook：平台展开（多态 → 单态化）</text>
+<rect x="20" y="358" width="330" height="104" rx="9" fill="#161d2e" stroke="#5aa7ff" stroke-width="1.4"/><text x="32" y="379" font-size="12" fill="#dbe4f5" text-anchor="start" font-weight="600">Desktop 分支</text><text x="32" y="399" font-size="10.8" fill="#8b96b5" text-anchor="start">保留 PC 数据 + PC shader 路径</text><text x="32" y="415" font-size="10.8" fill="#8b96b5" text-anchor="start">高保真：基于平铺材质 / 额外 LOD</text><text x="32" y="431" font-size="10.8" fill="#8b96b5" text-anchor="start">PC 保留全 LOD 链与独立碰撞</text>
+<rect x="392" y="358" width="320" height="104" rx="9" fill="#161d2e" stroke="#5aa7ff" stroke-width="1.4"/><text x="404" y="379" font-size="12" fill="#dbe4f5" text-anchor="start" font-weight="600">Mobile 分支</text><text x="404" y="399" font-size="10.8" fill="#8b96b5" text-anchor="start">剔除全部 Desktop 数据</text><text x="404" y="415" font-size="10.8" fill="#8b96b5" text-anchor="start">移动端 90% 道具备份为"单层低采样"</text><text x="404" y="431" font-size="10.8" fill="#8b96b5" text-anchor="start">复杂材质经烘焙合并成单一纹理</text>
+<rect x="750" y="358" width="390" height="104" rx="9" fill="#161d2e" stroke="#35d0a5" stroke-width="1.4"/><text x="762" y="379" font-size="12" fill="#dbe4f5" text-anchor="start" font-weight="600">裁剪结果</text><text x="762" y="399" font-size="10.8" fill="#8b96b5" text-anchor="start">每个平台只留目标平台那一份</text><text x="762" y="415" font-size="10.8" fill="#8b96b5" text-anchor="start">非目标平台数据 → 不占内存/磁盘</text><text x="762" y="431" font-size="10.8" fill="#f0b95c" text-anchor="start">这一步是包体能装两套的前提</text>
+<line x1="350" y1="410" x2="390" y2="410" stroke="#35d0a5" stroke-width="1.5" marker-end="url(#ah)"/>
+<line x1="712" y1="410" x2="748" y2="410" stroke="#35d0a5" stroke-width="1.5" marker-end="url(#ah)"/>
+<text x="20" y="476" font-size="12.5" fill="#5aa7ff" text-anchor="start" font-weight="600">④ 运行时：Pickup 单态化（单条分支，零运行时多态）</text>
+<rect x="20" y="484" width="300" height="130" rx="9" fill="#161d2e" stroke="#f0b95c" stroke-width="1.4"/><text x="32" y="505" font-size="12" fill="#dbe4f5" text-anchor="start" font-weight="600">EVirtualMaterialPlatform</text><text x="32" y="525" font-size="10.8" fill="#8b96b5" text-anchor="start">::Desktop    ::Mobile</text><text x="32" y="541" font-size="10.8" fill="#8b96b5" text-anchor="start">::Unknown（兜底）</text><text x="32" y="557" font-size="10.8" fill="#f0b95c" text-anchor="start">粒度是平台，不是管线</text><text x="32" y="573" font-size="10.8" fill="#8b96b5" text-anchor="start">Forward/Deferred 不在此层</text>
+<rect x="362" y="484" width="296" height="130" rx="9" fill="#161d2e" stroke="#35d0a5" stroke-width="1.4"/><text x="374" y="505" font-size="12" fill="#dbe4f5" text-anchor="start" font-weight="600">PickupVirtualMaterial</text><text x="374" y="525" font-size="10.8" fill="#8b96b5" text-anchor="start">PickupMaskedVirtualMaterial（Masked 变体）</text><text x="374" y="541" font-size="10.8" fill="#8b96b5" text-anchor="start">IsVirtualMaterial 判定入口</text><text x="374" y="557" font-size="10.8" fill="#8b96b5" text-anchor="start">按平台取出目标平台那一份</text><text x="374" y="573" font-size="10.8" fill="#f0b95c" text-anchor="start">输出：普通 UMaterialInstance</text>
+<rect x="702" y="484" width="438" height="130" rx="9" fill="#161d2e" stroke="#b58cff" stroke-width="1.4"/><text x="714" y="505" font-size="12" fill="#dbe4f5" text-anchor="start" font-weight="600">SubDivMatTable / SubDivMatTableSRV</text><text x="714" y="525" font-size="10.8" fill="#8b96b5" text-anchor="start">细分材质表 → 上传为 GPU SRV（StructuredBuffer）</text><text x="714" y="541" font-size="10.8" fill="#8b96b5" text-anchor="start">shader 侧按索引采样，不再走逐材质 uniform</text><text x="714" y="557" font-size="10.8" fill="#8b96b5" text-anchor="start">VMaterialGenTextureInfo / VMaterialHighTextureInfo</text><text x="714" y="573" font-size="10.8" fill="#f0b95c" text-anchor="start">这是"同一模型组件内 shader 灵活"的实现抓手</text>
+<line x1="320" y1="549" x2="360" y2="549" stroke="#35d0a5" stroke-width="1.5" marker-end="url(#ah)"/>
+<text x="340" y="538" font-size="9.5" fill="#8b96b5" text-anchor="middle">平台枚举</text>
+<line x1="658" y1="549" x2="700" y2="549" stroke="#35d0a5" stroke-width="1.5" marker-end="url(#ah)"/>
+<text x="679" y="538" font-size="9.5" fill="#8b96b5" text-anchor="middle">参数表</text>
+<text x="20" y="632" font-size="12.5" fill="#5aa7ff" text-anchor="start" font-weight="600">⑤ 渲染：与管线正交</text>
+<rect x="20" y="640" width="340" height="120" rx="9" fill="#161d2e" stroke="#35d0a5" stroke-width="1.4"/><text x="32" y="661" font-size="12" fill="#dbe4f5" text-anchor="start" font-weight="600">材质侧</text><text x="32" y="681" font-size="10.8" fill="#8b96b5" text-anchor="start">UMaterialExpressionShadingPathSwitch</text><text x="32" y="697" font-size="10.8" fill="#8b96b5" text-anchor="start">Forward 分支 / Deferred 分支二选一</text><text x="32" y="713" font-size="10.8" fill="#8b96b5" text-anchor="start">材质层不感知设备档位</text>
+<rect x="390" y="640" width="340" height="120" rx="9" fill="#161d2e" stroke="#35d0a5" stroke-width="1.4"/><text x="402" y="661" font-size="12" fill="#dbe4f5" text-anchor="start" font-weight="600">shader 侧（permutation）</text><text x="402" y="681" font-size="10.8" fill="#8b96b5" text-anchor="start">TMobileBasePassPS…{Forward|Deferred}{MiniWorld|MidWorld}</text><text x="402" y="697" font-size="10.8" fill="#8b96b5" text-anchor="start">一次 cook 展开全部组合</text><text x="402" y="713" font-size="10.8" fill="#8b96b5" text-anchor="start">运行时按参数组合查 shader map</text>
+<rect x="760" y="640" width="380" height="120" rx="9" fill="#161d2e" stroke="#f0b95c" stroke-width="1.4"/><text x="772" y="661" font-size="12" fill="#dbe4f5" text-anchor="start" font-weight="600">设备侧（分档）</text><text x="772" y="681" font-size="10.8" fill="#8b96b5" text-anchor="start">GPU → QCC level 0-5 → DeviceLevel</text><text x="772" y="697" font-size="10.8" fill="#8b96b5" text-anchor="start">PerfGear DataTable → 批量 CVar</text><text x="772" y="713" font-size="10.8" fill="#8b96b5" text-anchor="start">	r.MobileShadingPath 由此下发</text>
+<line x1="360" y1="700" x2="388" y2="700" stroke="#35d0a5" stroke-width="1.5" marker-end="url(#ah)"/>
+<line x1="730" y1="700" x2="758" y2="700" stroke="#35d0a5" stroke-width="1.5" marker-end="url(#ah)"/>
+<rect x="20" y="762" width="1120" height="92" rx="9" fill="#161d2e" stroke="#35d0a5" stroke-width="1.4"/><text x="32" y="783" font-size="12" fill="#dbe4f5" text-anchor="start" font-weight="600">真机验证（小米 Civi 2 / Adreno 644 → QCC L3）</text><text x="32" y="803" font-size="10.8" fill="#8b96b5" text-anchor="start">游戏画质档 = 流畅 / 标准 / 精致 / 高清 / 极致 / 终极  →  与 QCC level 0-5 一一对应</text><text x="32" y="819" font-size="10.8" fill="#8b96b5" text-anchor="start">该机默认落在"高清"(L3)，"终极"(L5) 灰显不可选  →  QCC 决定默认档 + 可达上限，玩家可在上限内下调</text><text x="32" y="835" font-size="10.8" fill="#f0b95c" text-anchor="start">VMS 运行时日志在 Shipping 被裁掉（logcat 34,832 行零命中），Pickup 内部实现未经反汇编确认</text>
+</svg></div>
+
+<h2>一、为什么需要这一层</h2>
+<p>GDC 2024 施旸的原话是问题的定义：</p>
+<div class="callout info">
+"对于共享资产，我们首先需要解决的问题是如何在同一材质槽中支持两套着色器……在同一模型中管理不同的着色器非常棘手，
+特别是我们有多个渲染器，我们在 PC 和高端移动设备上运行延迟渲染器，并在其他移动设备上使用前向渲染。为此，我们实现了一套虚拟材质系统。"
+</div>
+<p>拆开看，这里有三个互相缠绕的约束同时成立，才逼出了这个设计：</p>
+<ul>
+<li><b>管线不同</b>：PC/高端移动是 Deferred，其余移动是 Forward。同一个材质槽要两套 shader。</li>
+<li><b>不能移植</b>：演讲明确说"移植不是一个可行的选择"，必须是同一团队、同时发布、共享资产。</li>
+<li><b>资源差异巨大</b>：纹素密度 PC 768 px/m vs 移动 128 px/m，直接缩放内存差 <b>36 倍</b>，必须分平台准备不同精度的资源，而不是简单缩放。</li>
+</ul>
+<p>三个约束叠加，意味着"一份资产"必须是<b>逻辑上的一份、物理上的多份</b>——这在资产层面就是个多态问题。VMS 就是把这层多态封起来的抽象。</p>
+
+<h2>二、四层结构：多态在哪里被消除</h2>
+<table>
+<tr><th>阶段</th><th>多态状态</th><th>做了什么</th><th>证据等级</th></tr>
+<tr><td>② 编辑器</td><td><b>多态</b><br>Desktop + Mobile 并存</td><td>Template 存平台×质量级的基础材质信息；实例化为 VirtualMaterialInstanceConstant 挂到材质槽。美术只见"一个材质"。</td><td>官方演讲 + 字符串实体</td></tr>
+<tr><td>③ Cook</td><td><b>收缩</b><br>按平台展开</td><td>剔除非目标平台数据；移动端 90% 道具备份为"单层低采样"；复杂材质烘焙合并成单一纹理。</td><td>官方演讲</td></tr>
+<tr><td>④ 运行时</td><td><b>单态</b><br>只剩一份</td><td>PickupVirtualMaterial 按 EVirtualMaterialPlatform 取出目标平台那一份，输出普通 UMaterialInstance。无运行时分支判断。</td><td>字符串实体 + 结构推断</td></tr>
+<tr><td>⑤ 渲染</td><td><b>正交</b><br>与管线无关</td><td>材质走 ShadingPathSwitch 分支，shader 走 permutation，设备档位走 r.MobileShadingPath。三条线各管各的。</td><td>字符串实体 + GDC + 真机</td></tr>
+</table>
+
+<div class="callout good">
+<b>关键设计取舍</b>：把多态消解在 cook 时，运行时就是纯查表。<b>换来的是</b>运行时零开销、内存里只有一份；
+<b>付出的是</b>包体里必须为每个目标平台各存一份资源（这也是为什么安装包 1.6 GB、热更还有 6.1 GB），
+以及 cook 流程变复杂——必须知道要出哪些平台。这个取舍在"必须同时发多端且不移植"的前提下是唯一解。
+</div>
+
+<h2>三、EVirtualMaterialPlatform 的粒度：平台，不是管线</h2>
+<p>这是整个分析里最容易被误读的一点。枚举值只有 <code>::Desktop</code> / <code>::Mobile</code> / <code>::Unknown</code>，
+<b>没有 Forward / Deferred 这一维</b>。这意味着：</p>
+<ul>
+<li><b>VMS 不负责管线切换</b>。管线由 <code>r.MobileShadingPath</code> 决定，走的是完全另一条链路（GPU→QCC→DeviceLevel→PerfGear→CVar）。</li>
+<li><b>同属移动平台的高端机和低端机，在资产层面共用同一份移动数据</b>。高端机多的那部分画质，靠 shader permutation 展开和 CVar 调参实现，不是靠换资产。</li>
+<li>所以 VMS 的职责边界很清晰：<b>解决"PC vs 移动"的资产分叉，不解决"高端 vs 低端"的管线分叉</b>。</li>
+</ul>
+<div class="callout warn">
+这个分工是有道理的：资产分叉成本高（要做两套纹理、两套材质逻辑），所以值得用一套系统专门管；
+管线分叉成本低（同一批 shader 展开 permutation 即可），用 CVar 切换就够了。两者用不同机制是合理设计，不是偷懒。
+</div>
+
+<h2>四、SubDivMatTableSRV：一个值得单独说的发现</h2>
+<p>字符串池里挖到 <code>SubDivMatTable</code> / <code>SubDivMatTableSRV</code> 这一对，SRV 后缀说明它不是普通 uniform，
+而是<b>上传成 GPU 结构化缓冲（StructuredBuffer）的表</b>。这解释了演讲里"shader 在同一模型组件内非常灵活"是怎么落地的：</p>
+<ul>
+<li>传统做法：每个材质实例的参数走各自的 uniform buffer / 常量缓冲，材质一多切换开销大。</li>
+<li>表驱动做法：把细分材质参数集中成一张表，上传为 SRV，shader 里按索引采样。<b>切换材质变成改索引</b>，不是换绑定。</li>
+<li>配套的 <code>VMaterialGenTextureInfo</code> / <code>VMaterialHighTextureInfo</code> 提示表里还记录了生成的纹理信息，可能是运行时动态生成的低分辨率/高分辨率纹理的寻址元数据。</li>
+</ul>
+<div class="callout warn">
+<b>边界</b>：这一条是<b>结构推断</b>，不是反汇编确认。SRV 的确切布局、索引怎么算、每次 draw 怎么选，静态层面拿不到——
+这个包的加固把字符串到代码的引用完全切断了（详见第五节）。
+</div>
+
+<h2>五、证据边界：哪些是确证，哪些是推断</h2>
+<table>
+<tr><th>结论</th><th>等级</th><th>依据</th></tr>
+<tr><td>VMS 存在且用于解耦材质与渲染器</td><td><b>确证</b></td><td>GDC 2024 官方演讲原话</td></tr>
+<tr><td>Template / InstanceConstant / Settings 三类实体</td><td><b>确证</b></td><td>libUE4.so 字符串池（UTF-16 word^0x1010 解码）</td></tr>
+<tr><td>平台枚举只有 Mobile / Desktop / Unknown</td><td><b>确证</b></td><td>同上，三个枚举字面量</td></tr>
+<tr><td>Pickup 在运行时取目标平台材质</td><td><b>确证（存在）</b><br>推断（行为）</td><td>函数名 + 演讲描述吻合，但实现未反汇编</td></tr>
+<tr><td>SubDivMatTableSRV 走 GPU 表采样</td><td><b>推断</b></td><td>命名约定 + 演讲"灵活"描述</td></tr>
+<tr><td>cook 时按平台剔除</td><td><b>确证</b></td><td>GDC 原话"非目标平台的数据也会被去除"</td></tr>
+<tr><td>运行时日志可观测</td><td><b>已证否</b></td><td>真机 logcat 34,832 行零命中，Shipping 裁剪</td></tr>
+</table>
+
+<h3>为什么反汇编确认不了</h3>
+<p>不是没努力，是这个包的构建方式让静态引用关系整体不可见：</p>
+<ul>
+<li><b>整个 .text 从不直接访问 .rodata</b>——随机采 20 个 rodata 页，ADRP 命中总数 0；.got 里指向 rodata 的指针也是 0。</li>
+<li>找到 <code>DT_RELR</code>（Android 压缩重定位），但按标准格式解析出的地址数量达 1 亿级且落在非法节区，说明表的用法是定制的。</li>
+<li>RTTI 被关（无 <code>_ZTV</code>/<code>_ZTI</code>），.init_array 被删，符号全 strip。</li>
+<li>动态侧：无 root、不可 debuggable、tersafe 反调试，日志频道被裁。</li>
+</ul>
+<div class="callout warn">
+要继续往下走，就必须破它的加固壳或绕它的反篡改——那是另一个命题（提取商业资产），
+已经超出"理解架构"的范围，所以停在这里，把边界如实标出来。
+</div>
+
+<h2>六、这套设计值得借鉴的三点</h2>
+<p><b>1. 多态消解在对的时间点。</b> 编辑器要灵活、运行时要素、包体可以大——所以把多态全放在 cook。
+如果反过来（运行时判断），每次 draw 都要分支；如果放编辑器（只存一套），就没法兼顾两种管线。
+<b>这个位置选得很准。</b></p>
+<p><b>2. 不同成本的分叉用不同机制。</b> 资产分叉贵 → 上系统（VMS）；管线分叉便宜 → 用 CVar + permutation。
+没有用一套万能方案硬套所有差异，反而各自用最轻的工具。</p>
+<p><b>3. 表驱动替代逐对象绑定。</b> SubDivMatTableSRV 这个思路（参数集中成表、shader 按索引取）对移动端特别友好，
+因为它把"切换成本"从绑定开销转成了索引运算，在 DrawCall 密集的场景里收益明显。</p>
+
+<div class="sub" style="margin-top:32px">
+产物：<code>docgen/vms_arch.svg</code> · <code>docgen/png/vms_arch.png</code> ·
+规划：<code>.planning/2026-12-01-deltaforce-apk-reverse/</code>
+</div>
+</div></body></html>
