@@ -4,7 +4,7 @@
 >
 > - **互链约定**：全部相对路径，文件不移动，与 git 自动备份兼容。
 > - **本页由 `generate_index.py` 自动生成**，新增文档后重跑脚本即可刷新。
-> - 文档总数：**250** · 更新：2026-12-04
+> - 文档总数：**250** · 更新：2026-12-05
 
 ---
 
@@ -67,8 +67,8 @@
 
 | 文档 | 类型 | 更新 |
 |------|:---:|:---:|
-| [三角洲手游-双渲染管线单包支持-Forward与Deferred-Permutation组织-QCC分档](./三角洲手游-双渲染管线单包支持-Forward与Deferred-Permutation组织-QCC分档.html) | HTML | 12-02 |
-| [三角洲行动手游：单包体支持 Forward / Deferred 双渲染管线的实现方式](./三角洲手游-双渲染管线单包支持-Forward与Deferred-Permutation组织-QCC分档.md) | MD | 12-02 |
+| [三角洲行动手游：单包体支持 Forward / Deferred 双渲染管线的实现方式](./三角洲手游-双渲染管线单包支持-Forward与Deferred-Permutation组织-QCC分档.md) | MD | 12-04 |
+| [三角洲手游-双渲染管线单包支持-Forward与Deferred-Permutation组织-QCC分档](./三角洲手游-双渲染管线单包支持-Forward与Deferred-Permutation组织-QCC分档.html) | HTML | 12-04 |
 | [鸣潮 移动端渲染技术要点总结](./鸣潮移动端技术要点总结.md) | MD | 10-14 |
 | [手游「引擎生成面数」占比实测分析](./引擎生成面数占比-地形与300米外远景-三角洲截帧实测分析.md) | MD | 10-14 |
 | [三角洲行动_手游内存规范_v1](./三角洲行动_手游内存规范_v1.html) | HTML | 10-14 |
