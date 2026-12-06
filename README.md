@@ -4,7 +4,7 @@
 >
 > - **互链约定**：全部相对路径，文件不移动，与 git 自动备份兼容。
 > - **本页由 `generate_index.py` 自动生成**，新增文档后重跑脚本即可刷新。
-> - 文档总数：**250** · 更新：2026-12-05
+> - 文档总数：**253** · 更新：2026-12-06
 
 ---
 
@@ -13,13 +13,13 @@
 | # | 类目 | 文档数 | 说明 |
 |---|------|:---:|------|
 | 01 | [01 · TBDR 与片上优化方法论](#01-TBDR-与片上优化方法论) | 31 | TBDR 原理、片上缓存、Subpass/Imageblock、HZB、Forward/Deferred 选型——方法论纵贯线 |
-| 02 | [02 · 头部手游案例库](#02-头部手游案例库) | 25 | 单款手游移动端渲染拆解（html）。方法论的具体落地参照 |
+| 02 | [02 · 头部手游案例库](#02-头部手游案例库) | 26 | 单款手游移动端渲染拆解（html）。方法论的具体落地参照 |
 | 03 | [03 · 专题横向汇总](#03-专题横向汇总) | 11 | 跨游戏横向对比：半透明 / 遮挡剔除 / DrawCall / FPS 全景 |
 | 04 | [04 · 引擎源码级分析](#04-引擎源码级分析) | 23 | PVS、视锥剔除、WorldPartition、TaskGraph、线程池、RDG 等源码深挖 |
 | 05 | [05 · 崩溃与稳定性](#05-崩溃与稳定性) | 7 | 崩溃定位与修复：VT / SkeletalMesh / UseAfterFree、帧率掉档排查 |
 | 06 | [06 · Profiling 工具与教程](#06-Profiling-工具与教程) | 11 | 高通 SDP / Adreno / Snapdragon Profiler、UE Insights、CPU Trace 工具链 |
 | 07 | [07 · 项目专项分析](#07-项目专项分析) | 2 | 具体项目（FateTrigger 等）的单帧 / 纹理 / 三角面分析、AO 实践报告 |
-| 99 | [99 · 其它与原始资料](#99-其它与原始资料) | 140 | 未归类资料、大体积归档报告、原始数据（docx/csv/pdf） |
+| 99 | [99 · 其它与原始资料](#99-其它与原始资料) | 142 | 未归类资料、大体积归档报告、原始数据（docx/csv/pdf） |
 
 ---
 
@@ -67,6 +67,7 @@
 
 | 文档 | 类型 | 更新 |
 |------|:---:|:---:|
+| [三角洲手游-VirtualMaterialSystem设计架构-多态消解-Cook展开-SRV表驱动](./三角洲手游-VirtualMaterialSystem设计架构-多态消解-Cook展开-SRV表驱动.html) | HTML | 12-05 |
 | [三角洲行动手游：单包体支持 Forward / Deferred 双渲染管线的实现方式](./三角洲手游-双渲染管线单包支持-Forward与Deferred-Permutation组织-QCC分档.md) | MD | 12-04 |
 | [三角洲手游-双渲染管线单包支持-Forward与Deferred-Permutation组织-QCC分档](./三角洲手游-双渲染管线单包支持-Forward与Deferred-Permutation组织-QCC分档.html) | HTML | 12-04 |
 | [鸣潮 移动端渲染技术要点总结](./鸣潮移动端技术要点总结.md) | MD | 10-14 |
@@ -188,6 +189,8 @@
 
 | 文档 | 类型 | 更新 |
 |------|:---:|:---:|
+| [低端机 + 低画质：r.StaticMeshLODDistanceScale = 1.5（代码实现）](./低端机低画质档-StaticMeshLODDistanceScale-1.5-代码实现.md) | MD | 12-05 |
+| [低端机 + 低视距档：r.StaticMeshLODDistanceScale = 1.5（代码实现，可迁移）](./低端机低视距档-StaticMeshLODDistanceScale-1.5-代码实现.md) | MD | 12-05 |
 | [移动端场景管线 · 五层现状盘点（GR / S1Game）](./移动端场景管线-五层现状盘点.md) | MD | 12-02 |
 | [移动场景优化助手_宿主Agent包_交付说明_20261130](./移动场景优化助手_宿主Agent包_交付说明_20261130.html) | HTML | 12-02 |
 | [执行接口与恢复契约](./mobile-scene-optimizer/skills/scene-review-runtime/references/api_reference.md) | MD | 12-02 |
