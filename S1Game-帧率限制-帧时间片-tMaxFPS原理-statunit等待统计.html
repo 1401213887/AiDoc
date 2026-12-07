@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S1Game 帧率限制 — 帧时间片 · t.MaxFPS 原理 · stat unit 等待统计</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --panel2:#1e222b; --line:#2a2f3a;
+    --fg:#e8ecf3; --dim:#9aa4b2; --accent:#ff8a3d; --accent2:#4da3ff; --ok:#39d98a; --warn:#ffcc55;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.7 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+  header{padding:22px 28px 10px;border-bottom:1px solid var(--line)}
+  h1{margin:0 0 6px;font-size:21px;letter-spacing:.3px}
+  .sub{color:var(--dim);font-size:13px}
+  main{max-width:1240px;margin:0 auto;padding-bottom:60px}
+  section{padding:8px 28px}
+  h2{font-size:16px;margin:28px 0 10px;color:var(--accent);border-bottom:1px solid var(--line);padding-bottom:6px}
+  h3{font-size:13.5px;margin:18px 0 8px;color:var(--accent2)}
+  p{margin:8px 0}
+  ul,ol{margin:8px 0;padding-left:22px}
+  li{margin:4px 0}
+  code{background:#11141a;border:1px solid #252a33;border-radius:4px;padding:1px 5px;color:#cfe3ff;font-size:12.5px}
+  pre{background:#11141a;border:1px solid var(--line);border-radius:8px;padding:12px 14px;overflow-x:auto;font-size:12.5px;line-height:1.55}
+  pre code{background:none;border:none;padding:0}
+  table{border-collapse:collapse;width:100%;font-size:12.5px;margin:10px 0}
+  th,td{border:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}
+  th{background:var(--panel2);color:var(--dim);font-weight:600}
+  td code{color:#cfe3ff}
+  .note{margin:12px 0;padding:11px 14px;background:#1b1f28;border:1px solid var(--line);border-left:3px solid var(--warn);border-radius:8px;color:var(--dim);font-size:12.5px}
+  .note b{color:var(--warn)}
+  .fig{margin:14px 0 6px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px;overflow:auto}
+  .fig svg{display:block;max-width:100%;height:auto}
+  .cap{color:#6b7482;font-size:12px;padding:6px 2px 0}
+  footer{padding:20px 28px 40px;color:#6b7482;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>S1Game 帧率限制 — 帧时间片 · t.MaxFPS 原理 · stat unit 等待统计</h1>
+  <div class="sub">对象：UE5EA / S1Game Win64 客户端 · GT 帧首等待（<code>UEngine::UpdateTimeAndHandleMaxTickRate</code>）· 两个 CVar + stat unit 两行</div>
+</header>
+<main>
+
+<section><h2>一句话结论与参数</h2>
+<p><b>结论</b>：不改渲染管线、不插 RT，而是在 GT 每帧开头把本帧补齐到「自然帧长 + 时间片」，用 <code>sleep</code> 让出 CPU。因为 GT 与 RT 是流水线，GT 推迟出帧就会让整条管线跟着慢下来，不挑瓶颈在哪个线程；且等待期间线程挂起，不占 CPU 核。</p>
+<table>
+<tr><th>CVar</th><th>类型 / 默认</th><th>含义</th></tr>
+<tr><td><code>t.FrameWaitSliceMs</code></td><td>float / 0</td><td>每帧在自然帧长之上多出的等待时间（ms）。0 = 关闭</td></tr>
+<tr><td><code>t.FrameWaitSliceMinFPS</code></td><td>float / 0</td><td>触发下限帧率：自然帧率已低于它则不等待；否则把目标帧长钳到 <code>1/MinFPS</code>。0 = 不设限</td></tr>
+</table>
+<table>
+<tr><th>场景</th><th>输入</th><th>目标帧长</th><th>结果</th></tr>
+<tr><td>纯 CPU 有余量</td><td>Busy 11ms，Slice 2ms</td><td>13ms</td><td>≈ 76.9 fps</td></tr>
+<tr><td>同上加下限</td><td>Busy 11ms，Slice 2ms，MinFPS 85</td><td>min(13, 11.76) = 11.76ms</td><td>≈ 85 fps</td></tr>
+<tr><td>RT 瓶颈</td><td>RT busy 16ms，GT busy 5ms，Slice 2ms</td><td>18ms</td><td>≈ 55.6 fps</td></tr>
+<tr><td>叠加 t.MaxFPS=60</td><td>Busy 12ms，Slice 2ms</td><td>max(12, 16.67) + 2 = 18.67ms</td><td>≈ 53.6 fps（低于上限）</td></tr>
+</table>
+</section>
+
+
+<section><h2>为什么把等待放在 GT 帧首</h2>
+<p>一句话：<code>t.MaxFPS</code> 的限帧原理就是「在这一帧把时间补满再放行」，我们复用了同一条路径，只把固定的 <code>1/MaxFPS</code> 换成动态目标帧长。</p>
+<p>引擎原逻辑（<code>UnrealEngine.cpp:3546</code>）：<code>WaitTime = max(1/MaxTickRate - DeltaRealTime, 0)</code>，随后在 <code>UnrealEngine.cpp:3576</code> 起的块里等满 <code>WaitEndTime</code>，再把 <code>FApp::SetCurrentTime</code> 设为等待结束时刻（<code>UnrealEngine.cpp:3664</code>），最后 <code>LastRealTime = CurrentRealTime</code>（<code>UnrealEngine.cpp:3681</code>）。于是下一帧的 <code>DeltaRealTime</code> 天然不含这段等待，不会自增。</p>
+<p>GT 一推迟，RT 这一帧就没有新命令可跑，只能等下一次 <code>BeginFrameRenderThread</code>（<code>LaunchEngineLoop.cpp:5820</code>）；GT 在帧尾 <code>FFrameEndSync::Sync()</code>（<code>LaunchEngineLoop.cpp:6488</code>）又等 RT。整个系统以 GT 的出帧节拍为准 —— 这就是为什么它不挑瓶颈线程。</p>
+<div class="note"><b>反例（已废弃的 v1）</b>：早期版本把等待插在 RT 帧尾 <code>EndFrameRenderThread</code>（<code>LaunchEngineLoop.cpp:5876</code>）。若 RT 不是瓶颈、本来就在等 GT，这段等待会被 RT 的既有空闲吸收，帧率纹丝不动。GT 帧首补齐没有这个问题。</div>
+
+<div class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 330" font-family="-apple-system,Segoe UI,Microsoft YaHei,sans-serif"><rect x="0" y="0" width="1120" height="330" fill="#171a21"/><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#9aa4b2"/></marker></defs><rect x="40" y="54" width="200" height="56" rx="6" fill="#1e222b" stroke="#ff8a3d" stroke-width="1.5"/><text x="140.0" y="76.0" font-size="13" fill="#e8ecf3" text-anchor="middle">① 帧首算等待</text><text x="140.0" y="94.0" font-size="11.5" fill="#9aa4b2" text-anchor="middle">UpdateTimeAndHandleMaxTickRate</text><rect x="284" y="54" width="200" height="56" rx="6" fill="#1e222b" stroke="#4da3ff" stroke-width="1.5"/><text x="384.0" y="76.0" font-size="13" fill="#e8ecf3" text-anchor="middle">② 帧时间</text><text x="384.0" y="94.0" font-size="11.5" fill="#9aa4b2" text-anchor="middle">DeltaRealTime = 本帧耗时(不含等待)</text><rect x="528" y="54" width="200" height="56" rx="6" fill="#1e222b" stroke="#4da3ff" stroke-width="1.5"/><text x="628.0" y="76.0" font-size="13" fill="#e8ecf3" text-anchor="middle">③ Tick 世界</text><text x="628.0" y="94.0" font-size="11.5" fill="#9aa4b2" text-anchor="middle">GameThread 忙时</text><rect x="772" y="54" width="200" height="56" rx="6" fill="#1e222b" stroke="#4da3ff" stroke-width="1.5"/><text x="872.0" y="76.0" font-size="13" fill="#e8ecf3" text-anchor="middle">④ 帧尾同步</text><text x="872.0" y="94.0" font-size="11.5" fill="#9aa4b2" text-anchor="middle">FrameEndSync 等 RT</text><line x1="244" y1="82.0" x2="278" y2="82.0" stroke="#9aa4b2" stroke-width="1.6" marker-end="url(#ar)"/><line x1="488" y1="82.0" x2="522" y2="82.0" stroke="#9aa4b2" stroke-width="1.6" marker-end="url(#ar)"/><line x1="732" y1="82.0" x2="766" y2="82.0" stroke="#9aa4b2" stroke-width="1.6" marker-end="url(#ar)"/><text x="252" y="74.0" font-size="11.5" fill="#9aa4b2" text-anchor="start" font-weight="normal">DeltaRealTime</text><text x="496" y="74.0" font-size="11.5" fill="#9aa4b2" text-anchor="start" font-weight="normal">GameThreadTime</text><text x="740" y="74.0" font-size="11.5" fill="#9aa4b2" text-anchor="start" font-weight="normal">命令队列</text><path d="M 872.0 110 L 872.0 154 L 140.0 154 L 140.0 118" fill="none" stroke="#9aa4b2" stroke-width="1.6" marker-end="url(#ar)"/><text x="864.0" y="146" font-size="11.5" fill="#9aa4b2" text-anchor="end" font-weight="normal">下一帧（本帧等待期间 RT 也已跑完）</text><rect x="40" y="190" width="470" height="52" rx="6" fill="#221a12" stroke="#ff8a3d" stroke-width="1.5"/><text x="275.0" y="210.0" font-size="13" fill="#e8ecf3" text-anchor="middle">WaitTime = max(t.MaxFPS 补齐, 帧时间片)</text><text x="275.0" y="228.0" font-size="11.5" fill="#9aa4b2" text-anchor="middle">FPlatformProcess::SleepNoStats(WaitTime) — 整段挂起</text><line x1="275" y1="184" x2="140.0" y2="118" stroke="#ff8a3d" stroke-width="1.6" marker-end="url(#ar)"/><rect x="560" y="190" width="480" height="52" rx="6" fill="#12211a" stroke="#39d98a" stroke-width="1.5"/><text x="800.0" y="210.0" font-size="13" fill="#e8ecf3" text-anchor="middle">GT 推迟出帧 → RT 无新命令可做</text><text x="800.0" y="228.0" font-size="11.5" fill="#9aa4b2" text-anchor="middle">整条流水线跟随 GT 节拍，不依赖瓶颈在哪个线程</text><line x1="800" y1="184" x2="872.0" y2="118" stroke="#39d98a" stroke-width="1.6" marker-end="url(#ar)"/><text x="40" y="288" font-size="11.5" fill="#9aa4b2" text-anchor="start" font-weight="normal">关键：这一段等待被 FThreadIdleStats::FScopeIdle 包住（UnrealEngine.cpp:3581），</text><text x="40" y="306" font-size="11.5" fill="#9aa4b2" text-anchor="start" font-weight="normal">所以 stat unit 的 Game 行不会因为等待而虚高，只有 Frame 行会变大。</text></svg><div class="cap">图1 GT 帧循环与等待位置</div></div>
+</section>
+
+<section><h2>目标帧长的四个输入</h2>
+<p>一句话：目标帧长由「忙时 + 管线开销」起步，先与帧率上限对齐，再叠加时间片，最后被下限帧率钳住。</p>
+<ol>
+<li><b>Busy</b>：<code>max(GGameThreadTime, GRenderThreadTime, GRHIThreadTime, RHIGetGPUFrameCycles(0))</code>，与 <code>stat unit</code> 的 Game / Draw / RHIT / GPU 同口径，均为扣除 idle 的忙时（<code>UnrealEngine.cpp:3406</code>）。</li>
+<li><b>PipelineOverhead</b>：忙时最大值会低估真实帧长 —— 线程间有串行依赖、RT 等 Present 与 GPU 查询被算作空闲（<code>SlateRHIRenderer.cpp:971</code>）、移动端常拿不到 GPU 时间戳。差值 <code>DeltaRealTime - Busy</code> 只在连续 ≥2 帧无等待时学习，单步限幅 ±0.5ms、样本上限 0.2s（<code>UnrealEngine.cpp:3423</code>）。</li>
+<li><b>帧率上限对齐</b>：<code>Natural = max(Busy + Overhead, 1/MaxTickRate)</code>（<code>UnrealEngine.cpp:3435</code>）。GR 有用户帧率上限（<code>s1.MaxFPS</code> 落在 <code>GetMaxTickRate</code> 里，<code>UnrealEngine.cpp:13051</code>），跑满上限时每帧都在等，开销永远学不到；不对齐就会把时间片整个吃掉。</li>
+<li><b>时间片与下限</b>：<code>Target = Smooth + SliceMs</code>，再 <code>min(Target, 1/MinFPS)</code>（<code>UnrealEngine.cpp:3442</code>）。目标帧长不大于自然帧长时直接不等待 —— 这就是「帧率已低于下限就别再压」。</li>
+</ol>
+
+<div class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 620" font-family="-apple-system,Segoe UI,Microsoft YaHei,sans-serif"><rect x="0" y="0" width="1120" height="620" fill="#171a21"/><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#9aa4b2"/></marker></defs><rect x="60" y="30" width="470" height="44" rx="6" fill="#1e222b" stroke="#4da3ff" stroke-width="1.5"/><text x="295.0" y="46.0" font-size="13" fill="#e8ecf3" text-anchor="middle">Busy = max(Game, Draw, RHIT, GPU 忙时)</text><text x="295.0" y="64.0" font-size="11.5" fill="#9aa4b2" text-anchor="middle">四项均为扣除 idle 的忙时；GPU 取 RHIGetGPUFrameCycles(0)</text><line x1="295.0" y1="76" x2="295.0" y2="98" stroke="#9aa4b2" stroke-width="1.6" marker-end="url(#ar)"/><rect x="60" y="100" width="470" height="44" rx="6" fill="#1e222b" stroke="#4da3ff" stroke-width="1.5"/><text x="295.0" y="116.0" font-size="13" fill="#e8ecf3" text-anchor="middle">Natural = Busy + PipelineOverhead</text><text x="295.0" y="134.0" font-size="11.5" fill="#9aa4b2" text-anchor="middle">开销只在连续 ≥2 帧无等待时学习，单步 ±0.5ms</text><line x1="295.0" y1="146" x2="295.0" y2="168" stroke="#9aa4b2" stroke-width="1.6" marker-end="url(#ar)"/><rect x="60" y="170" width="470" height="44" rx="6" fill="#1e222b" stroke="#4da3ff" stroke-width="1.5"/><text x="295.0" y="186.0" font-size="13" fill="#e8ecf3" text-anchor="middle">Natural = max(Natural, 1/MaxTickRate)</text><text x="295.0" y="204.0" font-size="11.5" fill="#9aa4b2" text-anchor="middle">跑满帧率上限时以上限帧长为基准，否则时间片被吸收</text><line x1="295.0" y1="216" x2="295.0" y2="238" stroke="#9aa4b2" stroke-width="1.6" marker-end="url(#ar)"/><rect x="60" y="240" width="470" height="44" rx="6" fill="#1e222b" stroke="#4da3ff" stroke-width="1.5"/><text x="295.0" y="256.0" font-size="13" fill="#e8ecf3" text-anchor="middle">Smooth = lerp(prev, Natural, 0.1)</text><text x="295.0" y="274.0" font-size="11.5" fill="#9aa4b2" text-anchor="middle">约 10~20 帧建立，抑制单帧抖动</text><line x1="295.0" y1="286" x2="295.0" y2="308" stroke="#9aa4b2" stroke-width="1.6" marker-end="url(#ar)"/><rect x="60" y="310" width="470" height="44" rx="6" fill="#1e222b" stroke="#ff8a3d" stroke-width="1.5"/><text x="295.0" y="326.0" font-size="13" fill="#e8ecf3" text-anchor="middle">Target = Smooth + SliceMs</text><text x="295.0" y="344.0" font-size="11.5" fill="#9aa4b2" text-anchor="middle">SliceMs = t.FrameWaitSliceMs</text><line x1="295.0" y1="356" x2="295.0" y2="378" stroke="#9aa4b2" stroke-width="1.6" marker-end="url(#ar)"/><rect x="60" y="380" width="470" height="44" rx="6" fill="#1e222b" stroke="#4da3ff" stroke-width="1.5"/><text x="295.0" y="396.0" font-size="13" fill="#e8ecf3" text-anchor="middle">Target = min(Target, 1/MinFPS)</text><text x="295.0" y="414.0" font-size="11.5" fill="#9aa4b2" text-anchor="middle">仅在 t.FrameWaitSliceMinFPS > 0 时钳制</text><line x1="295.0" y1="426" x2="295.0" y2="448" stroke="#9aa4b2" stroke-width="1.6" marker-end="url(#ar)"/><rect x="60" y="450" width="470" height="44" rx="6" fill="#1e222b" stroke="#ff8a3d" stroke-width="1.5"/><text x="295.0" y="466.0" font-size="13" fill="#e8ecf3" text-anchor="middle">Wait = max(Target - DeltaRealTime + Carry, 0)</text><text x="295.0" y="484.0" font-size="11.5" fill="#9aa4b2" text-anchor="middle">与 t.MaxFPS 同口径补齐；Carry 为上一帧等待误差</text><line x1="295.0" y1="496" x2="295.0" y2="518" stroke="#9aa4b2" stroke-width="1.6" marker-end="url(#ar)"/><rect x="60" y="520" width="470" height="44" rx="6" fill="#1e222b" stroke="#4da3ff" stroke-width="1.5"/><text x="295.0" y="536.0" font-size="13" fill="#e8ecf3" text-anchor="middle">WaitTime = max(Wait, MaxFPS 原等待)</text><text x="295.0" y="554.0" font-size="11.5" fill="#9aa4b2" text-anchor="middle">谁更长听谁的；时间片主导则走整段 sleep</text><text x="570" y="96" font-size="12" fill="#ffcc55" text-anchor="start" font-weight="bold">为什么不用「单看各线程忙时」：</text><text x="570" y="116" font-size="11.5" fill="#9aa4b2" text-anchor="start" font-weight="normal">线程串行依赖、Present/GPU 未计入、</text><text x="570" y="134" font-size="11.5" fill="#9aa4b2" text-anchor="start" font-weight="normal">移动端常无 GPU 时间戳 → 忙时会被低估</text><text x="570" y="216" font-size="12" fill="#ffcc55" text-anchor="start" font-weight="bold">GR 有用户帧率上限 s1.MaxFPS，跑满时每帧都在等，</text><text x="570" y="234" font-size="11.5" fill="#9aa4b2" text-anchor="start" font-weight="normal">无等待帧永远不出现 → 开销学不到、时间片被吃掉</text><text x="570" y="322" font-size="12" fill="#ffcc55" text-anchor="start" font-weight="bold">目标帧长 &lt; 自然帧长 ⇒ 本帧不需要等待（Wait=0）</text><text x="570" y="340" font-size="11.5" fill="#9aa4b2" text-anchor="start" font-weight="normal">对应「帧率已低于下限，不再触发」</text><text x="570" y="430" font-size="11.5" fill="#9aa4b2" text-anchor="start" font-weight="normal">Carry 限幅 ±5ms，抵消 Windows 整毫秒 sleep 粒度</text></svg><div class="cap">图2 目标帧长与等待量的计算流水</div></div>
+</section>
+
+<section><h2>等待方式、精度与误差结转</h2>
+<p>一句话：时间片主导时整段 <code>SleepNoStats</code> 挂起；Windows 只能睡整毫秒，用跨帧误差结转把平均值对齐目标。</p>
+<ul>
+<li><b>不自旋</b>：时间片主导时直接 <code>FPlatformProcess::SleepNoStats(WaitTime)</code>（<code>UnrealEngine.cpp:3595</code>），绕开引擎原来等待尾段的 <code>while (now &lt; WaitEndTime) SleepNoStats(0)</code> 让出时间片循环（<code>UnrealEngine.cpp:3626</code>）。</li>
+<li><b>谁长听谁</b>：时间片与 t.MaxFPS 的等待取较大者（<code>UnrealEngine.cpp:3555</code>），只在时间片更长时才改走 sleep 路径。</li>
+<li><b>粒度</b>：<code>FWindowsPlatformProcess::SleepNoStats</code> 把秒截成整毫秒，截成 0 时退化为 <code>::SwitchToThread()</code>（<code>WindowsPlatformProcess.cpp:1857</code>）；引擎启动时已 <code>timeBeginPeriod(1)</code>（<code>WindowsPlatformMisc.cpp:1065</code>）。</li>
+<li><b>误差结转</b>：<code>WaitCarry = clamp(期望 - 实际, ±5ms)</code> 累加到下一帧（<code>UnrealEngine.cpp:3454</code>）。0.5ms 这类亚毫秒时间片会表现为「几帧不等、一帧睡 1ms」，平均对齐目标。</li>
+<li><b>阻塞谁</b>：直接阻塞 GT；RT 是被动推迟，不是我们 sleep 它。</li>
+</ul>
+<div class="note"><b>不生效的分支</b>：固定帧率模式（<code>bUseFixedFrameRate</code>）与自定义 TimeStep 不会走到时间片逻辑。</div>
+
+
+<section><h2>stat unit 口径与本方案的关系</h2>
+<p>一句话：Game / Draw / RHIT / GPU 都是「忙时」，本方案的等待被记为 GT 空闲，所以不会让 Game 虚高——也正因如此，加了两行专看等待。</p>
+<table>
+<tr><th>行</th><th>测量区间</th><th>扣除项</th><th>本方案的影响</th></tr>
+<tr><td>Frame</td><td>上一帧到本帧的逻辑时间差</td><td>无</td><td>包含等待，会变大（这正是压帧率）</td></tr>
+<tr><td>Game</td><td>相邻 viewport draw 之间的线程时间</td><td><code>FThreadIdleStats::Waits</code>（<code>UnrealClient.cpp:1878</code>）</td><td>等待在 <code>FScopeIdle</code> 内（<code>UnrealEngine.cpp:3581</code>），不计入</td></tr>
+<tr><td>Draw</td><td>相邻 Present 之间的 RT 时间</td><td>全部 RT 等待，含 SwapBuffer / GPU 查询（<code>SlateRHIRenderer.cpp:971</code>、<code>SlateRHIRenderer.cpp:994</code>）</td><td>不受影响（我们没阻塞 RT）</td></tr>
+<tr><td>RHIT</td><td>RHI 线程间隔</td><td>RHI 线程 <code>Waits</code>（<code>SlateRHIRenderer.cpp:1029</code>）</td><td>不受影响</td></tr>
+<tr><td>GPU</td><td><code>RHIGetGPUFrameCycles(0)</code></td><td>—</td><td>不受影响</td></tr>
+<tr><td><b>Wait</b>（新增）</td><td>本帧 GT 总等待</td><td>—</td><td>= t.MaxFPS + 时间片合计</td></tr>
+<tr><td><b>Slice</b>（新增）</td><td>其中时间片贡献部分</td><td>—</td><td>时间片未主导时不显示</td></tr>
+</table>
+<p>新增两行的数据来源：等待结束处写全局 <code>GEngineFrameWaitMs</code> / <code>GEngineFrameWaitSliceMs</code>（<code>UnrealEngine.cpp:3667</code>），<code>FStatUnitData::DrawStat</code> 读回并做 0.9/0.1 平滑（<code>UnrealClient.cpp:388</code>），参与 UnitMax 统计（<code>UnrealClient.cpp:501</code>），在 Game 行之后条件绘制（<code>UnrealClient.cpp:659</code>、<code>UnrealClient.cpp:669</code>）。字段定义见 <code>UnrealClient.h:292</code>、<code>UnrealClient.h:309</code>、<code>UnrealClient.h:327</code>，extern 声明见 <code>EngineStats.h:42</code>。</p>
+<p><b>判读方法</b>：<code>Frame - max(Game, Draw, RHIT, GPU) ≈ Wait</code>。若两者对不上，说明瓶颈在没被量到的地方（例如移动端无 GPU 时间戳、或 RHI 未独立线程），此时 Wait 行就是最直接的证据。</p>
+
+<div class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 300" font-family="-apple-system,Segoe UI,Microsoft YaHei,sans-serif"><rect x="0" y="0" width="1040" height="300" fill="#171a21"/><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#9aa4b2"/></marker></defs><text x="40" y="30" font-size="12.5" fill="#4da3ff" text-anchor="start" font-weight="bold">A. 未节流（RT 瓶颈，16ms/帧 ≈ 62.5fps）</text><text x="138" y="62" font-size="12" fill="#e8ecf3" text-anchor="end" font-weight="normal">GT</text><rect x="150.0" y="44" width="200.0" height="26" fill="#2a1f14" stroke="#ff8a3d" stroke-width="1.2"/><text x="250.0" y="62" font-size="11.5" fill="#e8ecf3" text-anchor="middle" font-weight="normal">busy 5ms</text><rect x="350.0" y="44" width="440.0" height="26" fill="#1e222b" stroke="#9aa4b2" stroke-width="1.2"/><text x="570.0" y="62" font-size="11.5" fill="#e8ecf3" text-anchor="middle" font-weight="normal">同步等 RT 11ms</text><text x="138" y="96" font-size="12" fill="#e8ecf3" text-anchor="end" font-weight="normal">RT</text><rect x="150.0" y="78" width="640.0" height="26" fill="#12211a" stroke="#39d98a" stroke-width="1.2"/><text x="470.0" y="96" font-size="11.5" fill="#e8ecf3" text-anchor="middle" font-weight="normal">busy 16ms（瓶颈）</text><line x1="790.0" y1="40" x2="790.0" y2="108" stroke="#ffcc55" stroke-width="1" stroke-dasharray="4 3"/><text x="796.0" y="104" font-size="11.5" fill="#ffcc55" text-anchor="start" font-weight="normal">周期 16ms</text><text x="40" y="140" font-size="12.5" fill="#ff8a3d" text-anchor="start" font-weight="bold">B. 时间片 2ms（目标帧长 18ms ≈ 55.6fps）</text><text x="138" y="172" font-size="12" fill="#e8ecf3" text-anchor="end" font-weight="normal">GT</text><rect x="150.0" y="154" width="200.0" height="26" fill="#2a1f14" stroke="#ff8a3d" stroke-width="1.2"/><text x="250.0" y="172" font-size="11.5" fill="#e8ecf3" text-anchor="middle" font-weight="normal">busy 5ms</text><rect x="350.0" y="154" width="520.0" height="26" fill="#221a12" stroke="#ff8a3d" stroke-width="1.2"/><text x="610.0" y="172" font-size="11.5" fill="#e8ecf3" text-anchor="middle" font-weight="normal">sleep 13ms（时间片补齐）</text><text x="138" y="206" font-size="12" fill="#e8ecf3" text-anchor="end" font-weight="normal">RT</text><rect x="150.0" y="188" width="640.0" height="26" fill="#12211a" stroke="#39d98a" stroke-width="1.2"/><text x="470.0" y="206" font-size="11.5" fill="#e8ecf3" text-anchor="middle" font-weight="normal">busy 16ms</text><rect x="790.0" y="188" width="80.0" height="26" fill="#1e222b" stroke="#9aa4b2" stroke-width="1.2"/><text x="830.0" y="206" font-size="11.5" fill="#e8ecf3" text-anchor="middle" font-weight="normal">闲 2</text><line x1="870.0" y1="154" x2="870.0" y2="218" stroke="#ffcc55" stroke-width="1" stroke-dasharray="4 3"/><text x="876.0" y="214" font-size="11.5" fill="#ffcc55" text-anchor="start" font-weight="normal">周期 18ms</text><text x="40" y="258" font-size="11.5" fill="#9aa4b2" text-anchor="start" font-weight="normal">RT 仍是瓶颈，但它每帧多出 2ms 空闲——帧率被 GT 拉低，而不是被 RT 拖垮。</text></svg><div class="cap">图3 未节流 vs 时间片 2ms 的线程时序对比</div></div>
+</section>
+
+<section><h2>已知限制与失效条件</h2>
+<ul>
+<li><b>只能压低、不能抬高</b>：目标帧长若小于自然帧长，等待恒为 0。帧率下限的作用是「别再压」，不是「拉上来」。</li>
+<li><b>VSync</b>：帧长被吸附到刷新间隔整数倍，时间片稍大就会直接掉一档（例如 16.7ms → 33.3ms）。GR 默认 <code>r.VSync=0</code>。</li>
+<li><b>移动端 GPU 时间戳</b>：<code>RHIGetGPUFrameCycles</code> 常返回 0，此时 GPU 瓶颈看不到，只能靠 PipelineOverhead 在无等待帧里学到的值兜底；节流期间若负载变化而开销被冻结，效果会偏小。</li>
+<li><b>自激防护</b>：<code>r.RenderThreadTimeIncludesDependentWaits=1</code> 时 Draw 改用 CriticalPath 口径，会把「等待期内的 RT 帧间空闲」计入 RT 时间，从而自我放大；实现里检测到该 CVar 就弃用 RT 项（<code>UnrealEngine.cpp:3410</code>）。</li>
+<li><b>卡顿污染</b>：一次长卡顿会让 <code>DeltaRealTime - Busy</code> 出现巨大样本，因此加了「连续 ≥2 帧无等待」与 ±0.5ms 单步限幅；仍可能被连续多次卡顿带偏，需要看 Slice 行确认实际生效值。</li>
+<li><b>亚毫秒时间片</b>：Windows 只能整毫秒 sleep，0.5ms 级时间片靠跨帧结转，单帧表现为 0/1ms 交替，平均正确、逐帧不平滑。</li>
+<li><b>与 t.MaxFPS 同时使用</b>：两者等待取较大值，实际帧长是「上限帧长 + 时间片」，不是简单相加两次。</li>
+</ul>
+</section>
+
+<section><h2>实现位置（file:line）</h2>
+<table>
+<tr><th>文件</th><th>位置</th><th>作用</th></tr>
+<tr><td><code>UnrealEngine.cpp</code></td><td>3387 / 3393</td><td>两个 CVar 定义</td></tr>
+<tr><td><code>UnrealEngine.cpp</code></td><td>3398</td><td>namespace <code>FrameWaitSlice</code> 状态（开销、平滑值、Carry、无等待帧数）</td></tr>
+<tr><td><code>UnrealEngine.cpp</code></td><td>3406</td><td><code>SampleBusyFrameTime</code>：四项忙时取最大</td></tr>
+<tr><td><code>UnrealEngine.cpp</code></td><td>3415</td><td><code>ComputeWaitTime</code>：目标帧长与等待量</td></tr>
+<tr><td><code>UnrealEngine.cpp</code></td><td>3546</td><td>t.MaxFPS 原有补齐计算</td></tr>
+<tr><td><code>UnrealEngine.cpp</code></td><td>3551</td><td>时间片与 MaxFPS 等待取较大者</td></tr>
+<tr><td><code>UnrealEngine.cpp</code></td><td>3581</td><td>等待被 <code>FScopeIdle</code> 包裹（stat unit 口径关键）</td></tr>
+<tr><td><code>UnrealEngine.cpp</code></td><td>3595</td><td>时间片主导时整段 <code>SleepNoStats</code></td></tr>
+<tr><td><code>UnrealEngine.cpp</code></td><td>3626</td><td>引擎原「让出时间片」等待循环（时间片路径绕开）</td></tr>
+<tr><td><code>UnrealEngine.cpp</code></td><td>3454 / 3458 / 3657</td><td><code>OnWaitFinished</code>：误差结转与无等待帧计数</td></tr>
+<tr><td><code>UnrealEngine.cpp</code></td><td>3667 / 14745</td><td>stat unit 全局变量赋值 / 定义</td></tr>
+<tr><td><code>EngineStats.h</code></td><td>42</td><td>两个全局的 extern 声明</td></tr>
+<tr><td><code>UnrealClient.h</code></td><td>292 / 309 / 327</td><td><code>FStatUnitData</code> 平滑值 / 原始值 / 采样数组</td></tr>
+<tr><td><code>UnrealClient.cpp</code></td><td>388 / 501 / 659 / 669</td><td>读回并平滑 / Max 统计 / Wait 与 Slice 行绘制</td></tr>
+</table>
+</section>
+
+<section><h2>验证方法</h2>
+<pre><code>stat unit                 # 打开面板，确认出现 Wait / Slice 两行
+t.FrameWaitSliceMs 2
+t.FrameWaitSliceMinFPS 60
+# 观察：Frame 变大，Game / Draw / RHIT / GPU 不变，Wait ≈ Frame - max(Game,Draw,RHIT,GPU)
+# 压到下限后 Slice 应自动收窄或消失（目标帧长被 1/MinFPS 钳住）</code></pre>
+<p>验收要点：① Slice 行的平均值与设定值一致（误差结转生效）；② 人为把场景压到低于 MinFPS，Slice 应归零而不是继续压帧；③ RT 瓶颈场景下 Draw 不变、Frame 变大（说明是 GT 在定节拍）。</p>
+</section>
+
+<section><h2>变更记录</h2>
+<ul>
+<li>v1：在 RT 帧尾注入等待 —— 已作废（RT 非瓶颈时被空闲吸收，且需要自旋才能到亚毫秒）。</li>
+<li>v2：改为 GT 帧首按 t.MaxFPS 原理补齐，纯 sleep 让出 CPU；补 PipelineOverhead 学习、帧率上限对齐、自激防护、卡顿限幅。</li>
+<li>v2.1：stat unit 增加 Wait / Slice 两行。</li>
+</ul>
+</section>
+</main>
+<footer>S1Game / UE5EA · 引擎侧帧节流 · 文档由会话整理生成，结论均带 file:line 可回源</footer>
+</body></html>

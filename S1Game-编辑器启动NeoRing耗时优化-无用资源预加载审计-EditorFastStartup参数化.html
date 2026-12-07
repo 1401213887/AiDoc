@@ -1,0 +1,186 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>S1Game 编辑器启动 NeoRing 耗时优化：无用资源预加载审计与 -EditorFastStartup 参数化</title><style>:root{--bg:#0f1420;--panel:#161d2e;--panel2:#1c2540;--line:#2a3552;--txt:#dbe4f5;--dim:#8b96b5;--acc:#35d0a5;--warn:#f0b95c;--bad:#f07c7c;--info:#5aa7ff}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--txt);font-family:"Segoe UI",system-ui,-apple-system,sans-serif;line-height:1.65;padding:32px 20px 80px}
+.wrap{max-width:1080px;margin:0 auto}
+h1{font-size:25px;margin-bottom:6px}
+h2{font-size:18px;margin:34px 0 14px;padding-left:10px;border-left:4px solid var(--acc)}
+h3{font-size:15px;margin:18px 0 8px;color:var(--info)}
+p{font-size:13.5px;margin:8px 0}
+ul,ol{font-size:13.5px;margin:8px 0 8px 22px}li{margin:4px 0}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin:14px 0;overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px;margin:12px 0}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{color:var(--dim);font-weight:600;font-size:12px;white-space:nowrap}
+code{font-family:Consolas,monospace;font-size:12px;background:var(--panel2);padding:1px 5px;border-radius:4px}
+pre{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:14px;margin:12px 0;overflow-x:auto;font-family:Consolas,monospace;font-size:12px;line-height:1.6}
+.callout{border-radius:10px;padding:13px 16px;margin:14px 0;font-size:13.5px}
+.callout.good{background:rgba(53,208,165,.10);border:1px solid rgba(53,208,165,.35)}
+.callout.warn{background:rgba(240,185,92,.10);border:1px solid rgba(240,185,92,.35)}
+.callout.bad{background:rgba(240,124,124,.10);border:1px solid rgba(240,124,124,.35)}
+.lead{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:10px;padding:14px 16px;margin:18px 0;font-size:13.5px}
+.cap{color:var(--dim);font-size:12px;margin:-6px 0 18px;text-align:center}
+.sub{color:var(--dim);font-size:13px;margin-bottom:22px}</style></head><body><div class="wrap"><h1>S1Game 编辑器启动 NeoRing 耗时优化：无用资源预加载审计与 -EditorFastStartup 参数化</h1>
+<div class="sub">工程 D:/GR_DevTest（UE 5.5.4 ++GR+DevTest）· 地图 /Game/Maps/NeoRing/NeoRing · 2026-12-07</div>
+<div class="lead"><strong>结论</strong>：编辑器打开 NeoRing 的 135.5s 里，绝大部分不是"引擎慢"，而是
+<strong>四类只有运行时才需要的重型预加载</strong>被同步执行了——Wwise 音频事件 9822 个 LoadObject（11.3s）、
+Rush 怪物 26 条配置整链加载（阻塞 17.3s，连带 53 次 StateTree 编译）、Content 目录全量 FileCache 扫描（34.4s 后台）、
+以及 16 万个废弃资产参与 AssetRegistry 索引。<br>
+把它们统一收进启动参数 <code>-EditorFastStartup</code> 后：<strong>135.5s → 98.0s（干净对照下 129.5s → 98.0s，省 31.4s）</strong>，
+且不带参数时三项指标完全回退到改动前。地图加载本身（WorldPartition initialize）未做优化。</div>
+<h2>1. 结论与数据</h2>
+<p>一句话结论：这次优化没有动渲染、没有动资源格式，只做了一件事——<strong>把"编辑器场景编辑用不到、但启动时被同步拉进来"的资源摘出去</strong>。</p>
+<table><tr><th>指标</th><th>原路径（不带参数）</th><th>加速路径（-EditorFastStartup）</th><th>变化</th></tr>
+<tr><td>Total Editor Startup Time</td><td>129.473s</td><td><strong>98.043s</strong></td><td>-31.4s（-24%）</td></tr>
+<tr><td>Wwise LoadObject 数量</td><td>9822</td><td>28</td><td>-99.7%</td></tr>
+<tr><td>StateTree 编译次数</td><td>53</td><td>0</td><td>-100%</td></tr>
+<tr><td>Content 目录 FileCache 扫描</td><td>1 次（34.4s 后台）</td><td>0 次</td><td>消除</td></tr>
+<tr><td>Engine 初始化前耗时</td><td>94.4s</td><td>46.8s</td><td>-47.6s</td></tr>
+</table>
+<p class="cap">表 1 干净对照（两次测量的 AssetRegistry Discovery 分别为 13.33s / 13.43s，后台环境可比）</p>
+<div class="callout warn"><strong>为什么"原路径"是 129.5s 而不是最初的 135.5s</strong>：
+最初基线测于 2026-12-04，此后 <code>Content/Delete</code> 的 15.99 万个废弃资产一直被移在
+<code>S1Game/Content_Disabled/</code>，AssetRegistry 缓存随之从 1909.7 MiB 缩到 1664.3 MiB。
+这个动作属于文件操作、不受启动参数控制，所以"原路径"也享受到了这部分收益。若要彻底复原，把两个目录移回 <code>Content/</code> 即可。</div>
+<h2>2. 启动耗时构成</h2>
+<p>一句话结论：<strong>引擎初始化前占了 69%（94.4s / 135.5s）</strong>，而其中至少 43.6s 是可以摘掉的预加载；真正的地图加载只占 37s。</p>
+<div class="stage"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 390" font-family="Segoe UI,system-ui,sans-serif"><rect width="1040" height="390" fill="#0f1420"/><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8b96b5"/></marker></defs><text x="520.0" y="30" font-size="15" fill="#dbe4f5" text-anchor="middle" font-weight="600" font-family="Segoe UI,system-ui,sans-serif">图1  编辑器加载 NeoRing 的耗时构成：原路径 vs -EditorFastStartup</text><text x="30" y="58" font-size="11" fill="#8b96b5" text-anchor="start" font-weight="400" font-family="Segoe UI,system-ui,sans-serif">横轴 = 秒（同一比例尺，0 到 135.5s）</text><text x="20" y="84" font-size="13" fill="#dbe4f5" text-anchor="start" font-weight="600" font-family="Segoe UI,system-ui,sans-serif">原路径</text><text x="20" y="104" font-size="12" fill="#f07c7c" text-anchor="start" font-weight="600" font-family="Segoe UI,system-ui,sans-serif">135.5s</text><rect x="110.0" y="96" width="281.859778597786" height="42" fill="#5aa7ff" fill-opacity="0.55" stroke="#2a3552" rx="3"/><text x="250.929889298893" y="114" font-size="11.5" fill="#dbe4f5" text-anchor="middle" font-weight="600" font-family="Segoe UI,system-ui,sans-serif">引擎初始化前半段</text><text x="250.929889298893" y="129" font-size="9.5" fill="#8b96b5" text-anchor="middle" font-weight="400" font-family="Segoe UI,system-ui,sans-serif">Preinit + 模块 + CDO</text><rect x="391.859778597786" y="96" width="73.38745387453875" height="42" fill="#161d2e" fill-opacity="0.3" stroke="#2a3552" rx="3"/><rect x="465.24723247232475" y="96" width="209.7712177121771" height="42" fill="#f0b95c" fill-opacity="0.55" stroke="#2a3552" rx="3"/><text x="570.1328413284133" y="114" font-size="11.5" fill="#dbe4f5" text-anchor="middle" font-weight="600" font-family="Segoe UI,system-ui,sans-serif">框架预热</text><text x="570.1328413284133" y="129" font-size="9.5" fill="#8b96b5" text-anchor="middle" font-weight="400" font-family="Segoe UI,system-ui,sans-serif">骨骼 / StateTree / Niagara</text><rect x="675.0184501845018" y="96" width="48.05904059040591" height="42" fill="#161d2e" fill-opacity="0.3" stroke="#2a3552" rx="3"/><rect x="723.0774907749078" y="96" width="25.977859778597786" height="42" fill="#161d2e" fill-opacity="0.3" stroke="#2a3552" rx="3"/><rect x="749.0553505535056" y="96" width="240.2952029520295" height="42" fill="#35d0a5" fill-opacity="0.55" stroke="#2a3552" rx="3"/><text x="869.2029520295204" y="114" font-size="11.5" fill="#dbe4f5" text-anchor="middle" font-weight="600" font-family="Segoe UI,system-ui,sans-serif">NeoRing 地图加载</text><text x="869.2029520295204" y="129" font-size="9.5" fill="#8b96b5" text-anchor="middle" font-weight="400" font-family="Segoe UI,system-ui,sans-serif">WP initialize 29.5s</text><text x="428.5535055350553" y="154" font-size="9.5" fill="#f07c7c" text-anchor="middle" font-weight="600" font-family="Segoe UI,system-ui,sans-serif">Wwise 11.3s</text><text x="723.0774907749078" y="154" font-size="9.5" fill="#8b96b5" text-anchor="middle" font-weight="400" font-family="Segoe UI,system-ui,sans-serif">Engine init 94.4s</text><text x="20" y="204" font-size="13" fill="#dbe4f5" text-anchor="start" font-weight="600" font-family="Segoe UI,system-ui,sans-serif">加速路径</text><text x="20" y="224" font-size="12" fill="#35d0a5" text-anchor="start" font-weight="600" font-family="Segoe UI,system-ui,sans-serif">98.0s</text><rect x="110.0" y="216" width="303.9409594095941" height="48" fill="#5aa7ff" fill-opacity="0.55" stroke="#2a3552" rx="3"/><text x="261.97047970479707" y="236" font-size="12" fill="#dbe4f5" text-anchor="middle" font-weight="600" font-family="Segoe UI,system-ui,sans-serif">引擎初始化（含全部预热）</text><text x="261.97047970479707" y="253" font-size="9.5" fill="#8b96b5" text-anchor="middle" font-weight="400" font-family="Segoe UI,system-ui,sans-serif">Wwise 与怪物预加载已跳过</text><rect x="413.9409594095941" y="216" width="332.5166051660517" height="48" fill="#35d0a5" fill-opacity="0.55" stroke="#2a3552" rx="3"/><text x="580.19926199262" y="236" font-size="12" fill="#dbe4f5" text-anchor="middle" font-weight="600" font-family="Segoe UI,system-ui,sans-serif">NeoRing 地图加载</text><text x="580.19926199262" y="253" font-size="9.5" fill="#8b96b5" text-anchor="middle" font-weight="400" font-family="Segoe UI,system-ui,sans-serif">WP initialize 40.1s（含 IO 竞争波动）</text><text x="576.3025830258302" y="284" font-size="11" fill="#35d0a5" text-anchor="middle" font-weight="600" font-family="Segoe UI,system-ui,sans-serif">Engine 初始化前减少 47.6s</text><text x="30" y="330" font-size="10" fill="#8b96b5" text-anchor="start" font-weight="400" font-family="Segoe UI,system-ui,sans-serif">口径：日志文件打开 → Total Editor Startup Time。原路径另有 129.5s 热态实测（Content/Delete 移出、AssetRegistry 缓存缩小后）；本图分段值取自最初基线。</text><text x="30" y="348" font-size="10" fill="#8b96b5" text-anchor="start" font-weight="400" font-family="Segoe UI,system-ui,sans-serif">橙色 = 已消除的同步阻塞；绿色 = 地图加载（第四档，未优化）。加速路径采用 2026-12-07 干净对照的 98.043s。</text><text x="30" y="366" font-size="10" fill="#8b96b5" text-anchor="start" font-weight="400" font-family="Segoe UI,system-ui,sans-serif">地图加载段波动很大（27.8s ~ 51.2s），取决于与 AssetRegistry 后台扫描的磁盘 IO 竞争。</text></svg></div>
+<p class="cap">图 1 优化前后的耗时构成（同一比例尺）</p>
+<table><tr><th>阶段</th><th>时间段</th><th>耗时</th><th>主要内容</th></tr>
+<tr><td>进程启动 → 首行日志</td><td>21:28:41 → 21:28:44</td><td>3.2s</td><td>DLL 早期加载</td></tr>
+<tr><td>引擎 Preinit</td><td>21:28:44 → 21:29:00</td><td>15.8s</td><td>ini（941 条 LogConfig）、D3D12 RHI、Streamline</td></tr>
+<tr><td>插件 StartupModule</td><td>21:29:00 → 21:29:11</td><td>11.2s</td><td>Python 3.11、CEF3、Steam SDK</td></tr>
+<tr><td>类/CDO 加载</td><td>21:29:11 → 21:29:24</td><td>13.2s</td><td>Default__ 对象、Niagara 组件构造</td></tr>
+<tr><td><strong>Wwise 永久加载</strong></td><td>21:29:24 → 21:29:35</td><td><strong>11.3s</strong></td><td>9823 个 FPermanentLoadModule LoadObject</td></tr>
+<tr><td><strong>框架预热</strong></td><td>21:29:36 → 21:30:08</td><td><strong>32.3s</strong></td><td>22 个骨骼网格 15.15s、53 次 StateTree、294 次 Niagara</td></tr>
+<tr><td>Engine Init 收尾</td><td>21:30:08 → 21:30:15</td><td>7.4s</td><td>TextureStreaming、事务系统</td></tr>
+<tr><td>NeoRing 地图加载</td><td>21:30:16 → 21:30:53</td><td>37.4s</td><td>WorldPartition initialize 29.5s</td></tr>
+<tr><td>收尾 → 帧循环</td><td>21:30:53 → 21:31:05</td><td>11.6s</td><td>Pak 挂载、LuxGI 初始化</td></tr>
+</table>
+<p class="cap">表 2 基线各阶段（相对进程启动 21:28:41）</p>
+<p>同时段还有三条后台任务在抢磁盘 IO，它们不直接计入总耗时，但会显著拖慢主线程：</p>
+<ul>
+<li><code>AssetRegistryGather 37.78s</code>（Discovery 15.22 / Gather 3.82 / StoreResults 18.74，Wall 130.13s）</li>
+<li><code>FileCache 扫描 Content 34.38s</code> + <code>检索 MD5 17.21s</code>（<code>FileCache.cpp:336</code>）</li>
+<li>AssetRegistry 缓存 8 个 bin 共 1.9GB，每次启动读写各一次</li>
+</ul>
+<div class="callout warn"><strong>设计取舍</strong>：AssetRegistry 初始加载在编辑器启动期走的是"阻塞式"分支，
+每帧最多占用主线程 <code>MaxSecondsPerFrameToUseInBlockingInitialLoad = 5.0f</code>（<code>AssetRegistry.cpp:163</code>）。
+换来的是"编辑器一打开资产浏览器就是完整的"，代价是启动前几十秒主线程被周期性占用。
+这也是为什么后台扫描和地图加载会互相拖慢（见第 6 节）。</div>
+<h2>3. 无用资源审计：17 秒的同步阻塞</h2>
+<p>一句话结论：<code>UMonsterConfigStore</code> 在编辑器预览世界里把 26 条 Rush 怪物配置逐行 <code>LoadSynchronous()</code> 成硬引用，一条配置就是一条完整资产链的入口。</p>
+<div class="stage"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 430" font-family="Segoe UI,system-ui,sans-serif"><rect width="1040" height="430" fill="#0f1420"/><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8b96b5"/></marker></defs><text x="520.0" y="30" font-size="15" fill="#dbe4f5" text-anchor="middle" font-weight="600" font-family="Segoe UI,system-ui,sans-serif">图2  17 秒同步阻塞的来源：一行 LoadSynchronous 拉进整条怪物资产链</text><rect x="30" y="90" width="205" height="88" fill="#161d2e" fill-opacity="0.7" stroke="#5aa7ff" rx="6"/><text x="132.5" y="112" font-size="12" fill="#dbe4f5" text-anchor="middle" font-weight="600" font-family="Segoe UI,system-ui,sans-serif">UMonsterConfigStore</text><text x="132.5" y="130" font-size="9.5" fill="#5aa7ff" text-anchor="middle" font-weight="400" font-family="Consolas,monospace">::AnalyseRushMonsterConfig</text><text x="132.5" y="144" font-size="9.5" fill="#5aa7ff" text-anchor="middle" font-weight="400" font-family="Consolas,monospace">DataTable()</text><text x="132.5" y="162" font-size="9.5" fill="#8b96b5" text-anchor="middle" font-weight="400" font-family="Segoe UI,system-ui,sans-serif">编辑器预览 World 分支</text><text x="132.5" y="174" font-size="8.5" fill="#8b96b5" text-anchor="middle" font-weight="400" font-family="Consolas,monospace">MonsterConfigStore.cpp:165</text><line x1="235" y1="134" x2="288" y2="134" stroke="#8b96b5" stroke-width="1.6" marker-end="url(#ah)"/><text x="261.5" y="124" font-size="10" fill="#8b96b5" text-anchor="middle" font-weight="400" font-family="Segoe UI,system-ui,sans-serif">26 行配置</text><rect x="300" y="90" width="195" height="88" fill="#161d2e" fill-opacity="0.7" stroke="#f07c7c" rx="6"/><text x="397" y="112" font-size="11.5" fill="#dbe4f5" text-anchor="middle" font-weight="600" font-family="Segoe UI,system-ui,sans-serif">Row->RushMonsterData</text><text x="397" y="132" font-size="11" fill="#f07c7c" text-anchor="middle" font-weight="600" font-family="Consolas,monospace">.LoadSynchronous()</text><text x="397" y="152" font-size="11" fill="#f07c7c" text-anchor="middle" font-weight="600" font-family="Segoe UI,system-ui,sans-serif">同步阻塞 17.3s</text><text x="397" y="170" font-size="9.5" fill="#8b96b5" text-anchor="middle" font-weight="400" font-family="Segoe UI,system-ui,sans-serif">期间日志完全静默</text><line x1="495" y1="134" x2="553" y2="134" stroke="#8b96b5" stroke-width="1.6" marker-end="url(#ah)"/><text x="524.0" y="124" font-size="10" fill="#8b96b5" text-anchor="middle" font-weight="400" font-family="Segoe UI,system-ui,sans-serif">硬引用</text><rect x="565" y="90" width="170" height="88" fill="#161d2e" fill-opacity="0.7" stroke="#f0b95c" rx="6"/><text x="650" y="120" font-size="11.5" fill="#dbe4f5" text-anchor="middle" font-weight="600" font-family="Segoe UI,system-ui,sans-serif">UFTRushMonsterData</text><text x="650" y="142" font-size="11" fill="#f0b95c" text-anchor="middle" font-weight="600" font-family="Segoe UI,system-ui,sans-serif">× 26 个</text><text x="650" y="164" font-size="9.5" fill="#8b96b5" text-anchor="middle" font-weight="400" font-family="Segoe UI,system-ui,sans-serif">原本只在运行时需要</text><line x1="735" y1="134" x2="848" y2="134" stroke="#8b96b5" stroke-width="1.6" marker-end="url(#ah)"/><text x="791.5" y="124" font-size="10" fill="#8b96b5" text-anchor="middle" font-weight="400" font-family="Segoe UI,system-ui,sans-serif">引用链</text><rect x="858" y="78" width="155" height="28" fill="#161d2e" fill-opacity="0.8" stroke="#2a3552" rx="4"/><text x="865" y="96" font-size="9" fill="#dbe4f5" text-anchor="start" font-weight="400" font-family="Segoe UI,system-ui,sans-serif">SK_Boss01 / 02 骨骼网格</text><text x="1007" y="96" font-size="9" fill="#f07c7c" text-anchor="end" font-weight="600" font-family="Segoe UI,system-ui,sans-serif">2.4s</text><rect x="858" y="112" width="155" height="28" fill="#161d2e" fill-opacity="0.8" stroke="#2a3552" rx="4"/><text x="865" y="130" font-size="9" fill="#dbe4f5" text-anchor="start" font-weight="400" font-family="Segoe UI,system-ui,sans-serif">StateTree 编译 ×53</text><text x="1007" y="130" font-size="9" fill="#f07c7c" text-anchor="end" font-weight="600" font-family="Segoe UI,system-ui,sans-serif">~6.0s</text><rect x="858" y="146" width="155" height="28" fill="#161d2e" fill-opacity="0.8" stroke="#2a3552" rx="4"/><text x="865" y="164" font-size="9" fill="#dbe4f5" text-anchor="start" font-weight="400" font-family="Segoe UI,system-ui,sans-serif">MonsterAbilities 技能蓝图</text><rect x="858" y="180" width="155" height="28" fill="#161d2e" fill-opacity="0.8" stroke="#2a3552" rx="4"/><text x="865" y="198" font-size="9" fill="#dbe4f5" text-anchor="start" font-weight="400" font-family="Segoe UI,system-ui,sans-serif">AbilitySystem 对象 ×96</text><rect x="858" y="214" width="155" height="28" fill="#161d2e" fill-opacity="0.8" stroke="#2a3552" rx="4"/><text x="865" y="232" font-size="9" fill="#dbe4f5" text-anchor="start" font-weight="400" font-family="Segoe UI,system-ui,sans-serif">Niagara 组件构造</text><rect x="30" y="292" width="980" height="50" fill="#161d2e" fill-opacity="0.5" stroke="#2a3552" rx="6"/><text x="46" y="313" font-size="11.5" fill="#dbe4f5" text-anchor="start" font-weight="600" font-family="Segoe UI,system-ui,sans-serif">调用方审计：GetRushMonsterDataByID() 的 4 个调用点全部是运行时逻辑</text><text x="46" y="331" font-size="9.5" fill="#8b96b5" text-anchor="start" font-weight="400" font-family="Consolas,monospace">MonsterSpawnPoint  ·  MonsterCheatManagerExtension  ·  GeSkillAction_MonsterSummoning  ·  MonsterSpawnExecutor</text><rect x="30" y="356" width="980" height="50" fill="#161d2e" fill-opacity="0.5" stroke="#35d0a5" rx="6"/><text x="46" y="378" font-size="11.5" fill="#35d0a5" text-anchor="start" font-weight="600" font-family="Segoe UI,system-ui,sans-serif">修复后：编辑器只把 26 条软路径记进 PendingMonsterDataPaths，首次查询才 TryLoad</text><text x="46" y="396" font-size="9.5" fill="#8b96b5" text-anchor="start" font-weight="400" font-family="Segoe UI,system-ui,sans-serif">StateTree 编译 53 → 0；运行时（PIE / Game / DS）路径完全不变</text></svg></div>
+<p class="cap">图 2 一行 LoadSynchronous 拉进的整条链路</p>
+<p><strong>怎么找到的</strong>：靠日志的"静默区间"定位同步阻塞。<code>MonsterConfigStore.cpp:165</code> 进入加载分支后，
+从 22:13:30.518 到 22:13:47.79 <strong>连续 17.3 秒一行日志都没有</strong>——这是 <code>LoadSynchronous</code> 独占主线程的典型特征，
+异步加载不会出现这种空白。</p>
+<table><tr><th>被连带加载的内容</th><th>数量</th><th>编辑器场景编辑是否需要</th></tr>
+<tr><td>SK_Boss01 / SK_Boss02 骨骼网格</td><td>2 个（3.15s）</td><td>否</td></tr>
+<tr><td>Rush 怪物 StateTree 编译</td><td>53 次（Elite_01~14 / Boss_01 / Fly_03 / Orc_01~02 / CommonStateTree）</td><td>否</td></tr>
+<tr><td>AbilitySystem 对象创建</td><td>96 次</td><td>否</td></tr>
+<tr><td>MonsterAbilities 技能蓝图</td><td>若干</td><td>否</td></tr>
+</table>
+<p class="cap">表 3 怪物预加载的连带内容</p>
+<p><strong>调用方审计</strong>：<code>GetRushMonsterDataByID()</code> 只有 4 个调用点，全部是运行时逻辑——
+<code>MonsterSpawnPoint.cpp:450</code>、<code>MonsterCheatManagerExtension.cpp:1671</code>、
+<code>GeSkillAction_MonsterSummoning.cpp:797</code>、<code>MonsterSpawnExecutor.cpp:50</code>。
+打开 NeoRing 编场景不会触发其中任何一个。</p>
+<p><strong>其他类别的审计结论</strong>（避免只盯着一个方向）：</p>
+<table><tr><th>类别</th><th>结论</th></tr>
+<tr><td>动画（AnimSequence / AnimMontage / ABP）</td><td>日志中仅 4 条 Animation 警告，<strong>无加载记录</strong>，不是问题</td></tr>
+<tr><td>武器资产（59 处路径 + 18 个骨骼网格）</td><td>落在 WP init 内；NeoRing 是 BR 地图，武器生成点/拾取物是场景组成，<strong>属合理加载</strong></td></tr>
+<tr><td>Niagara 组件（294 次构造）</td><td>多为 CDO 构建，随场景 actor 走，未发现明确冗余</td></tr>
+<tr><td>Streamline / DLSS（225 + 96 条日志）</td><td>独立线程、横跨全程，不在主线程关键路径</td></tr>
+</table>
+<h2>4. 四项优化的作用机制</h2>
+<p>一句话结论：四项改动的共同点是<strong>把"运行时才需要"变成"编辑器按需"</strong>，而不是删功能或降画质。</p>
+<h3>4.1 关闭 Auto Reimport 内容目录监控（-8.2s）</h3>
+<p>编辑器启动时 <code>FAutoReimportManager::StartupModule</code> 会为每个受监控目录建 FileCache，
+对 Content 全量扫一遍并计算 MD5。日志证据：<code>Scanning file cache for 'Content/' took 34.38s</code> 加
+<code>Retrieving MD5 hashes took 17.21s</code>。</p>
+<p>开关是 <code>UEditorLoadingSavingSettings::bMonitorContentDirectories</code>（<code>EditorLoadingSavingSettings.h:129</code>），
+但引擎原本没有命令行开关，因此在 <code>AutoReimportManager.cpp:283</code> 加了参数判断。代价：改了源文件（.fbx/.png）不再自动导入，需手动 Reimport。</p>
+<h3>4.2 移出 Content/Delete 废弃区（-1.36s，间接）</h3>
+<p>整个内容库有 <strong>1,186,984</strong> 个 .uasset。其中 Delete 相关合计 159,911 个（13.5%）：</p>
+<ul><li><code>Content/Delete</code>：30,420 个 uasset + 555 个 umap</li>
+<li><code>Content/__ExternalActors__/Delete</code>：129,491 个（废弃地图遗留的 world partition actor）</li></ul>
+<p>移出后 AssetRegistry 缓存从 1909.7 MiB 降到 1664.3 MiB，Gather 从 30.08s 降到 24.63s。
+这是<strong>文件操作、不受启动参数控制</strong>。</p>
+<h3>4.3 跳过 Wwise 事件全量预加载（-10.8s）</h3>
+<p><code>FPermanentLoadModule::StartupModule</code> 会把 <code>AkAudioEventPath</code> 下所有音频事件
+<code>StaticLoadObject</code> 进内存，目的是让游戏运行时音频调用不卡顿。9822 个 LoadObject 里
+<strong>9794 个（99.7%）来自 <code>/Game/WwiseAsset/Event</code></strong>。</p>
+<p>编辑器的场景编辑不需要这些常驻。改动在 <code>PermanentLoad.cpp:111</code>。游戏进程仍会加载，行为不变。</p>
+<h3>4.4 Rush 怪物数据延迟加载（约 -20s）</h3>
+<p>即第 3 节那条链路。改法：编辑器预览 World 下只把 26 条软路径记进 <code>PendingMonsterDataPaths</code>
+（<code>MonsterConfigStore.cpp:165</code>），<code>GetRushMonsterDataByID</code> 首次查询时才
+<code>TryLoad</code>（<code>MonsterConfigStore.cpp:196-215</code>）；运行时（PIE/Game/DS）仍走同步加载。</p>
+<div class="callout warn"><strong>为什么加"运行时不变"这层判断</strong>：<code>World->IsGameWorld()</code> 是分界。
+编辑器预览 World 才走延迟分支，PIE/Game/DS 走原来的 <code>LoadSynchronous</code>。这样游戏侧零风险。</div>
+<h2>5. 启动参数 -EditorFastStartup 的实现</h2>
+<p>一句话结论：三个判断点共用同一个参数，<strong>不带参数时每个判断都为 false，代码路径与改动前完全一致</strong>。</p>
+<div class="stage"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 420" font-family="Segoe UI,system-ui,sans-serif"><rect width="1040" height="420" fill="#0f1420"/><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8b96b5"/></marker></defs><text x="520.0" y="30" font-size="15" fill="#dbe4f5" text-anchor="middle" font-weight="600" font-family="Segoe UI,system-ui,sans-serif">图3  -EditorFastStartup 的三个判断点（不带参数时全部走原逻辑）</text><rect x="30" y="56" width="300" height="52" fill="#161d2e" fill-opacity="0.6" stroke="#5aa7ff" rx="6"/><text x="180" y="78" font-size="12.5" fill="#dbe4f5" text-anchor="middle" font-weight="600" font-family="Segoe UI,system-ui,sans-serif">Wwise 事件预加载</text><text x="180" y="97" font-size="10" fill="#8b96b5" text-anchor="middle" font-weight="400" font-family="Segoe UI,system-ui,sans-serif">9822 个 LoadObject</text><line x1="180" y1="108" x2="180" y2="134" stroke="#8b96b5" stroke-width="1.6" marker-end="url(#ah)"/><text x="180" y="128" font-size="8.5" fill="#8b96b5" text-anchor="middle" font-weight="400" font-family="Consolas,monospace">FParse::Param(CommandLine)</text><rect x="90" y="138" width="180" height="48" fill="#161d2e" fill-opacity="0.7" stroke="#f0b95c" rx="6"/><text x="180" y="158" font-size="10.5" fill="#dbe4f5" text-anchor="middle" font-weight="600" font-family="Segoe UI,system-ui,sans-serif">带 -EditorFastStartup ?</text><text x="180" y="175" font-size="9" fill="#8b96b5" text-anchor="middle" font-weight="400" font-family="Segoe UI,system-ui,sans-serif">且 GIsEditor</text><polyline points="180,186 180,204 105,204 105,222" fill="none" stroke="#35d0a5" stroke-width="1.6" marker-end="url(#ah)"/><polyline points="180,186 180,204 255,204 255,222" fill="none" stroke="#8b96b5" stroke-width="1.6" marker-end="url(#ah)"/><text x="130" y="198" font-size="9.5" fill="#35d0a5" text-anchor="middle" font-weight="600" font-family="Segoe UI,system-ui,sans-serif">是</text><text x="230" y="198" font-size="9.5" fill="#8b96b5" text-anchor="middle" font-weight="600" font-family="Segoe UI,system-ui,sans-serif">否</text><rect x="38" y="224" width="134" height="52" fill="#161d2e" fill-opacity="0.5" stroke="#35d0a5" rx="5"/><text x="105" y="243" font-size="10.5" fill="#35d0a5" text-anchor="middle" font-weight="600" font-family="Segoe UI,system-ui,sans-serif">跳过该预加载</text><text x="105" y="258" font-size="8.5" fill="#8b96b5" text-anchor="middle" font-weight="400" font-family="Segoe UI,system-ui,sans-serif">跳过全部 AkAudioEvent</text><text x="105" y="270" font-size="8.5" fill="#35d0a5" text-anchor="middle" font-weight="400" font-family="Segoe UI,system-ui,sans-serif">启动加速</text><rect x="188" y="224" width="134" height="52" fill="#161d2e" fill-opacity="0.5" stroke="#8b96b5" rx="5"/><text x="255" y="243" font-size="10.5" fill="#dbe4f5" text-anchor="middle" font-weight="600" font-family="Segoe UI,system-ui,sans-serif">走原逻辑</text><text x="255" y="258" font-size="8.5" fill="#8b96b5" text-anchor="middle" font-weight="400" font-family="Segoe UI,system-ui,sans-serif">完整预加载该资源</text><text x="255" y="270" font-size="8.5" fill="#8b96b5" text-anchor="middle" font-weight="400" font-family="Segoe UI,system-ui,sans-serif">与改动前一致</text><text x="180" y="300" font-size="9" fill="#5aa7ff" text-anchor="middle" font-weight="400" font-family="Consolas,monospace">PermanentLoad.cpp:111</text><text x="180" y="316" font-size="9" fill="#8b96b5" text-anchor="middle" font-weight="400" font-family="Segoe UI,system-ui,sans-serif">PermanentLoad</text><rect x="363" y="56" width="300" height="52" fill="#161d2e" fill-opacity="0.6" stroke="#5aa7ff" rx="6"/><text x="513" y="78" font-size="12.5" fill="#dbe4f5" text-anchor="middle" font-weight="600" font-family="Segoe UI,system-ui,sans-serif">Rush 怪物数据</text><text x="513" y="97" font-size="10" fill="#8b96b5" text-anchor="middle" font-weight="400" font-family="Segoe UI,system-ui,sans-serif">26 条同步加载</text><line x1="513" y1="108" x2="513" y2="134" stroke="#8b96b5" stroke-width="1.6" marker-end="url(#ah)"/><text x="513" y="128" font-size="8.5" fill="#8b96b5" text-anchor="middle" font-weight="400" font-family="Consolas,monospace">FParse::Param(CommandLine)</text><rect x="423" y="138" width="180" height="48" fill="#161d2e" fill-opacity="0.7" stroke="#f0b95c" rx="6"/><text x="513" y="158" font-size="10.5" fill="#dbe4f5" text-anchor="middle" font-weight="600" font-family="Segoe UI,system-ui,sans-serif">带 -EditorFastStartup ?</text><text x="513" y="175" font-size="9" fill="#8b96b5" text-anchor="middle" font-weight="400" font-family="Segoe UI,system-ui,sans-serif">且 GIsEditor</text><polyline points="513,186 513,204 438,204 438,222" fill="none" stroke="#35d0a5" stroke-width="1.6" marker-end="url(#ah)"/><polyline points="513,186 513,204 588,204 588,222" fill="none" stroke="#8b96b5" stroke-width="1.6" marker-end="url(#ah)"/><text x="463" y="198" font-size="9.5" fill="#35d0a5" text-anchor="middle" font-weight="600" font-family="Segoe UI,system-ui,sans-serif">是</text><text x="563" y="198" font-size="9.5" fill="#8b96b5" text-anchor="middle" font-weight="600" font-family="Segoe UI,system-ui,sans-serif">否</text><rect x="371" y="224" width="134" height="52" fill="#161d2e" fill-opacity="0.5" stroke="#35d0a5" rx="5"/><text x="438" y="243" font-size="10.5" fill="#35d0a5" text-anchor="middle" font-weight="600" font-family="Segoe UI,system-ui,sans-serif">跳过该预加载</text><text x="438" y="258" font-size="8.5" fill="#8b96b5" text-anchor="middle" font-weight="400" font-family="Segoe UI,system-ui,sans-serif">只记软路径，查询时再加载</text><text x="438" y="270" font-size="8.5" fill="#35d0a5" text-anchor="middle" font-weight="400" font-family="Segoe UI,system-ui,sans-serif">启动加速</text><rect x="521" y="224" width="134" height="52" fill="#161d2e" fill-opacity="0.5" stroke="#8b96b5" rx="5"/><text x="588" y="243" font-size="10.5" fill="#dbe4f5" text-anchor="middle" font-weight="600" font-family="Segoe UI,system-ui,sans-serif">走原逻辑</text><text x="588" y="258" font-size="8.5" fill="#8b96b5" text-anchor="middle" font-weight="400" font-family="Segoe UI,system-ui,sans-serif">完整预加载该资源</text><text x="588" y="270" font-size="8.5" fill="#8b96b5" text-anchor="middle" font-weight="400" font-family="Segoe UI,system-ui,sans-serif">与改动前一致</text><text x="513" y="300" font-size="9" fill="#5aa7ff" text-anchor="middle" font-weight="400" font-family="Consolas,monospace">MonsterConfigStore.cpp:165</text><text x="513" y="316" font-size="9" fill="#8b96b5" text-anchor="middle" font-weight="400" font-family="Segoe UI,system-ui,sans-serif">FTRushModeCore</text><rect x="696" y="56" width="300" height="52" fill="#161d2e" fill-opacity="0.6" stroke="#5aa7ff" rx="6"/><text x="846" y="78" font-size="12.5" fill="#dbe4f5" text-anchor="middle" font-weight="600" font-family="Segoe UI,system-ui,sans-serif">内容目录监控</text><text x="846" y="97" font-size="10" fill="#8b96b5" text-anchor="middle" font-weight="400" font-family="Segoe UI,system-ui,sans-serif">Content 全量扫描</text><line x1="846" y1="108" x2="846" y2="134" stroke="#8b96b5" stroke-width="1.6" marker-end="url(#ah)"/><text x="846" y="128" font-size="8.5" fill="#8b96b5" text-anchor="middle" font-weight="400" font-family="Consolas,monospace">FParse::Param(CommandLine)</text><rect x="756" y="138" width="180" height="48" fill="#161d2e" fill-opacity="0.7" stroke="#f0b95c" rx="6"/><text x="846" y="158" font-size="10.5" fill="#dbe4f5" text-anchor="middle" font-weight="600" font-family="Segoe UI,system-ui,sans-serif">带 -EditorFastStartup ?</text><text x="846" y="175" font-size="9" fill="#8b96b5" text-anchor="middle" font-weight="400" font-family="Segoe UI,system-ui,sans-serif">且 GIsEditor</text><polyline points="846,186 846,204 771,204 771,222" fill="none" stroke="#35d0a5" stroke-width="1.6" marker-end="url(#ah)"/><polyline points="846,186 846,204 921,204 921,222" fill="none" stroke="#8b96b5" stroke-width="1.6" marker-end="url(#ah)"/><text x="796" y="198" font-size="9.5" fill="#35d0a5" text-anchor="middle" font-weight="600" font-family="Segoe UI,system-ui,sans-serif">是</text><text x="896" y="198" font-size="9.5" fill="#8b96b5" text-anchor="middle" font-weight="600" font-family="Segoe UI,system-ui,sans-serif">否</text><rect x="704" y="224" width="134" height="52" fill="#161d2e" fill-opacity="0.5" stroke="#35d0a5" rx="5"/><text x="771" y="243" font-size="10.5" fill="#35d0a5" text-anchor="middle" font-weight="600" font-family="Segoe UI,system-ui,sans-serif">跳过该预加载</text><text x="771" y="258" font-size="8.5" fill="#8b96b5" text-anchor="middle" font-weight="400" font-family="Segoe UI,system-ui,sans-serif">不建目录监控</text><text x="771" y="270" font-size="8.5" fill="#35d0a5" text-anchor="middle" font-weight="400" font-family="Segoe UI,system-ui,sans-serif">启动加速</text><rect x="854" y="224" width="134" height="52" fill="#161d2e" fill-opacity="0.5" stroke="#8b96b5" rx="5"/><text x="921" y="243" font-size="10.5" fill="#dbe4f5" text-anchor="middle" font-weight="600" font-family="Segoe UI,system-ui,sans-serif">走原逻辑</text><text x="921" y="258" font-size="8.5" fill="#8b96b5" text-anchor="middle" font-weight="400" font-family="Segoe UI,system-ui,sans-serif">完整预加载该资源</text><text x="921" y="270" font-size="8.5" fill="#8b96b5" text-anchor="middle" font-weight="400" font-family="Segoe UI,system-ui,sans-serif">与改动前一致</text><text x="846" y="300" font-size="9" fill="#5aa7ff" text-anchor="middle" font-weight="400" font-family="Consolas,monospace">AutoReimportManager.cpp:283</text><text x="846" y="316" font-size="9" fill="#8b96b5" text-anchor="middle" font-weight="400" font-family="Segoe UI,system-ui,sans-serif">UnrealEd（引擎）</text><rect x="30" y="340" width="980" height="60" fill="#161d2e" fill-opacity="0.45" stroke="#2a3552" rx="6"/><text x="46" y="361" font-size="11" fill="#dbe4f5" text-anchor="start" font-weight="600" font-family="Segoe UI,system-ui,sans-serif">验证方式：三项指标同时对照，而不是只看总耗时</text><text x="46" y="380" font-size="10" fill="#35d0a5" text-anchor="start" font-weight="400" font-family="Consolas,monospace">带参数 → FileCache 扫描 0 / LoadObject 28 / StateTree 0</text><text x="46" y="395" font-size="10" fill="#8b96b5" text-anchor="start" font-weight="400" font-family="Consolas,monospace">不带参数 → FileCache 扫描 1 / LoadObject 9822 / StateTree 53</text></svg></div>
+<p class="cap">图 3 三个判断点及验证指标</p>
+<pre>// PermanentLoad.cpp:111-112
+const bool bFastStartup = GIsEditor &amp;&amp; FParse::Param(FCommandLine::Get(), TEXT("EditorFastStartup"));
+const bool bShouldPreloadAkEvents = !bFastStartup || bPreloadAkEventsInEditor;
+
+// MonsterConfigStore.cpp:165
+if (IsEditorFastStartup() &amp;&amp; World &amp;&amp; !World-&gt;IsGameWorld())
+{
+    PendingMonsterDataPaths.Add(Row-&gt;MonsterId, Row-&gt;RushMonsterData.ToSoftObjectPath());
+    continue;
+}
+
+// AutoReimportManager.cpp:283-287
+const bool bEditorFastStartup = GIsEditor &amp;&amp; FParse::Param(FCommandLine::Get(), TEXT("EditorFastStartup"));
+if (Settings-&gt;bMonitorContentDirectories &amp;&amp; !bEditorFastStartup)
+{
+    SetUpDirectoryMonitors();
+}</pre>
+<p><strong>用法</strong>：</p>
+<pre>UnrealEditor.exe S1Game.uproject /Game/Maps/NeoRing/NeoRing -EditorFastStartup</pre>
+<div class="callout good"><strong>还保留了一个 CVar 作为逃生口</strong>：
+<code>PermanentLoad.PreloadAkEventsInEditor 1</code> 可以在带参数启动时强制恢复 Wwise 预加载
+（<code>PermanentLoad.cpp:21-24</code>）。用于需要在编辑器里完整验证音频的场景。</div>
+<h2>6. 测量方法与噪声控制</h2>
+<p>一句话结论：<strong>同一个参数在不同时刻能测出 98s / 176s / 207s</strong>，差异来自 AssetRegistry 后台扫描与地图加载抢磁盘 IO，不是优化失效。</p>
+<table><tr><th>启动方式</th><th>Gather / Discovery</th><th>WP init</th><th>Startup Time</th><th>是否可用</th></tr>
+<tr><td>带参数（刚编译完）</td><td>58.22s / 27.55s</td><td>98s（1:38）</td><td>207.059s</td><td>否，系统恢复期</td></tr>
+<tr><td>带参数（恢复中）</td><td>58.67s / 19.27s</td><td>69s（1:09）</td><td>176.656s</td><td>否</td></tr>
+<tr><td>不带参数（稳定）</td><td>30.25s / 13.33s</td><td>27.8s</td><td>129.473s</td><td><strong>是</strong></td></tr>
+<tr><td>带参数（稳定）</td><td>30.28s / 13.43s</td><td>40.1s</td><td>98.043s</td><td><strong>是</strong></td></tr>
+</table>
+<p class="cap">表 4 四次测量的后台指标对比</p>
+<p><strong>规则</strong>：</p>
+<ol>
+<li>比对必须在系统稳定后做；引擎模块重编译后的前 1-2 次启动不可用（文件缓存冷、DDC 重建）。</li>
+<li>先看 <code>AssetRegistryGather</code> 的 Discovery 是否可比，再比总耗时。</li>
+<li>至少测两次，取第二次或中位数。</li>
+<li>断言要落到具体指标（LoadObject 数、StateTree 次数、FileCache 扫描次数），不能只看总时间。</li>
+</ol>
+<h2>7. 已知问题与遗留项</h2>
+<table><tr><th>项</th><th>说明</th><th>影响</th></tr>
+<tr><td>Content/Delete 已移出</td><td>15.99 万资产在 <code>S1Game/Content_Disabled/</code>，P4 显示 missing</td><td>下次 sync 会拉回；不影响启动</td></tr>
+<tr><td>6 条 Delete 资产缺失警告</td><td><code>/Game/Delete/LuxGI/LightmassDebugData</code>、<code>/Game/Delete/Liyi/GAR/WeaponAdditivePose/ABPM_WeaponAdditivePose</code> 等被 LuxGI 与 EditorUtilityToolExtension 引用</td><td>Warning 级，编辑器正常启动</td></tr>
+<tr><td>DDC key 不稳定</td><td>22 个骨骼网格全部打 <code>The derived data key is different after the build</code>，本可直接读 DDC 却每次重建</td><td>约 14.2s，属引擎/DDC 层问题，未处理</td></tr>
+<tr><td>地图加载未优化</td><td>WorldPartition initialize 27.8s ~ 40.1s</td><td>第四档，按需求未做</td></tr>
+<tr><td>引擎初始化前半段 43.4s</td><td>Preinit 15.8s + 模块 11.2s + CDO 13.2s；154 个启用插件</td><td>继续压需裁剪插件，风险高</td></tr>
+</table>
+<h2>8. 附：逐档收益与文件清单</h2>
+<table><tr><th>阶段</th><th>Startup Time</th><th>本档收益</th><th>累计</th></tr>
+<tr><td>基线</td><td>135.514s</td><td>-</td><td>-</td></tr>
+<tr><td>第一档 关 Auto Reimport</td><td>127.311s</td><td>-8.20s</td><td>-8.20s</td></tr>
+<tr><td>第二档 移出 Delete 区</td><td>125.951s</td><td>-1.36s</td><td>-9.56s</td></tr>
+<tr><td>第三档 跳过 Wwise 预加载</td><td>115.177s</td><td>-10.77s</td><td>-20.34s</td></tr>
+<tr><td>复测</td><td>111.782s</td><td>-</td><td>-23.73s</td></tr>
+<tr><td>怪物延迟加载</td><td>89.019s / 91.452s</td><td>约 -20.8s</td><td>-44.5s</td></tr>
+</table>
+<p class="cap">表 5 逐档过程数据（各档之间系统状态不同，累积值仅供参考；最终结论以第 1 节干净对照为准）</p>
+<table><tr><th>文件</th><th>改动</th></tr>
+<tr><td><code>S1Game/Plugins/PermanentLoad/Source/PermanentLoad/Private/PermanentLoad.cpp</code></td><td>加 <code>-EditorFastStartup</code> 判断与 CVar 逃生口</td></tr>
+<tr><td><code>S1Game/Source/FTRushModeCore/Subsystem/Components/MonsterConfigStore.cpp</code></td><td><code>IsEditorFastStartup()</code> + 延迟加载分支 + 按需加载</td></tr>
+<tr><td><code>S1Game/Source/FTRushModeCore/Subsystem/Components/MonsterConfigStore.h</code></td><td><code>PendingMonsterDataPaths</code> 成员</td></tr>
+<tr><td><code>UE5EA/Engine/Source/Editor/UnrealEd/Private/AutoReimport/AutoReimportManager.cpp</code></td><td>参数判断后跳过 <code>SetUpDirectoryMonitors</code></td></tr>
+</table>
+<p class="cap">所有改动均已 <code>p4 edit</code>，未提交。回滚：<code>p4 revert</code> 上述四个文件。</p></div></body></html>
