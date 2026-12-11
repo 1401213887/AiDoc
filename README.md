@@ -4,7 +4,7 @@
 >
 > - **互链约定**：全部相对路径，文件不移动，与 git 自动备份兼容。
 > - **本页由 `generate_index.py` 自动生成**，新增文档后重跑脚本即可刷新。
-> - 文档总数：**259** · 更新：2026-12-10
+> - 文档总数：**259** · 更新：2026-12-11
 
 ---
 
@@ -189,8 +189,8 @@
 
 | 文档 | 类型 | 更新 |
 |------|:---:|:---:|
-| [使用手册_v2.0](./使用手册_v2.0.html) | HTML | 12-08 |
-| [CPU Usage Track 使用手册](./使用手册_v2.0.md) | MD | 12-08 |
+| [CPU Usage Track 使用手册](./使用手册_v2.0.md) | MD | 12-10 |
+| [使用手册_v2.0](./使用手册_v2.0.html) | HTML | 12-10 |
 | [S1Game 编辑器启动 NeoRing 耗时优化：无用资源预加载审计与 -EditorFastStartup 参数化](./S1Game-编辑器启动NeoRing耗时优化-无用资源预加载审计-EditorFastStartup参数化.md) | MD | 12-08 |
 | [S1Game 帧率限制 — 帧时间片 · t.MaxFPS 原理 · stat unit 等待统计](./S1Game-帧率限制-帧时间片-tMaxFPS原理-statunit等待统计.md) | MD | 12-08 |
 | [S1Game-编辑器启动NeoRing耗时优化-无用资源预加载审计-EditorFastStartup参数化](./S1Game-编辑器启动NeoRing耗时优化-无用资源预加载审计-EditorFastStartup参数化.html) | HTML | 12-08 |
