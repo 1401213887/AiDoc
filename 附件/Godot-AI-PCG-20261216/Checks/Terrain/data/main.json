@@ -1,0 +1,242 @@
+{
+  "version": 1,
+  "vars": {
+    "seed_id": 37,
+    "trees": 360,
+    "road_width": 5
+  },
+  "params": {
+    "seed_id": {
+      "type": "int",
+      "min": 1,
+      "max": 999
+    },
+    "trees": {
+      "type": "int",
+      "min": 30,
+      "max": 700
+    },
+    "road_width": {
+      "type": "float",
+      "min": 3,
+      "max": 8
+    }
+  },
+  "nodes": {
+    "grid": {
+      "type": "heightfield",
+      "params": {
+        "size": [
+          127,
+          127
+        ],
+        "resolution": 1,
+        "center": [
+          63.5,
+          0,
+          63.5
+        ]
+      }
+    },
+    "ridge": {
+      "type": "heightfield_noise",
+      "in": [
+        "grid"
+      ],
+      "params": {
+        "amplitude": 9,
+        "element_size": 38,
+        "seed": "=seed_id",
+        "octaves": 3,
+        "roughness": 0.36
+      }
+    },
+    "valley": {
+      "type": "heightfield_layer",
+      "in": [
+        "ridge"
+      ],
+      "params": {
+        "layer": "height",
+        "expression": "height * smoothstep(5, 28, abs(x-64)) + 0.0038*(x-64)*(x-64)"
+      }
+    },
+    "route": {
+      "type": "curve",
+      "params": {
+        "points": [
+          [
+            46,
+            0,
+            -4
+          ],
+          [
+            54,
+            0,
+            22
+          ],
+          [
+            64,
+            0,
+            42
+          ],
+          [
+            64,
+            0,
+            84
+          ],
+          [
+            75,
+            0,
+            105
+          ],
+          [
+            74,
+            0,
+            131
+          ]
+        ],
+        "smooth": false
+      }
+    },
+    "road": {
+      "type": "heightfield_path",
+      "in": [
+        "valley",
+        "route"
+      ],
+      "params": {
+        "width": "=road_width",
+        "shoulder": 3,
+        "height_mode": "curve"
+      }
+    },
+    "safe": {
+      "type": "heightfield_mask_by_feature",
+      "in": [
+        "road"
+      ],
+      "params": {
+        "feature": "slope",
+        "min_angle": 0,
+        "max_angle": 26,
+        "angle_falloff": 3
+      }
+    },
+    "plant": {
+      "type": "heightfield_layer",
+      "in": [
+        "limit"
+      ],
+      "params": {
+        "layer": "mask",
+        "expression": "mask * (1 - smoothstep(0, 0.03, path)) * smoothstep(10, 16, sqrt((x-64)*(x-64)+(z-63)*(z-63))) * smoothstep(2,5,min(min(x,z),min(127-x,127-z)))"
+      }
+    },
+    "land": {
+      "type": "heightfield_to_mesh",
+      "in": [
+        "plant"
+      ],
+      "params": {
+        "color": "terrain"
+      }
+    },
+    "points": {
+      "type": "heightfield_scatter",
+      "in": [
+        "plant"
+      ],
+      "params": {
+        "count": "=trees",
+        "align": "upright",
+        "min_distance": 3.4,
+        "seed": "=seed_id"
+      }
+    },
+    "yaw": {
+      "type": "orient",
+      "in": [
+        "points"
+      ],
+      "params": {
+        "mode": "normal_up",
+        "upright": true,
+        "random_yaw": [
+          0,
+          360
+        ],
+        "scale_min": 0.72,
+        "scale_max": 1.36,
+        "seed": "=seed_id"
+      }
+    },
+    "pine": {
+      "type": "topotopo/nature/tree_lowpoly",
+      "params": {
+        "height": 7,
+        "canopy_radius": 1.9,
+        "style": "conifer",
+        "seed": 13
+      }
+    },
+    "woods": {
+      "type": "copy_to_points",
+      "in": [
+        "pine",
+        "yaw"
+      ],
+      "params": {
+        "pack": true
+      }
+    },
+    "arch": {
+      "type": "topotopo/architecture/arch",
+      "params": {
+        "width": "=road_width+1",
+        "height": 7,
+        "depth": 2.2,
+        "thickness": 1.8,
+        "style": "round",
+        "segments": 20
+      }
+    },
+    "gate": {
+      "type": "transform",
+      "in": [
+        "arch"
+      ],
+      "params": {
+        "translate": [
+          64,
+          -0.15,
+          63
+        ]
+      }
+    },
+    "pass": {
+      "type": "merge",
+      "in": [
+        "land",
+        "woods",
+        "gate"
+      ]
+    },
+    "limit": {
+      "type": "heightfield_mask_by_object",
+      "in": [
+        "safe",
+        "route"
+      ],
+      "params": {
+        "by": "distance",
+        "distance": "=road_width * 0.5 + 3.25",
+        "falloff": 1,
+        "invert": true,
+        "layer": "mask",
+        "mode": "multiply"
+      }
+    }
+  },
+  "output": "pass"
+}

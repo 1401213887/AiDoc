@@ -1,0 +1,6 @@
+[topotopo] the folder [TEST_DIR]\scene\pines is a package
+[topotopo] session [TEST_DIR]\scene\pines: 1 graphs, 0 assets; package [TEST_DIR]\scene\pines, 2 packages used
+[topotopo] ready (stdio)
+[ 'graph', 'name', 'mode', 'dry_run', 'render', 'frame' ] [ 'graph' ]
+[{"type":"text","text":"✓ graph \"main\" → \"pass\" cooked in 72 ms (16 nodes: 16 cooked, 0 cached/skipped)\ngeometry: 16,822 points, 16,536 prims = 16,176 polygons (0 tri, 16,174 quad, 2 ngon) + 360 packed, 65,110 vertices\npacked: 360 instances of 1 source (61,198 triangles expanded)\nbbox: min (0.000, -3.641, -0.484) max (127.000, 25.695, 127.000) size 127.000 × 29.336 × 127.484 m, center (63.500, 11.027, 63.258)\nattributes:\n  point: P f3, height f1, mask f1, path f1, N f3, slope f1\n  vertex: Cd f3, uv f3\n  prim: copynum i1, name s (3 unique), material s (3 unique)\n  detail: materials s1 = \"{\\\"bark\\\":{\\\"baseColor\\\":[0.3568627450980392,0.2627450980392157,0.19607843137254902],\\\"metallic\\\":0… (760 chars)"}]
+[topotopo] shutting down (stdin closed)

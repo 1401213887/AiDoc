@@ -1,0 +1,16 @@
+Godot v4.8.beta.custom_build.cafc17a19 | TopoTopo 0.5.3 | Terrain3D 1.1.0 | kiln-gen 0.35.0
+10 seeds 31-40 | cook_ms min/median/max = 246/253/288
+Stored = 3600 | road conflicts = 0 | invalid heights = 0
+min road distance = 5.613796 m | min pair = 3.400007 m
+max raw delta = 0.709525585 m | max surface delta = 0.000216499 m
+seed 37 packed SHA256 (both forced cooks) = 96dfab4f814ff0f6456a2d23d86b31f1238bc1bd9d4d8eba1471374c051f7898
+NATIVE err=43 bytes=945756
+NATIVE err=0 bytes=3058772
+EXPAND meshes=5 mmi=0
+REOPEN multi=1 instance_count=360 static_meshes=3
+STORED count=360 asset_count=360
+VALLEY heightmap=513x513 meshes=192 lods=[0, 64, 160]
+MEADOW base_chunks=291 instances=21651 missing_mesh=0
+RAYS terrain_hits=25/25
+built 7 models into godot\assets\kiln: 26 written, 0 unchanged, 0 removed (6 s)
+KILN build wall time 6.307 s after lint, measured in PowerShell.

@@ -1,0 +1,8 @@
+{
+  "opening_m": 4,
+  "apex_m": 9.4,
+  "pier_m": 1.16,
+  "joint_m": 0.011,
+  "voussoirs_per_half": 12,
+  "seed": 712
+}

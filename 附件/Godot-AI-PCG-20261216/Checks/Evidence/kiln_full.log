@@ -1,0 +1,18 @@
+kiln: building boulder
+kiln: building bush
+kiln: building flower
+kiln: building grass
+kiln: building tree
+kiln: building valley
+kiln: building meadow
+models\boulder.kiln.yaml:6: warning W123 [parts[0]]: the built mesh dips to y = -2.68 mm at [-0.10, -0.003, -0.04], under part 0, below the ground (blends and meshing can push it under the shapes' bottom): set origin: ground to lift the exported mesh onto y = 0, or raise that part by 2.7 mm
+models\grass.kiln.yaml:8: warning W128 [parts[1]]: parts[1] (capsule, blade, line 8) is 20 triangles: it reads as a polygon; give it density: 2.5 (about 30 more triangles, taken from the rest of the model); or budget: 300 (now 120: 180 more for the whole model)
+models\grass.kiln.yaml:11: warning W128 [parts[2]]: parts[2] (capsule, blade, line 11) is 23 triangles: it reads as a polygon; give it density: 2.5 (about 34 more triangles, taken from the rest of the model); or budget: 300 (now 120: 180 more for the whole model)
+models\tree.kiln.yaml: warning W120: meshed at 18.3 mm, not the 17.1 mm asked for: 256 cells across is the cap; set max_cells: 274 (slower builds)
+models\tree.kiln.yaml:16: warning W111 [parts[3]]: lod 1 (400 triangles) loses part 3 (sphere, leaf)
+built 7 models into godot\assets\kiln: 26 written, 0 unchanged, 0 removed (6 s)
+boulder: 300 triangles, 10.5 mm mesh cells (style soft_toy resolution 8 mm x sqrt(1.72 m, scale_with_size))
+bush: 500 triangles, 9.02 mm mesh cells (style soft_toy resolution 8 mm x sqrt(1.27 m, scale_with_size))
+flower: 160 triangles, 8 mm mesh cells (style soft_toy resolution 8 mm)
+grass: 110 triangles, 8 mm mesh cells (style soft_toy resolution 8 mm)
+tree: 1498 triangles, 18.3 mm mesh cells (style soft_toy resolution 8 mm x sqrt(4.57 m, scale_with_size); capped by max_cells 256 (style soft_toy) across 4.57 m, 17.1 mm asked)

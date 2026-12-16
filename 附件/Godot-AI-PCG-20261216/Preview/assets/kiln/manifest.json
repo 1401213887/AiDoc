@@ -1,0 +1,502 @@
+{
+  "files": [
+    "looks/soft_toy.tscn",
+    "models/boulder.glb",
+    "models/boulder.tscn",
+    "models/bush.glb",
+    "models/bush.tscn",
+    "models/flower.glb",
+    "models/flower.pink.glb",
+    "models/flower.pink.tscn",
+    "models/flower.tscn",
+    "models/grass.glb",
+    "models/grass.tscn",
+    "models/meadow.scatter.json",
+    "models/meadow.tscn",
+    "models/tree.glb",
+    "models/tree.lod1.glb",
+    "models/tree.tscn",
+    "models/valley.glb",
+    "models/valley.lod1.glb",
+    "models/valley.lod2.glb",
+    "models/valley.splat.png",
+    "models/valley.tscn",
+    "manifest.json"
+  ],
+  "front": "+Z",
+  "generator": "kiln 0.35.0",
+  "looks": {
+    "soft_toy": "res://assets/kiln/looks/soft_toy.tscn"
+  },
+  "models": {
+    "boulder": {
+      "animations": {},
+      "bounds": {
+        "max": [
+          0.77926,
+          0.90114,
+          0.5748
+        ],
+        "min": [
+          -0.81069,
+          -0.00268,
+          -0.60207
+        ]
+      },
+      "class": "nature",
+      "colors": [
+        "#8d877c"
+      ],
+      "description": "A rounded boulder.",
+      "glb": "models/boulder.glb",
+      "glb_res": "res://assets/kiln/models/boulder.glb",
+      "godot_scene": "res://assets/kiln/models/boulder.tscn",
+      "parts": {
+        "root": {
+          "aabb": {
+            "max": [
+              0.77926,
+              0.90114,
+              0.5748
+            ],
+            "min": [
+              -0.81069,
+              -0.00268,
+              -0.60207
+            ]
+          },
+          "meta": {},
+          "node_path": "root",
+          "parent": "",
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "separate": false
+        }
+      },
+      "size": [
+        1.58994,
+        0.90382,
+        1.17687
+      ],
+      "skin": "none",
+      "status": "draft",
+      "step": 0.01049,
+      "style": "soft_toy",
+      "style_version": null,
+      "tags": [],
+      "triangles": 300
+    },
+    "bush": {
+      "animations": {},
+      "bounds": {
+        "max": [
+          0.64454,
+          0.9025,
+          0.43389
+        ],
+        "min": [
+          -0.61994,
+          -0.0003,
+          -0.45028
+        ]
+      },
+      "class": "nature",
+      "colors": [
+        "#4d8a3c"
+      ],
+      "description": "A round bush.",
+      "glb": "models/bush.glb",
+      "glb_res": "res://assets/kiln/models/bush.glb",
+      "godot_scene": "res://assets/kiln/models/bush.tscn",
+      "parts": {
+        "root": {
+          "aabb": {
+            "max": [
+              0.64454,
+              0.9025,
+              0.43389
+            ],
+            "min": [
+              -0.61994,
+              -0.0003,
+              -0.45028
+            ]
+          },
+          "meta": {},
+          "node_path": "root",
+          "parent": "",
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "separate": false
+        }
+      },
+      "size": [
+        1.26448,
+        0.9028,
+        0.88417
+      ],
+      "skin": "none",
+      "status": "draft",
+      "step": 0.00902,
+      "style": "soft_toy",
+      "style_version": null,
+      "tags": [],
+      "triangles": 500
+    },
+    "flower": {
+      "animations": {},
+      "bounds": {
+        "max": [
+          0.05958,
+          0.33335,
+          0.05841
+        ],
+        "min": [
+          -0.06,
+          0.0039,
+          -0.0578
+        ]
+      },
+      "class": "nature",
+      "colors": [
+        "#a3cf5f",
+        "#f2c94c"
+      ],
+      "description": "A small flower on a stem, yellow or pink.",
+      "glb": "models/flower.glb",
+      "glb_res": "res://assets/kiln/models/flower.glb",
+      "godot_scene": "res://assets/kiln/models/flower.tscn",
+      "parts": {
+        "root": {
+          "aabb": {
+            "max": [
+              0.05958,
+              0.33335,
+              0.05841
+            ],
+            "min": [
+              -0.06,
+              0.0039,
+              -0.0578
+            ]
+          },
+          "meta": {},
+          "node_path": "root",
+          "parent": "",
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "separate": false
+        }
+      },
+      "size": [
+        0.11958,
+        0.32945,
+        0.1162
+      ],
+      "skin": "none",
+      "status": "draft",
+      "step": 0.008,
+      "style": "soft_toy",
+      "style_version": null,
+      "tags": [],
+      "triangles": 160,
+      "variants": {
+        "pink": {
+          "glb": "models/flower.pink.glb",
+          "godot_scene": "res://assets/kiln/models/flower.pink.tscn",
+          "swap": {
+            "#f2c94c": "#e58fb0"
+          }
+        }
+      }
+    },
+    "grass": {
+      "animations": {},
+      "bounds": {
+        "max": [
+          0.14259,
+          0.38779,
+          0.0376
+        ],
+        "min": [
+          -0.09865,
+          -0.00064,
+          -0.09429
+        ]
+      },
+      "class": "nature",
+      "colors": [
+        "#a3cf5f"
+      ],
+      "description": "A tuft of three grass blades, for scattering.",
+      "glb": "models/grass.glb",
+      "glb_res": "res://assets/kiln/models/grass.glb",
+      "godot_scene": "res://assets/kiln/models/grass.tscn",
+      "parts": {
+        "root": {
+          "aabb": {
+            "max": [
+              0.14259,
+              0.38779,
+              0.0376
+            ],
+            "min": [
+              -0.09865,
+              -0.00064,
+              -0.09429
+            ]
+          },
+          "meta": {},
+          "node_path": "root",
+          "parent": "",
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "separate": false
+        }
+      },
+      "size": [
+        0.24124,
+        0.38842,
+        0.13189
+      ],
+      "skin": "none",
+      "status": "draft",
+      "step": 0.008,
+      "style": "soft_toy",
+      "style_version": null,
+      "tags": [],
+      "triangles": 110
+    },
+    "meadow": {
+      "class": "scatter",
+      "description": "Trees, bushes, boulders, flowers and grass scattered over the valley.",
+      "godot_scene": "res://assets/kiln/models/meadow.tscn",
+      "instances": {
+        "p0_tree": 99,
+        "p1_boulder": 90,
+        "p2_bush": 126,
+        "p3_flower": 116,
+        "p3_flower_pink": 137,
+        "p4_grass": 21083
+      },
+      "onto": "valley",
+      "scatter": "models/meadow.scatter.json",
+      "status": "draft",
+      "style": "soft_toy",
+      "style_version": null,
+      "tags": []
+    },
+    "tree": {
+      "animations": {},
+      "bounds": {
+        "max": [
+          1.69203,
+          4.49186,
+          1.1954
+        ],
+        "min": [
+          -1.6376,
+          0.00447,
+          -1.20858
+        ]
+      },
+      "class": "nature",
+      "colors": [
+        "#4d8a3c",
+        "#6b4a2e"
+      ],
+      "description": "A round toy tree with a lighter LOD.",
+      "glb": "models/tree.glb",
+      "glb_res": "res://assets/kiln/models/tree.glb",
+      "godot_scene": "res://assets/kiln/models/tree.tscn",
+      "lods": [
+        {
+          "glb": "models/tree.lod1.glb",
+          "triangles": 398
+        }
+      ],
+      "parts": {
+        "root": {
+          "aabb": {
+            "max": [
+              1.69203,
+              4.49186,
+              1.1954
+            ],
+            "min": [
+              -1.6376,
+              0.00447,
+              -1.20858
+            ]
+          },
+          "meta": {},
+          "node_path": "root",
+          "parent": "",
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "separate": false
+        }
+      },
+      "size": [
+        3.32962,
+        4.48739,
+        2.40399
+      ],
+      "skin": "none",
+      "status": "draft",
+      "step": 0.01828,
+      "style": "soft_toy",
+      "style_version": null,
+      "tags": [],
+      "triangles": 1498
+    },
+    "valley": {
+      "bounds": {
+        "max": [
+          128.0,
+          22.51068,
+          128.0
+        ],
+        "min": [
+          -128.0,
+          -4.71713,
+          -128.0
+        ]
+      },
+      "class": "terrain",
+      "colors": [
+        "#6aa84f",
+        "#8d877c",
+        "#9c7a4f",
+        "#e3d29a"
+      ],
+      "description": "A 256 m valley with hills, a ridge, a flat-topped mesa, a hollow and a road through it.",
+      "glb": "models/valley.glb",
+      "glb_res": "res://assets/kiln/models/valley.glb",
+      "godot_scene": "res://assets/kiln/models/valley.tscn",
+      "lods": [
+        {
+          "glb": "models/valley.lod1.glb",
+          "triangles": 147456
+        },
+        {
+          "glb": "models/valley.lod2.glb",
+          "triangles": 40960
+        }
+      ],
+      "size": [
+        256.0,
+        27.22781,
+        256.0
+      ],
+      "status": "draft",
+      "style": "soft_toy",
+      "style_version": null,
+      "tags": [],
+      "terrain": {
+        "cell": 0.5,
+        "chunk": 32.0,
+        "chunks": [
+          8,
+          8
+        ],
+        "collision": {
+          "samples": [
+            513,
+            513
+          ],
+          "spacing": 0.5
+        },
+        "height_range": [
+          -4.71713,
+          22.51068
+        ],
+        "layers": [
+          {
+            "channel": "rest",
+            "color": "grass",
+            "hex": "#6aa84f",
+            "name": "grass"
+          },
+          {
+            "channel": "r",
+            "color": "dirt",
+            "hex": "#9c7a4f",
+            "name": "dirt"
+          },
+          {
+            "channel": "g",
+            "color": "rock",
+            "hex": "#8d877c",
+            "name": "rock"
+          },
+          {
+            "channel": "b",
+            "color": "sand",
+            "hex": "#e3d29a",
+            "name": "sand"
+          }
+        ],
+        "lod_distances": [
+          64.0,
+          160.0
+        ],
+        "probes": [
+          [
+            0.0,
+            0.0,
+            0.2845
+          ],
+          [
+            -64.0,
+            -64.0,
+            18.264
+          ],
+          [
+            64.0,
+            -51.0,
+            14.0
+          ],
+          [
+            -51.0,
+            64.0,
+            0.9766
+          ],
+          [
+            77.0,
+            77.0,
+            17.9751
+          ]
+        ],
+        "samples": [
+          513,
+          513
+        ],
+        "size": [
+          256.0,
+          256.0
+        ],
+        "skirt": 1.187,
+        "splat": "models/valley.splat.png"
+      },
+      "triangles": 557056
+    }
+  },
+  "units": "metres",
+  "up": "+Y"
+}

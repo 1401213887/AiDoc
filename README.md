@@ -4,7 +4,7 @@
 >
 > - **互链约定**：全部相对路径，文件不移动，与 git 自动备份兼容。
 > - **本页由 `generate_index.py` 自动生成**，新增文档后重跑脚本即可刷新。
-> - 文档总数：**267** · 更新：2026-12-15
+> - 文档总数：**277** · 更新：2026-12-16
 
 ---
 
@@ -19,7 +19,7 @@
 | 05 | [05 · 崩溃与稳定性](#05-崩溃与稳定性) | 8 | 崩溃定位与修复：VT / SkeletalMesh / UseAfterFree、帧率掉档排查 |
 | 06 | [06 · Profiling 工具与教程](#06-Profiling-工具与教程) | 11 | 高通 SDP / Adreno / Snapdragon Profiler、UE Insights、CPU Trace 工具链 |
 | 07 | [07 · 项目专项分析](#07-项目专项分析) | 2 | 具体项目（FateTrigger 等）的单帧 / 纹理 / 三角面分析、AO 实践报告 |
-| 99 | [99 · 其它与原始资料](#99-其它与原始资料) | 153 | 未归类资料、大体积归档报告、原始数据（docx/csv/pdf） |
+| 99 | [99 · 其它与原始资料](#99-其它与原始资料) | 163 | 未归类资料、大体积归档报告、原始数据（docx/csv/pdf） |
 
 ---
 
@@ -192,7 +192,17 @@
 
 | 文档 | 类型 | 更新 |
 |------|:---:|:---:|
-| [工作日志](./工作日志.md) | MD | 12-15 |
+| [工作日志](./工作日志.md) | MD | 12-16 |
+| [UE5-VHM地形高度错层-PF_G16高度页请求脉冲-VTFeedback两处屏障缺失修复](./UE5-VHM地形高度错层-PF_G16高度页请求脉冲-VTFeedback两处屏障缺失修复.html) | HTML | 12-16 |
+| [UE5 VHM 地形高度错层：PF_G16 高度页请求脉冲与 VTFeedback 两处屏障缺失修复](./UE5-VHM地形高度错层-PF_G16高度页请求脉冲-VTFeedback两处屏障缺失修复.md) | MD | 12-16 |
+| [Godot 高精度哥特建筑群 PCG 制作方案](./Godot高精度哥特建筑群PCG-近景石作与可探索回廊.md) | MD | 12-16 |
+| [Godot高精度哥特建筑群PCG-近景石作与可探索回廊](./Godot高精度哥特建筑群PCG-近景石作与可探索回廊.html) | HTML | 12-16 |
+| [Godot 高精度哥特建筑群 PCG 制作方案](./附件/Godot-Gothic-PCG-20261216/notes/方案.md) | MD | 12-16 |
+| [方案](./附件/Godot-Gothic-PCG-20261216/notes/方案.html) | HTML | 12-16 |
+| [Godot 场景生成实测与开源选型](./附件/Godot-AI-PCG-20261216/Report.md) | MD | 12-16 |
+| [Report](./附件/Godot-AI-PCG-20261216/Report.html) | HTML | 12-16 |
+| [Godot 场景生成实测与开源选型](./Godot-AI-PCG开源场景生成-TopoTopo-Terrain3D-KILN.md) | MD | 12-16 |
+| [Godot-AI-PCG开源场景生成-TopoTopo-Terrain3D-KILN](./Godot-AI-PCG开源场景生成-TopoTopo-Terrain3D-KILN.html) | HTML | 12-16 |
 | [VHM Mask 烘焙：MaterialTypeForMask / MaskRVT、命令行 Builder 与 RUSH_02 跨地图串写根因](./UE5-VHM-Mask烘焙-MaterialTypeForMask与MaskRVT-RUSH_00串写RUSH_02根因.md) | MD | 12-15 |
 | [UE5-VHM-Mask烘焙-MaterialTypeForMask与MaskRVT-RUSH_00串写RUSH_02根因](./UE5-VHM-Mask烘焙-MaterialTypeForMask与MaskRVT-RUSH_00串写RUSH_02根因.html) | HTML | 12-15 |
 | [Windows-进程CPU使用率-时间口径vs频率折算-任务管理器-PerfDog-PerfSight对比](./Windows-进程CPU使用率-时间口径vs频率折算-任务管理器-PerfDog-PerfSight对比.html) | HTML | 12-12 |

@@ -1,0 +1,73 @@
+{
+  "format": "r16",
+  "layer": "height",
+  "heightfield": "heightfield",
+  "resolution": [
+    128,
+    128
+  ],
+  "cell_size": 1,
+  "origin": [
+    0,
+    0
+  ],
+  "size": [
+    127,
+    127
+  ],
+  "height_min": -3.6410939693450928,
+  "height_max": 21.1426944732666,
+  "encoding": "RAW little-endian uint16, row-major, no header; h = height_min + value / 65535 * (height_max - height_min)",
+  "clipped": false,
+  "unreal": {
+    "axes": "Unreal X = X, Unreal Y = Z, Unreal Z = Y (centimetres); heightmap column = X, row = Z, row 0 at min Z",
+    "resolution": [
+      128,
+      128
+    ],
+    "location_cm": [
+      0,
+      0,
+      875.0989
+    ],
+    "scale": [
+      100,
+      100,
+      4.840658
+    ],
+    "z_scale_formula": "scale.z = (height_max - height_min) * 12800 / 65535 (about range_m / 512 * 100; Z scale 100 spans 512 m)",
+    "world_z_formula": "Z_cm = location.z + (value - 32768) * scale.z / 128",
+    "recommended_resolution": "Unreal pads or crops other sizes; resample to a recommended size, e.g. heightfield_resample samples [127, 127] (sizes: 127, 253, 505, 1009, 2017, 4033, 8129)"
+  },
+  "source": {
+    "graph": "main",
+    "graph_sha256": "d883cbd3eefd0c203a1c52e7278ea56c133a126a6484e3efa8440990ecd0ce4f",
+    "output": null,
+    "node": "plant",
+    "frame": 1,
+    "fps": 24,
+    "vars": {
+      "road_width": 5,
+      "seed_id": 37,
+      "trees": 360
+    },
+    "seeds": {
+      "pine": 13,
+      "points": "=seed_id",
+      "ridge": "=seed_id",
+      "yaw": "=seed_id"
+    },
+    "packages": {
+      "topotopo/architecture@1.0": "6750a1ee778d3f9b2c257204b46fd03c06895a465b19707b624f0b9285148bf1",
+      "topotopo/nature@1.0": "c5658d33c4aec40470bff942eab0e250b59946d8dbd853ffbdd551674bb890b8"
+    },
+    "export": {
+      "format": "r16",
+      "options": {
+        "heightfield": 0,
+        "layer": "height"
+      }
+    },
+    "topotopo": "0.5.3"
+  }
+}

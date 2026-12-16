@@ -1,0 +1,221 @@
+{
+  "name": "灰烬山口 · 钟庭修道院",
+  "status": "design-only",
+  "seed": 712,
+  "axis": "[x,elevation,z] metres, north = -Z",
+  "bounds_xz": [
+    -48,
+    -56,
+    48,
+    56
+  ],
+  "bay": "bay.json",
+  "routes": {
+    "spawn": "entry",
+    "goal": "sanctum",
+    "unlock_at": "belfry",
+    "locked_edge": [
+      "lift_upper",
+      "lift_lower"
+    ],
+    "min_clear_width_m": 2.4,
+    "min_clear_height_m": 3
+  },
+  "spaces": [
+    {
+      "id": "entry",
+      "name": "入口",
+      "pos": [
+        0,
+        0,
+        52
+      ]
+    },
+    {
+      "id": "gate",
+      "name": "双塔门楼",
+      "pos": [
+        0,
+        0,
+        37
+      ]
+    },
+    {
+      "id": "court",
+      "name": "开敞回廊",
+      "pos": [
+        0,
+        0,
+        12
+      ]
+    },
+    {
+      "id": "steps",
+      "name": "双跑阶梯",
+      "pos": [
+        0,
+        0,
+        -7
+      ]
+    },
+    {
+      "id": "landing",
+      "name": "上平台",
+      "pos": [
+        0,
+        6,
+        -17
+      ]
+    },
+    {
+      "id": "sanctum",
+      "name": "礼拜堂",
+      "pos": [
+        0,
+        6,
+        -33
+      ]
+    },
+    {
+      "id": "belfry",
+      "name": "钟楼",
+      "pos": [
+        22,
+        6,
+        -33
+      ]
+    },
+    {
+      "id": "upper",
+      "name": "东侧高廊",
+      "pos": [
+        22,
+        6,
+        -3
+      ]
+    },
+    {
+      "id": "lift_upper",
+      "name": "上层梯厅",
+      "pos": [
+        22,
+        6,
+        21
+      ]
+    },
+    {
+      "id": "lift_lower",
+      "name": "下层梯厅",
+      "pos": [
+        22,
+        0,
+        21
+      ]
+    },
+    {
+      "id": "garden",
+      "name": "墓园",
+      "pos": [
+        -28,
+        0,
+        12
+      ]
+    },
+    {
+      "id": "chapter",
+      "name": "议事厅",
+      "pos": [
+        -28,
+        0,
+        -9
+      ]
+    }
+  ],
+  "links": [
+    [
+      "entry",
+      "gate",
+      "path"
+    ],
+    [
+      "gate",
+      "court",
+      "door"
+    ],
+    [
+      "court",
+      "steps",
+      "path"
+    ],
+    [
+      "steps",
+      "landing",
+      "switchback_stair"
+    ],
+    [
+      "landing",
+      "sanctum",
+      "door"
+    ],
+    [
+      "sanctum",
+      "belfry",
+      "gallery"
+    ],
+    [
+      "belfry",
+      "upper",
+      "high_walk"
+    ],
+    [
+      "upper",
+      "lift_upper",
+      "high_walk"
+    ],
+    [
+      "lift_upper",
+      "lift_lower",
+      "lift"
+    ],
+    [
+      "lift_lower",
+      "court",
+      "door"
+    ],
+    [
+      "court",
+      "garden",
+      "path"
+    ],
+    [
+      "garden",
+      "chapter",
+      "door"
+    ]
+  ],
+  "stairs": {
+    "rises": 36,
+    "riser_m": 0.16666666666666666,
+    "tread_m": 0.32,
+    "flights": 2,
+    "flight_clear_m": 3,
+    "landing_depth_m": 3.2
+  },
+  "grammar": {
+    "gate": "2 towers + passage + guard room",
+    "court": "4 x 3 pointed bays, corner joints authored separately",
+    "sanctum": "5 nave bays + 2 side aisles + apse + buttresses",
+    "belfry": "base + belfry + crown",
+    "upper": "parapets + arched retaining wall",
+    "chapter": "2 hall bays + vault",
+    "garden": "terraces + tombs + runoff"
+  },
+  "protect": [
+    "portal_clearance",
+    "stairs",
+    "combat_floor",
+    "lift_shaft",
+    "return_path",
+    "load_bearing_springers"
+  ]
+}

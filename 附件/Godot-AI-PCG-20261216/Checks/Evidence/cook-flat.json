@@ -1,0 +1,39 @@
+{
+  "protocol": 1,
+  "topotopo": "0.5.3",
+  "ok": true,
+  "ms": 384,
+  "package": {
+    "id": "pines",
+    "name": null,
+    "dir": "pines",
+    "topo": "pines/pines.topo"
+  },
+  "outputs": [
+    {
+      "id": "pines",
+      "label": "pines",
+      "kind": "scene",
+      "default": true,
+      "files": [
+        "res://pines/outputs/pines/pines.glb"
+      ],
+      "written": [
+        "res://pines/outputs/pines/pines.glb"
+      ],
+      "instances": {
+        "source_0": 360
+      },
+      "cooked": true,
+      "ms": 378,
+      "errors": [],
+      "warnings": [],
+      "state": "written"
+    }
+  ],
+  "orphans": [],
+  "exposed": [],
+  "errors": [],
+  "warnings": [],
+  "record": "written"
+}

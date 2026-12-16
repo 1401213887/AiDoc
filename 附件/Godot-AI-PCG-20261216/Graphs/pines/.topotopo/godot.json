@@ -1,0 +1,56 @@
+{
+  "folders": {
+    "assets": [],
+    "graphs": [
+      "main.json"
+    ],
+    "inputs": []
+  },
+  "for": "godot",
+  "name": null,
+  "notes": [],
+  "options": {
+    "folder": "res://pines/outputs",
+    "instancing": "packed",
+    "per_output_folders": true,
+    "skip": []
+  },
+  "orphans": {},
+  "outputs": {
+    "pines": {
+      "default": true,
+      "deps": [
+        "graphs/main.json",
+        "packages/lock.json",
+        "packages/topotopo/architecture/1.0/version.json",
+        "packages/topotopo/nature/1.0/version.json",
+        "pines.topo"
+      ],
+      "errors": [],
+      "files": {
+        "res://pines/outputs/pines/pines.glb": "96dfab4f814ff0f6456a2d23d86b31f1238bc1bd9d4d8eba1471374c051f7898"
+      },
+      "folders": [],
+      "graph": "main",
+      "instances": {
+        "source_0": 360
+      },
+      "kind": "scene",
+      "label": "pines",
+      "node": "pass",
+      "state": "ok",
+      "warnings": []
+    }
+  },
+  "package": "pines",
+  "schema": 1,
+  "skipped": {},
+  "sources": {
+    "graphs/main.json": "9b501e1722b4f2898af77641c737663c0e1b6996b576f13d25e2ba13bdfca42d",
+    "packages/lock.json": "903e5ba5ea688bb18caabb7abc0ab05f17e3e62a0339686ed4d5360ba35b4277",
+    "packages/topotopo/architecture/1.0/version.json": "4e1ffa953c6752d9c37b76bca909df3e6052f64aaa639454d9f89d342bcd3d44",
+    "packages/topotopo/nature/1.0/version.json": "d4d5d6b80ab5d6fdee55e680d19d553a7f022f6a7a02846bd6792ba8d03657cd",
+    "pines.topo": "8fdabf5aaf1446329b3732317f377edf5ff59c7b5222cad43decf7e967942234"
+  },
+  "topotopo": "0.5.3"
+}

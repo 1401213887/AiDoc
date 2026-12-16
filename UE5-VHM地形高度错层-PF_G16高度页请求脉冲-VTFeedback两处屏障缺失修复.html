@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>UE5 VHM 地形高度错层：PF_G16 高度页请求脉冲与 VTFeedback 两处屏障缺失修复</title>
+<style>
+  :root{
+    --bg:#f7f8fa; --card:#ffffff; --ink:#1c2126; --ink2:#4a5560; --ink3:#7a8791;
+    --line:#e3e7eb; --accent:#1a6fd4; --accent-bg:#eef4fc;
+    --warn-bg:#fff8e6; --warn-line:#e8c46a; --warn-ink:#7a5a12;
+    --bad-bg:#fdeeee; --bad-line:#e0a0a0; --bad-ink:#8a3030;
+    --ok-bg:#eef8f0; --ok-line:#8fc39a; --ok-ink:#2c6b3a;
+    --code:#f2f4f6; --code-ink:#243;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:15px/1.75 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;}
+  .wrap{max-width:1080px;margin:0 auto;padding:36px 28px 90px;}
+  h1{font-size:27px;line-height:1.35;margin:0 0 6px;letter-spacing:-.3px}
+  .sub{color:var(--ink3);font-size:13.5px;margin-bottom:26px}
+  h2{font-size:20px;margin:44px 0 14px;padding-bottom:8px;border-bottom:2px solid var(--line)}
+  h3{font-size:16px;margin:26px 0 10px;color:var(--ink)}
+  p{margin:10px 0}
+  code,.mono{font-family:"JetBrains Mono",Consolas,"Courier New",monospace;font-size:13px;
+    background:var(--code);color:var(--code-ink);padding:1.5px 5px;border-radius:4px}
+  code.ref{color:var(--accent);background:var(--accent-bg);white-space:normal;word-break:break-all}
+  pre{background:var(--code);border:1px solid var(--line);border-radius:8px;padding:14px 16px;
+    overflow-x:auto;font-size:12.5px;line-height:1.65;margin:12px 0}
+  pre code{background:none;padding:0}
+  table{border-collapse:collapse;width:100%;margin:14px 0;font-size:13.5px;background:var(--card)}
+  th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+  th{background:#f0f3f6;font-weight:600}
+  td code{font-size:12px}
+  .callout{border-left:4px solid var(--accent);background:var(--accent-bg);
+    border-radius:0 8px 8px 0;padding:12px 18px;margin:16px 0}
+  .warn{border-left:4px solid var(--warn-line);background:var(--warn-bg);color:var(--warn-ink);
+    border-radius:0 8px 8px 0;padding:12px 18px;margin:16px 0}
+  .bad{border-left:4px solid var(--bad-line);background:var(--bad-bg);color:var(--bad-ink);
+    border-radius:0 8px 8px 0;padding:12px 18px;margin:16px 0}
+  .ok{border-left:4px solid var(--ok-line);background:var(--ok-bg);color:var(--ok-ink);
+    border-radius:0 8px 8px 0;padding:12px 18px;margin:16px 0}
+  ul,ol{margin:10px 0;padding-left:24px}
+  li{margin:5px 0}
+  figure{margin:18px 0}
+  svg{display:block;margin:0 auto;max-width:100%}
+  .cap{text-align:center;color:var(--ink3);font-size:12.5px;margin-top:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>UE5 VHM 地形高度错层：PF_G16 高度页请求脉冲与 VTFeedback 两处屏障缺失修复</h1>
+<div class="sub">对象：UE5.5.4 <code class="code">++GR+release</code> 分叉中的 <code class="code">VirtualHeightfieldMesh</code> 插件（VHM V3，<code class="code">r.VHM.Version=3</code> 默认）· 工作区 <code class="code">F:\GR_Release_F</code>（Build.version CL 1346618）· 验证包体 CL 1346618 Test · 每条结论附 <code class="code">完整路径:行号</code></div>
+<div class="callout"><b>一句话结论：</b> 高配机（RTX 5090D）+ 自定义画质 + <code class="code">r.Nanite 0</code> + 无 TriCluster 关卡下出现的近处地形高度错层，不是 PF_G16 高度池容量问题，也不是 VHM 顶点采样 LOD 推导问题，而是 VHM 自建的 <code class="code">VHM.FeedbackBuffer</code> 有两处内存序缺陷：① <code class="code">AddPass_InitAllBuffers</code> 在 <code class="code">ClearUAVUint</code> 之后缺 UAV 屏障就 dispatch <code class="code">InitAllBuffersCS</code>（C++ 侧，V3 串行与 One-Pass 两条路径共有）；② <code class="code">CollectSubdivideQuadsCS</code> 的 <code class="code">APPLY_LQT_OPTIM=1</code> 路径线程 0 写完 groupshared 前缀和/<code class="code">BeginOffset</code> 后缺 <code class="code">GroupMemoryBarrierWithGroupSync()</code>（USF 侧，V3 串行默认路径）。两处修改综合后复测，高度错层消失。</div>
+<h2>结论速览</h2>
+<p>一句话：反馈缓冲的<b>初始化</b>与<b>收集</b>各缺一道同步，导致 VT 收到残缺的 G16 高度页请求；VHM 采样到未就绪的高度页而错层，Color RVT 不受影响。</p>
+<table><thead><tr><th>项目</th><th>结论</th></tr></thead><tbody><tr><td>触发条件</td><td>高配机（5090D）+ 自定义画质 + <code class="code">r.Nanite 0</code> + 无 TriCluster 关卡 → VHM V3 接管地形；<code class="code">r.VHM.Version</code> 默认 3（<code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Source/VirtualHeightfieldMesh/Private/VirtualHeightfieldMeshSceneProxy.cpp:117-122</code>、<code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Source/VirtualHeightfieldMesh/Private/VirtualHeightfieldMeshSceneProxy.cpp:698-710</code>）</td></tr><tr><td>现象</td><td>近处地形高度错层（体感像 VHM 用了 Mip 不对称高度图）；Color 正常；退出关卡重进不复原；升级 NVIDIA 驱动后 G16 高度页请求曲线由连续起伏变为脉冲（现场观测 1/224、47/224）</td></tr><tr><td>根因 A</td><td><code class="code">ClearUAVUint</code>（整块写 <code class="code">0xFFFFFFFF</code>）与 <code class="code">InitAllBuffersCS</code>（写 <code class="code">RWFeedbackBuffer[0] = 0</code>）对同一 UAV 无屏障，存在写后写竞争（<code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Source/VirtualHeightfieldMesh/Private/VirtualHeightfieldMeshSceneProxy.cpp:2145-2152</code>、<code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Shaders/Private/VirtualHeightfieldInitBuffers.usf:53-54</code>）</td></tr><tr><td>根因 B</td><td><code class="code">CollectSubdivideQuadsCS</code> 优化分支线程 0 写 groupshared 前缀和与三个 <code class="code">BeginOffset</code> 后，其余 31 线程无 <code class="code">GroupMemoryBarrierWithGroupSync()</code> 直接读（<code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Shaders/Private/VirtualHeightfieldMesh3.usf:381-431</code>）</td></tr><tr><td>修复</td><td>C++ 补 <code class="code">Transition(FRHITransitionInfo(buffer, ERHIAccess::UAVCompute, ERHIAccess::UAVCompute))</code>（<code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Source/VirtualHeightfieldMesh/Private/VirtualHeightfieldMeshSceneProxy.cpp:2146-2149</code>）；USF 在 <code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Shaders/Private/VirtualHeightfieldMesh3.usf:413</code> 的 <code class="code">}</code> 后补组屏障（<code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Shaders/Private/VirtualHeightfieldMesh3.usf:415-419</code>）</td></tr><tr><td>结果</td><td>两项综合修复后复测，高度错层消失；PF_G16 池配置（<code class="ref">S1Game/Config/DefaultEngine.ini:535</code>）未改动</td></tr></tbody></table>
+<h2>问题现象与复现条件</h2>
+<p>一句话：这个现象只在 VHM 接管地形时出现，且随驱动版本变化；<code class="code">r.VHM.WithOnePass 1</code> 仍复现，说明缺陷必落在两条收集路径共同经过的环节。</p>
+<h3>2.1 复现配置</h3>
+<ul><li>机器：高配机 RTX 5090D；升级 NVIDIA 驱动后 G16 高度页请求曲线出现脉冲。</li><li>画质：自定义画质；<code class="code">r.Nanite 0</code> 关闭虚拟几何体；关卡没有 TriCluster → 地形由 VHM 渲染，走 VHM V3（<code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Source/VirtualHeightfieldMesh/Private/VirtualHeightfieldMeshSceneProxy.cpp:117-122</code>、<code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Source/VirtualHeightfieldMesh/Private/VirtualHeightfieldMeshSceneProxy.cpp:698-710</code>）。</li><li>高度 RVT 格式为 PF_G16；对应 VT 池条目为 <code class="code">+Pools=(Formats=(PF_G16),MinTileSize=0,MaxTileSize=0,SizeInMegabyte=2,bEnableResidencyMipMapBias=False,bAllowSizeScale=False,MinScaledSizeInMegabyte=0,MaxScaledSizeInMegabyte=0)</code>（<code class="ref">S1Game/Config/DefaultEngine.ini:535</code>）。本次修复不改任何池配置。</li></ul>
+<h3>2.2 现象特征</h3>
+<ul><li>近处地形高度错层，体感像 VHM 使用了 Mip 不对称的高度图；</li><li>地形 Color 正常；</li><li>退出关卡、重新进入下一局不复原；</li><li>升级 NVIDIA 驱动后，G16 高度页请求曲线从连续起伏变成脉冲（现场观测到 1/224、47/224）；</li><li>强制 <code class="code">r.VHM.WithOnePass 1</code>（<code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Source/VirtualHeightfieldMesh/Private/VirtualHeightfieldMeshSceneProxy.cpp:154-164</code>）仍复现。</li></ul>
+<div class="ok"><b>关键判别：</b> One-Pass 不经过 <code class="code">CollectSubdivideQuadsCS</code> 的 groupshared offset 广播，因此「只缺 groupshared 屏障」无法解释 One-Pass 仍复现；问题必包含两条路径共用的环节（见「两处缺陷的覆盖范围与依赖关系」）。</div>
+<div class="callout"><b>为什么 Color 正常：</b> <code class="code">VHM.FeedbackBuffer</code> 只由 VHM 的 Collect pass 写入、只用于地形高度的 RVT 页请求（<code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Source/VirtualHeightfieldMesh/Private/VirtualHeightfieldMeshSceneProxy.cpp:2859-2973</code>）；地形 Color 走材质 RVT 采样自带的反馈路径，不经过 <code class="code">VHM.FeedbackBuffer</code>。</div>
+<h2>VHM Feedback 链路全景</h2>
+<p>一句话：每帧 VHM 先清空反馈缓冲并把计数置 0，再由 Collect pass 追加可见 quad 的页请求，最后整块回读给 VT 系统决定 G16 高度页的生产与上传。</p>
+<figure><svg viewBox="0 0 1020 660" width="1020" height="660" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="f1ar" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 z" fill="#4a5560"/></marker><marker id="f1arr" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 z" fill="#8a3030"/></marker><marker id="f1arg" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 z" fill="#2c6b3a"/></marker><marker id="f1arb" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 z" fill="#1a6fd4"/></marker></defs>
+<rect x="230" y="14" width="560" height="40" rx="8" fill="#eef4fc" stroke="#1a6fd4" stroke-width="1.2"/>
+<text x="510" y="39" font-size="12" text-anchor="middle" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="bold">SubmitWork_V3（r.VHM.Version = 3 默认，SceneProxy.cpp:117-122, :696-710）</text>
+<line x1="510" y1="54" x2="510" y2="80" stroke="#4a5560" stroke-width="1.5" marker-end="url(#f1ar)"/>
+<text x="524" y="72" font-size="11.5" text-anchor="start" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="normal">每帧创建 VHM.FeedbackBuffer（uint32 × (MaxFeedbackItems+1)）</text>
+<rect x="200" y="82" width="620" height="72" rx="8" fill="#f2f4f6" stroke="#7a8791" stroke-width="1.2"/>
+<text x="215" y="102" font-size="12" text-anchor="start" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="bold">VHM.FeedbackBuffer（数组长度 MaxFeedbackItems+1）</text>
+<rect x="220" y="110" width="150" height="32" rx="8" fill="#ffffff" stroke="#c9cfd5" stroke-width="1.2"/>
+<text x="295" y="130" font-size="11.5" text-anchor="middle" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="normal">[0] 原子计数</text>
+<rect x="380" y="110" width="250" height="32" rx="8" fill="#ffffff" stroke="#c9cfd5" stroke-width="1.2"/>
+<text x="505" y="130" font-size="11.5" text-anchor="middle" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="normal">[1..N] feedback 条目（PackData）</text>
+<text x="640" y="130" font-size="11" text-anchor="start" fill="#7a8791" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="normal">未写槽 = 0xFFFFFFFF</text>
+<line x1="510" y1="154" x2="510" y2="178" stroke="#4a5560" stroke-width="1.5" marker-end="url(#f1ar)"/>
+<text x="524" y="172" font-size="11.5" text-anchor="start" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="normal">仅 WorkIndex == 0 传入 VTFeedbackBufUAV（:2899-2901）</text>
+<rect x="110" y="180" width="800" height="124" rx="8" fill="#ffffff" stroke="#c9cfd5" stroke-width="1.2"/>
+<text x="130" y="201" font-size="12" text-anchor="start" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="bold">Pass 1：AddPass_InitAllBuffers（SceneProxy.cpp:2116）</text>
+<rect x="130" y="214" width="300" height="44" rx="8" fill="#f2f4f6" stroke="#c9cfd5" stroke-width="1.2"/>
+<text x="280" y="241" font-size="11" text-anchor="middle" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="normal">ClearUAVUint（全缓冲 = 0xFFFFFFFF）</text>
+<rect x="560" y="214" width="300" height="44" rx="8" fill="#f2f4f6" stroke="#c9cfd5" stroke-width="1.2"/>
+<text x="710" y="241" font-size="11" text-anchor="middle" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="normal">InitAllBuffersCS：RWFeedbackBuffer[0] = 0</text>
+<line x1="432" y1="236" x2="556" y2="236" stroke="#8a3030" stroke-width="1.5" marker-end="url(#f1arr)" stroke-dasharray="5 4"/>
+<text x="495" y="228" font-size="11.5" text-anchor="middle" fill="#8a3030" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="bold">缺陷 A</text>
+<text x="130" y="287" font-size="11.5" text-anchor="start" fill="#8a3030" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="normal">缺陷 A：ClearUAV 与 InitAllBuffersCS 写同一 UAV 之间没有 UAV 屏障；修复补 Transition(UAVCompute→UAVCompute)（:2146-2149）</text>
+<line x1="510" y1="304" x2="510" y2="326" stroke="#4a5560" stroke-width="1.5" marker-end="url(#f1ar)"/>
+<text x="524" y="321" font-size="11.5" text-anchor="start" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="normal">传播：[0] 已置 0；随后 Collect 向其追加条目</text>
+<rect x="70" y="330" width="880" height="158" rx="8" fill="#ffffff" stroke="#c9cfd5" stroke-width="1.2"/>
+<text x="90" y="351" font-size="12" text-anchor="start" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="bold">Pass 2：Collect Quads（SceneProxy.cpp:2909-2939，二选一）</text>
+<rect x="95" y="364" width="400" height="108" rx="8" fill="#fdeeee" stroke="#e0a0a0" stroke-width="1.2"/>
+<text x="110" y="385" font-size="11.5" text-anchor="start" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="bold">V3 串行（默认，r.VHM.Version=3）</text>
+<text x="110" y="406" font-size="11.5" text-anchor="start" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="normal">CollectSubdivideQuadsCS × (MaxLevel-3+1)</text>
+<text x="110" y="427" font-size="11" text-anchor="start" fill="#8a3030" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="bold">缺陷 B：thread 0 写 groupshared 后缺组屏障</text>
+<text x="110" y="448" font-size="11" text-anchor="start" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="normal">→ Feedback/Subdivide/Final 偏移可能读到旧值</text>
+<rect x="525" y="364" width="400" height="108" rx="8" fill="#eef8f0" stroke="#8fc39a" stroke-width="1.2"/>
+<text x="540" y="385" font-size="11.5" text-anchor="start" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="bold">One-Pass（r.VHM.WithOnePass=1）</text>
+<text x="540" y="406" font-size="11.5" text-anchor="start" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="normal">CollectQuadsOnePassCS → RecordFeedback（:654, :202）</text>
+<text x="540" y="427" font-size="11" text-anchor="start" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="normal">RecordFeedback 已有 GroupMemoryBarrierWithGroupSync（:208）</text>
+<text x="540" y="448" font-size="11" text-anchor="start" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="normal">→ 不经过缺陷 B</text>
+<line x1="510" y1="488" x2="510" y2="516" stroke="#4a5560" stroke-width="1.5" marker-end="url(#f1ar)"/>
+<text x="524" y="507" font-size="11.5" text-anchor="start" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="normal">每个有效线程写 1 条 uint32（FeedbackBeginOffset + ThreadID + 1）</text>
+<rect x="180" y="518" width="660" height="42" rx="8" fill="#eef4fc" stroke="#1a6fd4" stroke-width="1.2"/>
+<text x="510" y="544" font-size="11.5" text-anchor="middle" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="normal">SubmitVirtualTextureFeedbackBuffer(GraphBuilder, VTFeedbackBuf, Desc)（:2971-2973）</text>
+<line x1="510" y1="560" x2="510" y2="588" stroke="#4a5560" stroke-width="1.5" marker-end="url(#f1ar)"/>
+<text x="524" y="579" font-size="11.5" text-anchor="start" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="normal">GPU → CPU：staging 拷贝（Desc = MaxFeedbackItems+1）</text>
+<rect x="70" y="590" width="430" height="56" rx="8" fill="#ffffff" stroke="#c9cfd5" stroke-width="1.2"/>
+<text x="285" y="612" font-size="11.5" text-anchor="middle" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="bold">TransferGPUToCPU：8 槽 staging 环形（MaxTransfers=8）</text>
+<text x="285" y="632" font-size="11" text-anchor="middle" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="normal">满了丢最旧（VirtualTextureFeedback.cpp:188-195）</text>
+<rect x="520" y="590" width="430" height="56" rx="8" fill="#ffffff" stroke="#c9cfd5" stroke-width="1.2"/>
+<text x="735" y="612" font-size="11.5" text-anchor="middle" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="bold">FeedbackAnalysisTask：扫整块缓冲，跳过 0xFFFFFFFF</text>
+<text x="735" y="632" font-size="11" text-anchor="middle" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="normal">产出 G16 高度页请求 → RVT 页上传 → VHM 采样（:1487-1520）</text>
+<line x1="502" y1="618" x2="516" y2="618" stroke="#4a5560" stroke-width="1.5" marker-end="url(#f1ar)"/>
+</svg></figure>
+<div class="cap">图 1 VHM V3 的 FeedbackBuffer 生命周期与两处缺陷位置（箭头标注传递的数据/操作）</div>
+<p>跟着一帧走一遍：</p>
+<ol><li><b>入口</b>：默认 <code class="code">r.VHM.Version=3</code>（<code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Source/VirtualHeightfieldMesh/Private/VirtualHeightfieldMeshSceneProxy.cpp:117-122</code>），<code class="code">FVirtualHeightfieldMeshRendererExtension::SubmitWork</code> 调到 <code class="code">SubmitWork_V3</code>（<code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Source/VirtualHeightfieldMesh/Private/VirtualHeightfieldMeshSceneProxy.cpp:698-710</code>、<code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Source/VirtualHeightfieldMesh/Private/VirtualHeightfieldMeshSceneProxy.cpp:2840</code>）。</li><li><b>创建缓冲</b>：<code class="code">VHM.FeedbackBuffer</code>，元素类型 <code class="code">uint32</code>，长度 <code class="code">r.VHM.MaxFeedbackItems + 1</code>（<code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Source/VirtualHeightfieldMesh/Private/VirtualHeightfieldMeshSceneProxy.cpp:2859-2862</code>）；CVar 代码默认 40960（<code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Source/VirtualHeightfieldMesh/Private/VirtualHeightfieldMeshSceneProxy.cpp:96-100</code>），工程配置 81920（<code class="ref">S1Game/Config/DefaultEngine.ini:318</code>）。布局：<code class="code">[0]</code> 作原子追加计数，<code class="code">[1..N]</code> 存每个可见 quad 的反馈条目。</li><li><b>初始化（缺陷 A 所在）</b>：每个 WorkDesc 调 <code class="code">AddPass_InitAllBuffers</code>，仅 <code class="code">WorkIndex == 0</code> 传入 <code class="code">VTFeedbackBufUAV</code> 把反馈缓冲清一遍（<code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Source/VirtualHeightfieldMesh/Private/VirtualHeightfieldMeshSceneProxy.cpp:2899-2901</code>）。pass 的 lambda 内先 <code class="code">ClearUAVUint</code> 把整块缓冲写成 <code class="code">0xFFFFFFFF</code>（<code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Source/VirtualHeightfieldMesh/Private/VirtualHeightfieldMeshSceneProxy.cpp:2145</code>），紧接着 dispatch <code class="code">InitAllBuffersCS</code> 写 <code class="code">RWFeedbackBuffer[0] = 0</code>（<code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Source/VirtualHeightfieldMesh/Private/VirtualHeightfieldMeshSceneProxy.cpp:2152</code>、<code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Shaders/Private/VirtualHeightfieldInitBuffers.usf:53-54</code>）。</li><li><b>收集请求</b>：<code class="code">GetVHMWithOnePass()</code>（默认 0，<code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Source/VirtualHeightfieldMesh/Private/VirtualHeightfieldMeshSceneProxy.cpp:154-164</code>）为假走 V3 串行，循环 <code class="code">MaxLevel - 3 + 1</code> 轮 <code class="code">CollectSubdivideQuadsCS</code>（<code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Source/VirtualHeightfieldMesh/Private/VirtualHeightfieldMeshSceneProxy.cpp:2909-2921</code>）；为真走 <code class="code">CollectQuadsOnePassCS</code>（<code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Source/VirtualHeightfieldMesh/Private/VirtualHeightfieldMeshSceneProxy.cpp:2923-2938</code>）。两条路径都把 <code class="code">PackData</code> 写到 <code class="code">RWFeedbackBuffer</code> 的 <code class="code">[1..N]</code>；每个有效线程写 1 条（<code class="code">MultiWriteCount = 1</code>，<code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Shaders/Private/VirtualHeightfieldMesh3.usf:376-378</code>），写入起点由 <code class="code">InterlockedAdd(RWFeedbackBuffer[0], ...)</code> 返回的旧值决定（<code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Shaders/Private/VirtualHeightfieldMesh3.usf:409-412</code>、<code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Shaders/Private/VirtualHeightfieldMesh3.usf:421-433</code>、<code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Shaders/Private/VirtualHeightfieldMesh3.usf:202-219</code>）。</li><li><b>回读与消费</b>：帧末 <code class="code">SubmitVirtualTextureFeedbackBuffer(GraphBuilder, VTFeedbackBuf, Desc)</code>（<code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Source/VirtualHeightfieldMesh/Private/VirtualHeightfieldMeshSceneProxy.cpp:2971-2973</code>）→ <code class="code">GVirtualTextureFeedback.TransferGPUToCPU</code>（<code class="ref">UE5EA/Engine/Source/Runtime/Renderer/Private/VT/VirtualTextureFeedbackBuffer.cpp:127-129</code>）；GPU 拷到 staging，挂到 8 槽 pending 环（<code class="ref">UE5EA/Engine/Source/Runtime/Renderer/Private/VT/VirtualTextureFeedback.h:62</code>、<code class="ref">UE5EA/Engine/Source/Runtime/Renderer/Private/VT/VirtualTextureFeedback.cpp:188-195</code>）；CPU 的 <code class="code">FVirtualTextureSystem::GatherFeedbackRequests</code> 把缓冲切块（<code class="ref">UE5EA/Engine/Source/Runtime/Renderer/Private/VT/VirtualTextureSystem.cpp:2748-2792</code>），<code class="code">FeedbackAnalysisTask</code> 扫描每项、跳过哨兵 <code class="code">0xFFFFFFFF</code>（<code class="ref">UE5EA/Engine/Source/Runtime/Renderer/Private/VT/VirtualTextureSystem.cpp:1487-1521</code>），把有效项变成 G16 高度页请求。</li><li><b>结果</b>：请求驱动的页表/物理页更新完成后，VHM 顶点着色器才能采到正确高度；请求因缓冲损坏而丢失或错位，就表现为近处高度错层。</li></ol>
+<h2>根因 A：ClearUAV 后缺 UAV 屏障（C++ 路径，两条 Collect 路径共有）</h2>
+<p>一句话：<code class="code">AddPass_InitAllBuffers</code> 在同一个 RDG pass 的 lambda 里先清空整个 UAV、再 dispatch 一个 1 线程 compute shader 把 <code class="code">[0]</code> 置 0；两次写同一块 UAV 之间没有 UAV barrier，新驱动下清空可重排/重叠到置 0 或收集写入之后。</p>
+<h3>4.1 代码事实</h3>
+<table><thead><tr><th>#</th><th>事实</th><th>位置</th></tr></thead><tbody><tr><td>A1</td><td><code class="code">AddPass_InitAllBuffers</code> 的 pass lambda 先 <code class="code">ClearUAVUint(RWFeedbackBuffer, 0xFFFFFFFF...)</code></td><td><code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Source/VirtualHeightfieldMesh/Private/VirtualHeightfieldMeshSceneProxy.cpp:2142-2145</code></td></tr><tr><td>A2</td><td>紧接着 <code class="code">FComputeShaderUtils::Dispatch(InitAllBuffersCS, 1,1,1)</code></td><td><code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Source/VirtualHeightfieldMesh/Private/VirtualHeightfieldMeshSceneProxy.cpp:2152</code></td></tr><tr><td>A3</td><td><code class="code">InitAllBuffersCS</code> 在 <code class="code">CLEAR_VT_COUNT</code> 分支写 <code class="code">RWFeedbackBuffer[0] = 0</code></td><td><code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Shaders/Private/VirtualHeightfieldInitBuffers.usf:51-55</code></td></tr><tr><td>A4</td><td><code class="code">CLEAR_VT_COUNT</code> 仅当 <code class="code">VTFeedbackBufUAV != nullptr</code> 时打开；调用点仅 <code class="code">WorkIndex == 0</code> 传入</td><td><code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Source/VirtualHeightfieldMesh/Private/VirtualHeightfieldMeshSceneProxy.cpp:2132-2133</code>、<code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Source/VirtualHeightfieldMesh/Private/VirtualHeightfieldMeshSceneProxy.cpp:2899-2901</code></td></tr><tr><td>A5</td><td>工程关闭 VHM AsyncCompute（<code class="code">r.VHM.UseAsyncCompute=0</code>），pass 走 <code class="code">ERDGPassFlags::Compute</code></td><td><code class="ref">S1Game/Config/DefaultEngine.ini:345</code>、<code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Source/VirtualHeightfieldMesh/Private/VirtualHeightfieldMeshSceneProxy.cpp:56-59</code></td></tr><tr><td>A6</td><td>引擎自身的 VT feedback 清空在 <code class="code">ClearUAVUint</code> 后显式 <code class="code">Transition</code>，证明「clear 后要 UAV 屏障」是引擎既定用法</td><td><code class="ref">UE5EA/Engine/Source/Runtime/Renderer/Private/VT/VirtualTextureFeedbackBuffer.cpp:94-96</code></td></tr><tr><td>A7</td><td>修复在 <code class="code">ClearUAVUint</code> 与 <code class="code">Dispatch</code> 之间补 <code class="code">Transition(FRHITransitionInfo(buffer, ERHIAccess::UAVCompute, ERHIAccess::UAVCompute))</code></td><td><code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Source/VirtualHeightfieldMesh/Private/VirtualHeightfieldMeshSceneProxy.cpp:2146-2149</code></td></tr></tbody></table>
+<h3>4.2 为什么必须有序</h3>
+<div class="callout"><code class="code">ClearUAVUint</code> 与后续 compute shader 对同一资源的访问都是 UAV 无序访问；D3D12 要求两次 UAV 访问之间插入 UAV barrier（UE 里表现为 <code class="code">Transition(UAVCompute → UAVCompute)</code>）才能保证先后可见性。缺屏障时二者属于未定义顺序，清空操作可以与 <code class="code">RWFeedbackBuffer[0] = 0</code> 及随后的 Collect 写入重叠或穿越。</div>
+<figure><svg viewBox="0 0 1020 470" width="1020" height="470" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="f2ar" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 z" fill="#4a5560"/></marker><marker id="f2arr" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 z" fill="#8a3030"/></marker><marker id="f2arg" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 z" fill="#2c6b3a"/></marker><marker id="f2arb" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 z" fill="#1a6fd4"/></marker></defs>
+<rect x="30" y="20" width="460" height="430" rx="8" fill="#ffffff" stroke="#e0a0a0" stroke-width="1.2"/>
+<text x="260" y="46" font-size="12.5" text-anchor="middle" fill="#8a3030" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="bold">修复前：ClearUAV 与 InitAllBuffersCS 之间无 UAV 屏障</text>
+<rect x="60" y="72" width="400" height="54" rx="8" fill="#f2f4f6" stroke="#c9cfd5" stroke-width="1.2"/>
+<text x="260" y="94" font-size="12" text-anchor="middle" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="bold">ClearUAVUint( RWFeedbackBuffer )</text>
+<text x="260" y="113" font-size="11" text-anchor="middle" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="normal">整块写 0xFFFFFFFF（含 [0] 与所有条目）</text>
+<rect x="60" y="200" width="400" height="54" rx="8" fill="#f2f4f6" stroke="#c9cfd5" stroke-width="1.2"/>
+<text x="260" y="222" font-size="12" text-anchor="middle" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="bold">InitAllBuffersCS（1 线程 dispatch）</text>
+<text x="260" y="241" font-size="11" text-anchor="middle" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="normal">写 RWFeedbackBuffer[0] = 0</text>
+<rect x="60" y="330" width="400" height="54" rx="8" fill="#f2f4f6" stroke="#c9cfd5" stroke-width="1.2"/>
+<text x="260" y="352" font-size="12" text-anchor="middle" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="bold">Collect passes（串行 / One-Pass）</text>
+<text x="260" y="371" font-size="11" text-anchor="middle" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="normal">InterlockedAdd 计数，写条目 [1..N]</text>
+<line x1="170" y1="128" x2="170" y2="196" stroke="#8a3030" stroke-width="1.5" marker-end="url(#f2arr)" stroke-dasharray="5 4"/>
+<line x1="350" y1="128" x2="350" y2="196" stroke="#8a3030" stroke-width="1.5" marker-end="url(#f2arr)" stroke-dasharray="5 4"/>
+<text x="260" y="152" font-size="11.5" text-anchor="middle" fill="#8a3030" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="bold">无序 UAV 写后写</text>
+<text x="260" y="174" font-size="11" text-anchor="middle" fill="#8a3030" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="normal">Clear 可能后落地</text>
+<line x1="260" y1="254" x2="260" y2="328" stroke="#4a5560" stroke-width="1.5" marker-end="url(#f2ar)"/>
+<text x="274" y="290" font-size="11" text-anchor="start" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="normal">后续 Collect 写 [1..N]</text>
+<text x="260" y="410" font-size="10.5" text-anchor="middle" fill="#8a3030" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="normal">结果① 计数 [0] 被清回 0xFFFFFFFF → 条目写到 [0] 起</text>
+<text x="260" y="432" font-size="10.5" text-anchor="middle" fill="#8a3030" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="normal">结果② 已写条目被清成哨兵 → FeedbackAnalysisTask 丢弃</text>
+<rect x="530" y="20" width="460" height="430" rx="8" fill="#ffffff" stroke="#8fc39a" stroke-width="1.2"/>
+<text x="760" y="46" font-size="12.5" text-anchor="middle" fill="#2c6b3a" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="bold">修复后：ClearUAV 后补 UAV 屏障</text>
+<rect x="560" y="72" width="400" height="54" rx="8" fill="#f2f4f6" stroke="#c9cfd5" stroke-width="1.2"/>
+<text x="760" y="94" font-size="12" text-anchor="middle" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="bold">ClearUAVUint( RWFeedbackBuffer )</text>
+<text x="760" y="113" font-size="11" text-anchor="middle" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="normal">整块写 0xFFFFFFFF（含 [0] 与所有条目）</text>
+<rect x="560" y="164" width="400" height="38" rx="8" fill="#eef8f0" stroke="#2c6b3a" stroke-width="1.2"/>
+<text x="760" y="188" font-size="11.5" text-anchor="middle" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="bold">UAV barrier：Transition(UAVCompute→UAVCompute)</text>
+<rect x="560" y="232" width="400" height="54" rx="8" fill="#f2f4f6" stroke="#c9cfd5" stroke-width="1.2"/>
+<text x="760" y="254" font-size="12" text-anchor="middle" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="bold">InitAllBuffersCS（1 线程 dispatch）</text>
+<text x="760" y="273" font-size="11" text-anchor="middle" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="normal">写 RWFeedbackBuffer[0] = 0</text>
+<rect x="560" y="340" width="400" height="54" rx="8" fill="#f2f4f6" stroke="#c9cfd5" stroke-width="1.2"/>
+<text x="760" y="362" font-size="12" text-anchor="middle" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="bold">Collect passes（串行 / One-Pass）</text>
+<text x="760" y="381" font-size="11" text-anchor="middle" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="normal">InterlockedAdd 计数，写条目 [1..N]</text>
+<line x1="760" y1="128" x2="760" y2="162" stroke="#4a5560" stroke-width="1.5" marker-end="url(#f2ar)"/>
+<line x1="760" y1="202" x2="760" y2="230" stroke="#4a5560" stroke-width="1.5" marker-end="url(#f2ar)"/>
+<line x1="760" y1="288" x2="760" y2="338" stroke="#4a5560" stroke-width="1.5" marker-end="url(#f2ar)"/>
+<text x="774" y="316" font-size="11" text-anchor="start" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="normal">严格顺序：Clear → 置 0 → 写条目</text>
+<text x="760" y="410" font-size="10.5" text-anchor="middle" fill="#2c6b3a" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="normal">保证 Clear 完整落地后 InitAllBuffersCS 才写 [0]=0</text>
+<text x="760" y="432" font-size="10.5" text-anchor="middle" fill="#2c6b3a" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="normal">Collect 阶段写条目时缓冲已初始化完毕</text>
+</svg></figure>
+<div class="cap">图 2 缺陷 A：修复前 ClearUAV 与 InitAllBuffersCS 无序（左）与补 UAV 屏障后顺序执行（右）</div>
+<h3>4.3 损坏反馈缓冲的两条路径</h3>
+<ul><li><b>计数被清回 <code class="code">0xFFFFFFFF</code></b>：若 <code class="code">ClearUAVUint</code> 在 <code class="code">RWFeedbackBuffer[0] = 0</code> 之后落地，<code class="code">[0]</code> 变成 <code class="code">0xFFFFFFFF</code>。Collect pass 里 <code class="code">InterlockedAdd(RWFeedbackBuffer[0], N, FeedbackBeginOffset)</code> 返回的旧值从 <code class="code">0xFFFFFFFF</code> 开始，<code class="code">FeedbackPos = 0xFFFFFFFF + (ThreadID + 1)</code> 以 uint32 回绕到 <code class="code">[0]</code>、<code class="code">[1]</code>…，条目覆盖计数槽与开头条目（<code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Shaders/Private/VirtualHeightfieldMesh3.usf:411</code>、<code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Shaders/Private/VirtualHeightfieldMesh3.usf:425</code>）。</li><li><b>已写条目被清成哨兵</b>：若 <code class="code">ClearUAVUint</code> 晚于部分 Collect 写入落地，已写条目变成 <code class="code">0xFFFFFFFF</code>；CPU 侧 <code class="code">FeedbackAnalysisTask</code> 把 <code class="code">0xFFFFFFFF</code> 视为空槽跳过（<code class="ref">UE5EA/Engine/Source/Runtime/Renderer/Private/VT/VirtualTextureSystem.cpp:1496-1519</code>），对应 G16 高度页请求直接丢失。</li></ul>
+<p>结果就是 G16 高度页请求稀疏、成脉冲状（现场 1/224、47/224），近处地形所需的高度页没有及时生产/驻留；VHM 采样到错误 mip 的高度，而 Color 路径不受该缓冲影响。</p>
+<h3>4.4 为什么升级驱动才复现、为什么重进不复原</h3>
+<ul><li>违反的是 UAV 内存序要求，属<b>驱动实现相关的时序竞争</b>：旧驱动下清空与 dispatch 恰好表现为串行，未暴露；更新驱动后调度/实现变化使竞争显形。这也解释了「别的机器不复现、5090D 新驱动复现」。</li><li>竞争发生在<b>每一帧的初始化 pass</b>，与关卡状态无关，所以退出重进下一把不会修复。</li></ul>
+<div class="ok"><b>验证要点：</b> 修复后 <code class="code">ClearUAVUint</code> 必须先完成，<code class="code">InitAllBuffersCS</code> 才能写 <code class="code">[0]=0</code>。</div>
+<h2>根因 B：CollectSubdivideQuadsCS 缺 groupshared 屏障（USF 路径，V3 串行）</h2>
+<p>一句话：<code class="code">APPLY_LQT_OPTIM=1</code> 的串行收集 shader 里，thread 0 负责计算前缀和并原子分配 <code class="code">SubdivideQuadBeginOffset</code> / <code class="code">FinalQuadBeginOffset</code> / <code class="code">FeedbackBeginOffset</code>，块结束后没有 <code class="code">GroupMemoryBarrierWithGroupSync()</code>，其余 31 个线程立刻读取这些 groupshared 变量。</p>
+<h3>5.1 代码事实</h3>
+<table><thead><tr><th>#</th><th>事实</th><th>位置</th></tr></thead><tbody><tr><td>B1</td><td><code class="code">COLL_THREAD_TOTAL = 32</code>，每组 32 线程</td><td><code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Shaders/Private/VirtualHeightfieldMesh3.usf:7</code></td></tr><tr><td>B2</td><td><code class="code">APPLY_LQT_OPTIM</code> 硬编码为 1，编译期固定走优化分支</td><td><code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Shaders/Private/VirtualHeightfieldMesh3.usf:269</code></td></tr><tr><td>B3</td><td>groupshared 声明：<code class="code">NumActiveGroupThread</code>、<code class="code">FeedbackBeginOffset</code>、<code class="code">SubdivideQuadFlag[]</code>、<code class="code">SubdivideQuadBeginOffset</code>、<code class="code">FinalQuadFlag[]</code>、<code class="code">FinalQuadBeginOffset</code></td><td><code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Shaders/Private/VirtualHeightfieldMesh3.usf:193-199</code></td></tr><tr><td>B4</td><td>优化分支中 thread 0 计算两列前缀和，并对 <code class="code">OutDispatchArgsBuffer</code>/<code class="code">FinalDispatchArgsBuffer</code> 做 <code class="code">InterlockedAdd</code> 写回 <code class="code">SubdivideQuadBeginOffset</code>、<code class="code">FinalQuadBeginOffset</code></td><td><code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Shaders/Private/VirtualHeightfieldMesh3.usf:381-407</code></td></tr><tr><td>B5</td><td>thread 0 再做一次 <code class="code">InterlockedAdd(RWFeedbackBuffer[0], NumActiveGroupThread, FeedbackBeginOffset)</code>，把组内反馈槽起点写入 groupshared</td><td><code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Shaders/Private/VirtualHeightfieldMesh3.usf:409-412</code></td></tr><tr><td>B6</td><td>该 <code class="code">if (ThisThreadID == 0)</code> 块闭合后原本没有任何 <code class="code">GroupMemoryBarrierWithGroupSync()</code>；修复在块后补上</td><td><code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Shaders/Private/VirtualHeightfieldMesh3.usf:413-419</code></td></tr><tr><td>B7</td><td>其余线程随后直接读 <code class="code">FeedbackBeginOffset</code> 计算 <code class="code">FeedbackPos</code> 并写反馈条目</td><td><code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Shaders/Private/VirtualHeightfieldMesh3.usf:421-433</code></td></tr><tr><td>B8</td><td>同一批线程直接读 <code class="code">SubdivideQuadBeginOffset</code>/<code class="code">SubdivideQuadFlag</code>、<code class="code">FinalQuadBeginOffset</code>/<code class="code">FinalQuadFlag</code> 写后续缓冲</td><td><code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Shaders/Private/VirtualHeightfieldMesh3.usf:440-460</code></td></tr><tr><td>B9</td><td>同函数未优化分支在相同位置<b>有</b>组屏障，证明优化分支是重构遗漏</td><td><code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Shaders/Private/VirtualHeightfieldMesh3.usf:349-364</code></td></tr></tbody></table>
+<h3>5.2 为什么是数据竞争</h3>
+<div class="bad"><b>groupshared 写入只有经过 <code class="code">GroupMemoryBarrierWithGroupSync()</code> 才保证对组内其他线程可见。</b> 没有屏障时，threads 1..31 可能读到 <code class="code">FeedbackBeginOffset</code> / <code class="code">SubdivideQuadBeginOffset</code> / <code class="code">FinalQuadBeginOffset</code> 的旧值（例如初始化时的 0），或读到未完成的前缀和数组。</div>
+<figure><svg viewBox="0 0 1020 430" width="1020" height="430" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="f3ar" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 z" fill="#4a5560"/></marker><marker id="f3arr" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 z" fill="#8a3030"/></marker><marker id="f3arg" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 z" fill="#2c6b3a"/></marker><marker id="f3arb" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 z" fill="#1a6fd4"/></marker></defs>
+<rect x="30" y="20" width="460" height="390" rx="8" fill="#ffffff" stroke="#e0a0a0" stroke-width="1.2"/>
+<text x="260" y="46" font-size="12.5" text-anchor="middle" fill="#8a3030" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="bold">修复前：thread 0 写 groupshared 后直接放行其余线程</text>
+<rect x="55" y="70" width="410" height="66" rx="8" fill="#f2f4f6" stroke="#c9cfd5" stroke-width="1.2"/>
+<text x="260" y="94" font-size="12" text-anchor="middle" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="bold">Thread 0（其余 31 线程不进入）</text>
+<text x="260" y="113" font-size="11" text-anchor="middle" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="normal">算前缀和 → 存 SubdivideQuadFlag / FinalQuadFlag</text>
+<text x="260" y="130" font-size="11" text-anchor="middle" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="normal">InterlockedAdd 写三个 BeginOffset（:381-413）</text>
+<rect x="55" y="200" width="410" height="76" rx="8" fill="#f2f4f6" stroke="#c9cfd5" stroke-width="1.2"/>
+<text x="260" y="224" font-size="12" text-anchor="middle" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="bold">Threads 1..31 立即读取 groupshared</text>
+<text x="260" y="244" font-size="11" text-anchor="middle" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="normal">FeedbackBeginOffset（:425）</text>
+<text x="260" y="264" font-size="11" text-anchor="middle" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="normal">SubdivideQuadBeginOffset / FinalQuadBeginOffset（:454, :459）</text>
+<line x1="175" y1="138" x2="175" y2="196" stroke="#8a3030" stroke-width="1.5" marker-end="url(#f3arr)" stroke-dasharray="5 4"/>
+<line x1="345" y1="138" x2="345" y2="196" stroke="#8a3030" stroke-width="1.5" marker-end="url(#f3arr)" stroke-dasharray="5 4"/>
+<text x="260" y="160" font-size="11.5" text-anchor="middle" fill="#8a3030" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="bold">无 GroupMemoryBarrier</text>
+<text x="260" y="181" font-size="11" text-anchor="middle" fill="#8a3030" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="normal">可读到旧值 / 未更新值</text>
+<text x="260" y="320" font-size="11.5" text-anchor="middle" fill="#8a3030" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="normal">后果① FeedbackPos 错位 → 条目覆盖或丢失</text>
+<text x="260" y="344" font-size="11.5" text-anchor="middle" fill="#8a3030" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="normal">后果② Subdivide / Final 写错偏移 → 网格输出错乱</text>
+<rect x="530" y="20" width="460" height="390" rx="8" fill="#ffffff" stroke="#8fc39a" stroke-width="1.2"/>
+<text x="760" y="46" font-size="12.5" text-anchor="middle" fill="#2c6b3a" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="bold">修复后：补 GroupMemoryBarrierWithGroupSync</text>
+<rect x="555" y="70" width="410" height="66" rx="8" fill="#f2f4f6" stroke="#c9cfd5" stroke-width="1.2"/>
+<text x="760" y="94" font-size="12" text-anchor="middle" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="bold">Thread 0（其余 31 线程不进入）</text>
+<text x="760" y="113" font-size="11" text-anchor="middle" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="normal">算前缀和 → 存 SubdivideQuadFlag / FinalQuadFlag</text>
+<text x="760" y="130" font-size="11" text-anchor="middle" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="normal">InterlockedAdd 写三个 BeginOffset（:381-413）</text>
+<rect x="555" y="158" width="410" height="40" rx="8" fill="#eef8f0" stroke="#2c6b3a" stroke-width="1.2"/>
+<text x="760" y="183" font-size="12" text-anchor="middle" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="bold">GroupMemoryBarrierWithGroupSync()（:418）</text>
+<rect x="555" y="220" width="410" height="76" rx="8" fill="#f2f4f6" stroke="#c9cfd5" stroke-width="1.2"/>
+<text x="760" y="244" font-size="12" text-anchor="middle" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="bold">Threads 1..31 此时再读取 groupshared</text>
+<text x="760" y="264" font-size="11" text-anchor="middle" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="normal">FeedbackBeginOffset（:425）</text>
+<text x="760" y="284" font-size="11" text-anchor="middle" fill="#1c2126" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="normal">SubdivideQuadBeginOffset / FinalQuadBeginOffset（:454, :459）</text>
+<line x1="760" y1="138" x2="760" y2="156" stroke="#4a5560" stroke-width="1.5" marker-end="url(#f3arg)"/>
+<line x1="760" y1="200" x2="760" y2="218" stroke="#4a5560" stroke-width="1.5" marker-end="url(#f3arg)"/>
+<text x="760" y="336" font-size="11.5" text-anchor="middle" fill="#2c6b3a" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="normal">保证 thread 0 的三个 BeginOffset 与前缀和写完，</text>
+<text x="760" y="360" font-size="11.5" text-anchor="middle" fill="#2c6b3a" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-weight="normal">其余 31 线程才开始读 → 无数据竞争</text>
+</svg></figure>
+<div class="cap">图 3 缺陷 B：CollectSubdivideQuadsCS 32 线程 groupshared 可见性（左：缺组屏障；右：补屏障后）</div>
+<p>后果：</p>
+<ul><li><code class="code">FeedbackPos = FeedbackBeginOffset + (ThisThreadID + 1)</code> 错位 → 不同组/线程互相覆盖或把条目写到无效槽位，反馈条目丢失或重复；</li><li><code class="code">OutSubdivideQuadBuffer</code> / <code class="code">FinalQuadBuffer</code> 写偏移错位 → 细分/最终 quad 数据覆盖，地形网格划分结果异常。</li></ul>
+<div class="ok"><b>修复方式：</b> 在 <code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Shaders/Private/VirtualHeightfieldMesh3.usf:413</code> 的 <code class="code">}</code> 之后、<code class="code">#if VHM_WITH_FEEDBACK</code> 之前插入 <code class="code">GroupMemoryBarrierWithGroupSync()</code>（<code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Shaders/Private/VirtualHeightfieldMesh3.usf:415-419</code>，英文注释 + <code class="code">Engine ZXB</code> region）。</div>
+<h2>修复内容与验证</h2>
+<p>一句话：两处改动都在 default CL 迁出未提交；shader 通过 override global shader cache 注入 Test 包体，C++ 通过重编 Test exe 覆盖包体，两项综合后复测通过。</p>
+<h3>6.1 改动一：C++ UAV 屏障</h3>
+<p>文件 <code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Source/VirtualHeightfieldMesh/Private/VirtualHeightfieldMeshSceneProxy.cpp:2145-2152</code>：</p>
+<pre><code>RHICmdList.ClearUAVUint(Parameters-&gt;RWFeedbackBuffer-&gt;GetRHI(), FUintVector4(0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff));
+#pragma region Engine ZXB
+// [ZXB] 确保 ClearUAV 落地后再由 InitAllBuffersCS 写回计数，避免同一 UAV 写后写竞争
+RHICmdList.Transition(FRHITransitionInfo(Parameters-&gt;RWFeedbackBuffer-&gt;GetRHI(), ERHIAccess::UAVCompute, ERHIAccess::UAVCompute));
+#pragma endregion
+
+FComputeShaderUtils::Dispatch(RHICmdList, ComputeShader, *Parameters, FIntVector(1, 1, 1));</code></pre>
+<h3>6.2 改动二：USF groupshared 屏障</h3>
+<p>文件 <code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Shaders/Private/VirtualHeightfieldMesh3.usf:413-421</code>：</p>
+<pre><code>	}
+
+#pragma region Engine ZXB
+	// [ZXB] Thread 0 writes the prefix sums and the three BeginOffsets; the other 31 threads read them immediately below.
+	// Without this barrier the reads are a groupshared data race, which corrupts feedback/subdivide/final write offsets.
+	GroupMemoryBarrierWithGroupSync();
+#pragma endregion
+
+#if VHM_WITH_FEEDBACK</code></pre>
+<h3>6.3 验证过程</h3>
+<ul><li><b>Shader 验证</b>：Test 包体不读 <code class="code">.usf</code>，改走 override global shader cache：非 Editor 且非 Shipping 构建优先加载 <code class="code">Engine/OverrideGlobalShaderCache-PCD3D_SM6.bin</code>（<code class="ref">UE5EA/Engine/Source/Runtime/Engine/Private/ShaderCompiler/ShaderCompiler.cpp:5347-5368</code>）。本次以 CL 1346618 生成 184,303,640 字节的 <code class="code">GlobalShaderCache-PCD3D_SM6.bin</code> 并改名放到 Test 包体 <code class="code">Engine/</code> 下；启动日志出现 <code class="code">LogShaders: Display: ../../../Engine/OverrideGlobalShaderCache-PCD3D_SM6.bin has been loaded successfully</code>（<code class="ref">UE5EA/Engine/Source/Runtime/Engine/Private/ShaderCompiler/ShaderCompiler.cpp:5367</code>）。<code class="code">LogShaders</code> 在 Test 构建默认 verbosity 为 Error（<code class="ref">UE5EA/Engine/Source/Runtime/RenderCore/Public/ShaderCore.h:92-94</code>），需加 <code class="code">-LogCmds="LogShaders Log"</code> 才能看到该行。</li><li><b>C++ 验证</b>：不带 <code class="code">-EnableLQGAPSystem</code> 重编 Test 客户端（该 Test 包 pak 为标准 AES），用 <code class="code">stage_exe.py</code> 覆盖包体 <code class="code">S1Game/Binaries/Win64/S1Game-Win64-Test.exe</code>（出厂版备份为 <code class="code">.orig</code>）。</li><li><b>综合结果</b>：两项综合后在包体中进局复测，近处地形高度错层消失。</li></ul>
+<div class="warn"><b>归因边界：</b> 未做「只上 A」与「只上 B」的单项隔离包体复测。归因按「能同时覆盖两条 Collect 路径 + 解释 One-Pass 仍复现 + 解释驱动更新才暴露」锁定 A；B 是 V3 默认串行路径上真实存在的 groupshared 数据竞争（与 A 共用同一反馈条目写入链路），一并修复。</div>
+<h2>两处缺陷的覆盖范围与依赖关系</h2>
+<p>一句话：A 在两条收集路径共用的初始化 pass 里，B 只在 V3 串行收集 shader 里；综合修复中 A 解释跨路径复现与驱动相关性，B 消除默认路径上的另一处偏移竞争。</p>
+<table><thead><tr><th>维度</th><th>缺陷 A：ClearUAV 后缺 UAV 屏障</th><th>缺陷 B：groupshared 缺组屏障</th></tr></thead><tbody><tr><td>位置</td><td><code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Source/VirtualHeightfieldMesh/Private/VirtualHeightfieldMeshSceneProxy.cpp:2145-2152</code></td><td><code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Shaders/Private/VirtualHeightfieldMesh3.usf:413-419</code></td></tr><tr><td>V3 串行（默认，<code class="code">r.VHM.Version=3</code>、<code class="code">r.VHM.WithOnePass=0</code>）</td><td>命中（<code class="code">AddPass_InitAllBuffers</code> 每帧清缓冲）</td><td>命中（<code class="code">CollectSubdivideQuadsCS</code>）</td></tr><tr><td>One-Pass（<code class="code">r.VHM.WithOnePass=1</code>）</td><td>命中（共用 <code class="code">AddPass_InitAllBuffers</code>）</td><td>不经过（走 <code class="code">CollectQuadsOnePassCS</code> → <code class="code">RecordFeedback</code>，后者在 <code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Shaders/Private/VirtualHeightfieldMesh3.usf:208</code> 已有组屏障）</td></tr><tr><td>被破坏的数据</td><td>反馈计数 <code class="code">[0]</code> 与条目 <code class="code">[1..N]</code></td><td>反馈写偏移、Subdivide/Final 写偏移与前缀和</td></tr><tr><td>与「One-Pass 仍复现」</td><td>能解释</td><td>不能单独解释</td></tr><tr><td>与「升级驱动才暴露」</td><td>能解释（UAV 内存序依赖驱动实现）</td><td>可叠加放大；但驱动/编译器是否重排 groupshared 读取不是必要条件</td></tr><tr><td>与「Color 正常、重进不复原」</td><td>能解释（每帧初始化、Color 不经过该缓冲）</td><td>能解释（每帧收集、Color 不经过该缓冲）</td></tr></tbody></table>
+<div class="callout">结论：主线根因按 <b>缺陷 A</b> 记录；<b>缺陷 B</b> 是同一链路（V3 默认路径）的并发缺陷，必须一并保留修复。两项综合后复测通过。</div>
+<h2>已知残留与后续建议</h2>
+<ul><li><b>旧 V1 路径存在同形态代码</b>：<code class="code">VirtualHeightfieldMesh::AddPass_InitBuffers</code>（<code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Source/VirtualHeightfieldMesh/Private/VirtualHeightfieldMeshSceneProxy.cpp:1959-1986</code>）在 <code class="code">ClearUAVUint</code>（<code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Source/VirtualHeightfieldMesh/Private/VirtualHeightfieldMeshSceneProxy.cpp:1984</code>）后直接 dispatch <code class="code">InitBuffersVHM_CS</code>，同样没有 UAV barrier；该路径由 <code class="code">r.VHM.Version == 1</code> 触发（<code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Source/VirtualHeightfieldMesh/Private/VirtualHeightfieldMeshSceneProxy.cpp:699-701</code>），默认 3 不走。若后续还有 V1 分支或回退需求，建议同样补 <code class="code">Transition(UAVCompute→UAVCompute)</code>。</li><li><b>工程 <code class="code">r.VHM.UseAsyncCompute=0</code></b>（<code class="ref">S1Game/Config/DefaultEngine.ini:345</code>）是此前为规避 VHM 闪烁保留的开关，与本次两处缺陷无直接因果关系，本次未改动。</li><li><b>排查中排除的方向</b>：</li></ul>
+<p>- PF_G16 池容量（<code class="ref">S1Game/Config/DefaultEngine.ini:535</code>，<code class="code">SizeInMegabyte=2</code> 条目）：本次两处修复未改任何 VT 池配置； - VHM 顶点采样 LOD 推导 / 页表 floor-ceil 采样：未改 shader 采样逻辑； - 仅 groupshared 屏障：<code class="code">r.VHM.WithOnePass 1</code> 仍复现，已排除单一根因解释。</p>
+<h2>附录：变更与引用基线</h2>
+<ul><li><b>工作区</b>：<code class="code">F:\GR_Release_F</code>，<code class="code">Engine/Build/Build.version</code> 的 <code class="code">Changelist</code> = 1346618（<code class="code">++GR+release</code>），本文引用行号以该工作区当前文件为准；depot 最新 CL 已推进，他人提交可能引起行号漂移。</li><li><b>P4</b>：两个修改文件已在 workspace <code class="code">DJANGOZHAN-PCFW_GR_release_F</code> 的 default CL 迁出（edit），未 submit；两文件同时提示 <code class="code">also opened by guozhijun@GR-shiyu-release</code>，提交前需协调。</li><li><b>改动文件清单</b>：</li></ul>
+<p>- <code class="code">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Source/VirtualHeightfieldMesh/Private/VirtualHeightfieldMeshSceneProxy.cpp</code>（<code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Source/VirtualHeightfieldMesh/Private/VirtualHeightfieldMeshSceneProxy.cpp:2146-2149</code>） - <code class="code">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Shaders/Private/VirtualHeightfieldMesh3.usf</code>（<code class="ref">UE5EA/Engine/Plugins/Experimental/VirtualHeightfieldMesh/Shaders/Private/VirtualHeightfieldMesh3.usf:415-419</code>）</p>
+<ul><li><b>验证产物</b>：Test 包体 CL 1346618；shader override <code class="code">Engine/OverrideGlobalShaderCache-PCD3D_SM6.bin</code>（184,303,640 B，SHA1 <code class="code">eabbb626c4196c0ce9fdb0ebc70fe2e906eb0c78</code>）；重编 exe <code class="code">S1Game-Win64-Test.exe</code>（301,458,944 B）。</li><li><b>shader override 生成命令</b>：<code class="code">UnrealEditor-Cmd.exe S1Game.uproject -run=CookGlobalShaders -platform=Windows ...</code>（基于 CL 1346618 源码）。</li></ul>
+</div>
+</body>
+</html>

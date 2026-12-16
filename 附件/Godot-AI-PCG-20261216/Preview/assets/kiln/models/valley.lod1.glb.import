@@ -1,0 +1,12 @@
+[remap]
+
+importer="scene"
+type="PackedScene"
+
+[deps]
+
+source_file="res://assets/kiln/models/valley.lod1.glb"
+
+[params]
+
+meshes/generate_lods=false

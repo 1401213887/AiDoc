@@ -1,0 +1,9 @@
+Godot Engine v4.8.beta.custom_build.cafc17a19 (2026-10-28 01:18:40 UTC) - https://godotengine.org
+LOD 0 bays=12 tris/bay=129936 total=1559232
+LOD 1 bays=12 tris/bay=26416 total=316992
+LOD 2 bays=12 tris/bay=256 total=3072
+Capsule x=0.0 hit=false end=(0.0, 0.002, -4.0)
+Capsule x=1.46 hit=false end=(1.46, 0.002, -4.0)
+Capsule x=2.54 hit=true end=(2.54, 0.002, 1.15625)
+Walk=true height=1.64015626907349 clay=true base=true
+spaces 12 links 12 lift upper hops 8 -> 4 height 6.0

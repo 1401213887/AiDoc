@@ -1,0 +1,13 @@
+Godot Engine v4.8.beta.custom_build.cafc17a19 (2026-10-28 01:18:40 UTC) - https://godotengine.org
+Vulkan 1.4.357 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 4070 SUPER
+
+TERRAIN regions=1 invalid_samples=0 max_error_m=0.0
+unnamed MeshInstance3D meta=[]
+arch MeshInstance3D meta=[]
+arch_trim MeshInstance3D meta=[]
+source_0 MeshInstance3D meta=[&"topotopo_instances"]
+FOREST trees=360 min_axis_distance_m=5.82810592651367 blocked_centres=0 min_pair_m=3.40548777580261 max_ground_error_m=0.64802122116089 invalid_heights=0
+P50=0.11553382873535 p95=0.41743516921997
+SURFACE valid=360 p95=0.00013160705566 max=0.0001769810915
+STORED count=360 asset_count=360
+PACK result=0
