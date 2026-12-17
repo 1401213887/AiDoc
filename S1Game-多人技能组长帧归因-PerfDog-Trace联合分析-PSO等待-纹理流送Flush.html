@@ -1,0 +1,413 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><title>S1Game 多人技能组长帧归因：PerfDog × Trace 联合分析（异步 PSO 等待 / 纹理流送 Flush / Slate 动态加载）</title><style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --panel2:#1e222b; --line:#2a2f3a;
+    --fg:#e8ecf3; --dim:#9aa4b2; --accent:#ff8a3d; --accent2:#4da3ff; --ok:#39d98a; --warn:#ffcc55;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.7 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+  header{padding:22px 28px 10px;border-bottom:1px solid var(--line)}
+  h1{margin:0 0 6px;font-size:21px;letter-spacing:.3px;line-height:1.35}
+  .sub{color:var(--dim);font-size:13px}
+  main{max-width:1240px;margin:0 auto;padding-bottom:60px}
+  section{padding:8px 28px}
+  h2{font-size:16px;margin:28px 0 10px;color:var(--accent);border-bottom:1px solid var(--line);padding-bottom:6px}
+  h3{font-size:13.5px;margin:18px 0 8px;color:var(--accent2)}
+  p{margin:8px 0}
+  ul,ol{margin:8px 0;padding-left:22px}
+  li{margin:4px 0}
+  code{background:#11141a;border:1px solid #252a33;border-radius:4px;padding:1px 5px;color:#cfe3ff;font-size:12.5px}
+  pre{background:#11141a;border:1px solid var(--line);border-radius:8px;padding:12px 14px;overflow-x:auto;font-size:12.5px;line-height:1.55}
+  pre code{background:none;border:none;padding:0}
+  table{border-collapse:collapse;width:100%;font-size:12.5px;margin:10px 0}
+  th,td{border:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}
+  th{background:var(--panel2);color:var(--dim);font-weight:600}
+  td code{color:#cfe3ff}
+  .note{margin:12px 0;padding:11px 14px;background:#1b1f28;border:1px solid var(--line);border-left:3px solid var(--warn);border-radius:8px;color:var(--dim);font-size:12.5px}
+  .note b{color:var(--warn)}
+  .fig{margin:14px 0 6px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px;overflow:auto}
+  .fig svg{display:block;max-width:100%;height:auto}
+  .cap{color:#6b7482;font-size:12px;padding:6px 2px 12px}
+  footer{padding:20px 28px 40px;color:#6b7482;font-size:12px}
+</style></head>
+<body><header><h1>S1Game 多人技能组长帧归因：PerfDog × Trace 联合分析（异步 PSO 等待 / 纹理流送 Flush / Slate 动态加载）</h1><div class="sub">S1Game · NX809J（Android 16 / Adreno 840 / 11G）· PerfDog 12.1.260616 × S1TraceMCP（4 份 .utrace）· 数据 2026-12-16 · 成文 2026-12-17</div></header>
+<main>
+<p>对象：S1Game（UE5.5.4 fork，Android）2026-12-16 17:17–17:26 连续采集的多人技能四组用例——<b>射击、小技能、投掷物、大招</b>；每组 1 份 <code>.utrace</code> + 1 个 PerfDog case。设备 NX809J（Android 16 / CPU canoe / GPU Adreno (TM) 840 / RAM 11G），应用 S1Game <code>com.sarosgame.S1Game</code> 1.0 (1)，采集端 PerfDog/12.1.260616。</p>
+<p>工具链：PerfDog 概览/分节指标 + S1TraceMCP 离线分析（<code>frame.range</code>、<code>frame.list</code>、<code>analyze.frame.lite(includeThreadBreakdown)</code>、<code>thread.events</code>、<code>thread.top_timers</code>、<code>timers.export_aggregated_stats</code>、<code>gpu.events</code>）。</p>
+<p>一句话结论：<b>四组稳态 58.1–59.4fps 但未稳 60（p95 20.8–21.5ms、p99 24.1–24.8ms）；PerfDog Avg FPS 55.12–58.08、1%Low 29.0–32.5。问题集中在 17 个 &gt;33.3ms 严重长帧：异步 PSO 等待 4 帧（66.5–141.0ms，全在大招 trace）、纹理流送同步 Flush 4 帧（33.5–35.2ms，另制造 5 个 26.7–31.0ms 中长帧）、Slate 动态 UI 加载 1 帧（107.2ms）、GT 逻辑/网络/WorldPartition 4 帧、多线程混合 4 帧；24–33ms 中长帧则是 GT/RT/RHI 三线程同时逼近饱和。</b> 核心优化：技能特效 PSO 预收集+预编译、去纹理流送同步 Flush、消灭帧内 UI 动态加载、削 RHI 线程基线（<code>RHI_Translate</code> 占大招窗口 67.3%、≈940 draw/帧）、补 <code>precise</code> trace 与 PerfDog 功耗。</p>
+<h2>1. 结论速览</h2>
+<ul><li><b>帧率</b>：四份 trace Game 帧均值 16.82–17.17ms（<b>58.1–59.4fps</b>），p50 16.61–17.29ms、p95 20.84–21.52ms、p99 24.06–24.77ms。平均帧率排名：大招 59.29 &gt; 小技能 59.21 &gt; 投掷物 59.09 &gt; 开火 58.11；只有开火 trace 中位帧率低于 60（57.85fps）。</li><li><b>PerfDog</b>：Avg FPS 55.12–58.08、Smooth 1.30–2.70、1%Low 29.0–32.5、Min 43.0–47.99。小技能最稳（58.08 / 1.30 / Jank 全 0）；射击 jank 最重（TinyJank 84.38、SmallJank 18.75、Jank 9.38、BigJank 4.69、Stutter 0.2%）；大招 Avg 最低 55.12，且 AppCPU 50.2% / TotalCPU 60.42% / GUsage 69.91% / Peak Mem 3787MB 四项最高。</li><li><b>17 个 &gt;33.3ms 严重长帧分五类</b>：① 异步 PSO 等待 4 帧（大招 141.0/120.4/113.8/66.5ms，总超时 374.9ms）② 纹理流送同步 Flush 4 帧（小技能 34.7/33.5、开火 35.2/33.9）③ Slate 动态 UI 加载 1 帧（开火 107.2ms）④ GT 逻辑/网络/WorldPartition 4 帧（小技能 34.8、投掷物 36.5/34.1/33.6）⑤ 多线程混合/RT 渲染侧 4 帧（大招 38.6/34.5/34.2、开火 33.6）。</li><li><b>PSO 等待证据链</b>：RHI 线程 <code>RHI_Translate → AddDispatchPrerequisiteGraphics → Prereq-&gt;Wait</code> 阻塞 58.7–132.6ms，GT 随之在 <code>Frame Sync Time</code> 等 55.4–131.6ms。<code>AddDispatchPrerequisite</code> 在引擎里只被 <code>PipelineStateCache.cpp</code> 的 PSO 创建路径调用（graphics 4 处），属运行期现建 PSO 的确定性 stall。</li><li><b>中长帧（24–33ms）不是单点阻塞</b>：抽样帧里 GT <code>UWorld_Tick</code> 19–25ms、RT 一帧跑 2 次 <code>RenderViewFamily</code>（每次 8–16ms）、RHI busy 同时 ≈ 帧时长；整窗 <code>RHI ExecuteTask</code> 占 78.1% / 73.2% / 88.5%（大招 / 投掷物 / 开火），RT <code>RenderViewFamily</code> 占 58.3–65.0%。</li><li><b>优化顺序</b>：① 技能特效 PSO 预收集+预编译 → ② 移除纹理流送同步 Flush → ③ UI 动态加载/战斗 HUD 刷新 → ④ 削 RHI 线程基线（<code>RHI_Translate</code> 占大招窗口 67.3%、750 万次 DrawIndexedPrimitive ≈ 940 次/帧、开火 <code>Queue Present</code> 2.97ms/帧）→ ⑤ RT/GT 减负 → ⑥ 补齐 <code>precise</code> trace 与 PerfDog 功耗。</li><li><b>局限</b>：trace 缺 <code>contextswitch</code> / <code>contextswitchesprecise</code> / <code>stacksampling</code> / <code>memory</code> 通道，只能做 timer/事件级归因；PerfDog 缺 Power / Battery / RefreshRate / CTemp / GClock；每组仅 1–2 分钟单次短测，不代表长时稳定性。</li></ul>
+<h2>2. 测试概况与 PerfDog↔Trace 数据映射</h2>
+<p>四组用例在同一台 NX809J 上连续采集（17:17:30–17:26:23），每组先录 <code>.utrace</code>、随即在 PerfDog 结束并上传。<b>注意：trace 文件名与 PerfDog case 名有两组交叉</b>，下表是按时间戳与时长核对后的真实对应关系（文内统一用 A/B/C/D 称呼）。</p>
+<table><thead><tr><th>组</th><th>trace 文件（起录）</th><th>Game 帧窗口（时长）</th><th>帧数</th><th>PerfDog case（命名时刻）</th><th>时长</th><th>case ID</th></tr></thead><tbody><tr><td>A 射击</td><td>大招 …Client_1…_171730</td><td>17:17:30 → 17:19:45（134.85s）</td><td>7995</td><td>PD_20261216_17_19_45_射击（17:19:45）</td><td>2m8s</td><td>86122921-…</td></tr><tr><td>B 小技能</td><td>小技能 …Client_2…_172036</td><td>17:20:36 → 17:22:36（120.49s）</td><td>7134</td><td>PD_20261216_17_22_37_小技能（17:22:37）</td><td>2m2s</td><td>0b121be1-…</td></tr><tr><td>C 投掷物</td><td>投掷物 …Client_3…_172313</td><td>17:23:13 → 17:24:49（95.88s）</td><td>5665</td><td>PD_20261216_17_24_47_投掷物（17:24:47）</td><td>1m36s</td><td>91ac4ec5-…</td></tr><tr><td>D 大招</td><td>开火 …Client_4…_172519</td><td>17:25:19 → 17:26:23（63.72s）</td><td>3703</td><td>PD_20261216_17_26_23_大招（17:26:23）</td><td>1m3s</td><td>cf1aad43-…</td></tr></tbody></table>
+<p><b>映射依据（三处互证）</b>：① 文件名时间戳（起录）+ Game 帧窗口时长 = 录制结束时刻，与 PerfDog case 命名时间差 ≤2s（A 17:19:44.85↔17:19:45；B 17:22:36.49↔17:22:37；C 17:24:48.88↔17:24:47；D 17:26:22.72↔17:26:23），PerfDog 上传时间比命名时间再晚 1–4s（17:19:49 / 17:22:38 / 17:24:49 / 17:26:25）；② 时长一一吻合（134.85s↔2m8s、120.49s↔2m2s、95.88s↔1m36s、63.72s↔1m3s）；③ 数据特征吻合：jank 最重的 PerfDog 射击 ↔ 4 个 66–141ms 长帧的 trace 大招；最平稳的 PerfDog 小技能 ↔ 最平稳的 trace 小技能。</p>
+<p><b>名称交叉</b>：trace「大招」实际对应 PerfDog「射击」，trace「开火」实际对应 PerfDog「大招」；若按同名硬配，trace 大招 134.85s 对 PerfDog 大招 1m3s、trace 开火 63.72s 对 PerfDog 射击 2m8s，时长直接对不上。</p>
+<p>完整 case ID：<code>86122921-c4ef-433f-a1ed-f2f4e592e9dd</code>（射击）、<code>0b121be1-4d2b-442e-9746-02cbbf8bbbbb</code>（小技能）、<code>91ac4ec5-ad28-48f4-b695-8152d8677d11</code>（投掷物）、<code>cf1aad43-8e74-4a92-af36-e1022821b71d</code>（大招）。</p>
+<div class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 428" width="1000" height="428" style="background:#0f1115">
+<text x="20" y="20" font-size="12" text-anchor="start" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">色条 = trace Game 帧窗口（起 = 文件名时间戳，止 = 末帧时刻）</text>
+<text x="20" y="38" font-size="12" text-anchor="start" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">条上方 = 录制结束时同刻命名的 PerfDog case（命名时间 = 上传时刻，差 ≤2s）</text>
+<text x="20" y="90" font-size="14" text-anchor="start" fill="#e8ecf3" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">A 射击</text>
+<text x="20" y="108" font-size="11.5" text-anchor="start" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">trace 大招</text>
+<text x="364.305" y="72" font-size="11.5" text-anchor="end" fill="#ff8a3d" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">PerfDog 射击 · 2m8s · Avg 55.84</text>
+<rect x="189.0" y="78.0" width="175.3" height="26.0" fill="#ff8a3d" fill-opacity="0.92" stroke="none" stroke-width="1" rx="6"/>
+<text x="276.65250000000003" y="95" font-size="11.5" text-anchor="middle" fill="#0b0d12" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">134.85s · 7995 帧</text>
+<text x="189.0" y="120" font-size="11" text-anchor="start" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">17:17:30 → 17:19:45</text>
+<text x="20" y="170" font-size="14" text-anchor="start" fill="#e8ecf3" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">B 小技能</text>
+<text x="20" y="188" font-size="11.5" text-anchor="start" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">trace 小技能</text>
+<text x="587.437" y="152" font-size="11.5" text-anchor="end" fill="#39d98a" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">PerfDog 小技能 · 2m2s · Avg 58.08</text>
+<rect x="430.8" y="158.0" width="156.6" height="26.0" fill="#39d98a" fill-opacity="0.92" stroke="none" stroke-width="1" rx="6"/>
+<text x="509.11850000000004" y="175" font-size="11.5" text-anchor="middle" fill="#0b0d12" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">120.49s · 7134 帧</text>
+<text x="430.8" y="200" font-size="11" text-anchor="start" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">17:20:36 → 17:22:36</text>
+<text x="20" y="250" font-size="14" text-anchor="start" fill="#e8ecf3" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">C 投掷物</text>
+<text x="20" y="268" font-size="11.5" text-anchor="start" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">trace 投掷物</text>
+<text x="759.5440000000001" y="232" font-size="11.5" text-anchor="end" fill="#4da3ff" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">PerfDog 投掷物 · 1m36s · Avg 56.74</text>
+<rect x="634.9" y="238.0" width="124.6" height="26.0" fill="#4da3ff" fill-opacity="0.92" stroke="none" stroke-width="1" rx="6"/>
+<text x="697.2220000000001" y="255" font-size="11.5" text-anchor="middle" fill="#0b0d12" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">95.88s · 5665 帧</text>
+<text x="634.9000000000001" y="280" font-size="11" text-anchor="start" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">17:23:13 → 17:24:49</text>
+<text x="20" y="330" font-size="14" text-anchor="start" fill="#e8ecf3" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">D 大招</text>
+<text x="20" y="348" font-size="11.5" text-anchor="start" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">trace 开火</text>
+<text x="881.5360000000001" y="312" font-size="11.5" text-anchor="end" fill="#ff5c7a" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">PerfDog 大招 · 1m3s · Avg 55.12</text>
+<rect x="798.7" y="318.0" width="82.8" height="26.0" fill="#ff5c7a" fill-opacity="0.92" stroke="none" stroke-width="1" rx="6"/>
+<text x="840.118" y="335" font-size="11.5" text-anchor="middle" fill="#0b0d12" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">63.72s</text>
+<text x="798.7" y="360" font-size="11" text-anchor="start" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">17:25:19 → 17:26:23</text>
+<line x1="150.0" y1="384.0" x2="930.0" y2="384.0" stroke="#2a2f3a" stroke-width="1.2"/>
+<line x1="150.0" y1="384.0" x2="150.0" y2="389.0" stroke="#2a2f3a" stroke-width="1"/>
+<text x="150.0" y="404" font-size="10.5" text-anchor="middle" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">17:17</text>
+<line x1="228.0" y1="384.0" x2="228.0" y2="389.0" stroke="#2a2f3a" stroke-width="1"/>
+<text x="228.0" y="404" font-size="10.5" text-anchor="middle" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">17:18</text>
+<line x1="306.0" y1="384.0" x2="306.0" y2="389.0" stroke="#2a2f3a" stroke-width="1"/>
+<text x="306.0" y="404" font-size="10.5" text-anchor="middle" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">17:19</text>
+<line x1="384.0" y1="384.0" x2="384.0" y2="389.0" stroke="#2a2f3a" stroke-width="1"/>
+<text x="384.0" y="404" font-size="10.5" text-anchor="middle" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">17:20</text>
+<line x1="462.0" y1="384.0" x2="462.0" y2="389.0" stroke="#2a2f3a" stroke-width="1"/>
+<text x="462.0" y="404" font-size="10.5" text-anchor="middle" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">17:21</text>
+<line x1="540.0" y1="384.0" x2="540.0" y2="389.0" stroke="#2a2f3a" stroke-width="1"/>
+<text x="540.0" y="404" font-size="10.5" text-anchor="middle" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">17:22</text>
+<line x1="618.0" y1="384.0" x2="618.0" y2="389.0" stroke="#2a2f3a" stroke-width="1"/>
+<text x="618.0" y="404" font-size="10.5" text-anchor="middle" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">17:23</text>
+<line x1="696.0" y1="384.0" x2="696.0" y2="389.0" stroke="#2a2f3a" stroke-width="1"/>
+<text x="696.0" y="404" font-size="10.5" text-anchor="middle" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">17:24</text>
+<line x1="774.0" y1="384.0" x2="774.0" y2="389.0" stroke="#2a2f3a" stroke-width="1"/>
+<text x="774.0" y="404" font-size="10.5" text-anchor="middle" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">17:25</text>
+<line x1="852.0" y1="384.0" x2="852.0" y2="389.0" stroke="#2a2f3a" stroke-width="1"/>
+<text x="852.0" y="404" font-size="10.5" text-anchor="middle" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">17:26</text>
+<line x1="930.0" y1="384.0" x2="930.0" y2="389.0" stroke="#2a2f3a" stroke-width="1"/>
+<text x="930.0" y="404" font-size="10.5" text-anchor="middle" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">17:27</text>
+<text x="930" y="422" font-size="10.5" text-anchor="end" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">墙钟时间（2026-12-16）</text>
+</svg></div><div class="cap">图 1 · 四组 trace Game 帧窗口与 PerfDog case 的时间线配对（色条 = trace 窗口，条上方 = 同刻结束并命名的 PerfDog case）</div>
+<p><b>Trace 时间轴特点</b>：4 份 <code>.utrace</code> 的 <code>durationSec</code> 分别为 1332.5 / 1504.2 / 1637.5 / 1731.3s，但 Game 帧只出现在末尾 63.72–134.85s（前面是录制开始前的空段）；本文所有窗口与统计均取 Game 帧首尾，且已剔除末端 1 个未闭合帧（<code>frame.range</code> warning 已注明）。</p>
+<h2>3. PerfDog 指标总览</h2>
+<p>四组通用口径：PerfDog 概览/分节值；时长 1m3s–2m8s；设备与亮度等环境一致（Brightness 81，射击组 89）。<b>小技能最稳、大招（D）最重、射击（A）jank 最多</b>。</p>
+<table><thead><tr><th>组</th><th>时长</th><th>Avg FPS</th><th>Smooth</th><th>1%Low</th><th>Min FPS</th><th>Median FPS</th><th>Std(FPS)</th><th>Var(FPS)</th></tr></thead><tbody><tr><td>A 射击</td><td>2m8s</td><td>55.84</td><td>2.70</td><td>29.0</td><td>43.99</td><td>58.00</td><td>4.58</td><td>20.96</td></tr><tr><td>B 小技能</td><td>2m2s</td><td>58.08</td><td>1.30</td><td>31.9</td><td>45.98</td><td>59.97</td><td>3.52</td><td>12.38</td></tr><tr><td>C 投掷物</td><td>1m36s</td><td>56.74</td><td>1.99</td><td>29.7</td><td>43.00</td><td>59.98</td><td>4.55</td><td>20.72</td></tr><tr><td>D 大招</td><td>1m3s</td><td>55.12</td><td>2.45</td><td>32.5</td><td>47.99</td><td>57.48</td><td>4.77</td><td>22.74</td></tr></tbody></table>
+<table><thead><tr><th>组</th><th>Avg(FTime) ms</th><th>Std</th><th>Var</th><th>FTime≥100ms %</th><th>Delta&gt;100ms /h</th><th>Drop(FPS) /h</th><th>Tiny / Small / Jank / BigJank（/10min）</th><th>Stutter %</th></tr></thead><tbody><tr><td>A 射击</td><td>17.90</td><td>4.02</td><td>16.16</td><td>0.01</td><td>27.92</td><td>225.00</td><td>84.38 / 18.75 / 9.38 / 4.69</td><td>0.2</td></tr><tr><td>B 小技能</td><td>17.22</td><td>2.35</td><td>5.54</td><td>0</td><td>0</td><td>147.54</td><td>4.92 / 0 / 0 / 0</td><td>0</td></tr><tr><td>C 投掷物</td><td>17.63</td><td>4.53</td><td>20.52</td><td>0.02</td><td>37.13</td><td>112.50</td><td>25.0 / 6.25 / 6.25 / 6.25</td><td>0.3</td></tr><tr><td>D 大招</td><td>18.14</td><td>3.44</td><td>11.82</td><td>0</td><td>0</td><td>114.29</td><td>38.1 / 9.52 / 0 / 0</td><td>0</td></tr></tbody></table>
+<table><thead><tr><th>组</th><th>AppCPU %（归一）</th><th>TotalCPU %（归一）</th><th>TotalCPU≤60% 时间 %</th><th>GUsage %</th><th>GTemp / BTemp ℃</th><th>Brightness</th></tr></thead><tbody><tr><td>A 射击</td><td>40.11 (19.25)</td><td>48.63 (23.33)</td><td>100</td><td>63.88</td><td>45.94 / 30.32</td><td>89</td></tr><tr><td>B 小技能</td><td>44.97 (23.15)</td><td>53.83 (27.73)</td><td>99.19</td><td>69.88</td><td>48.67 / 31.07</td><td>81</td></tr><tr><td>C 投掷物</td><td>41.12 (20.18)</td><td>49.70 (24.39)</td><td>100</td><td>63.24</td><td>47.84 / 32.00</td><td>81</td></tr><tr><td>D 大招</td><td>50.20 (24.95)</td><td>60.42 (30.13)</td><td>48.44</td><td>69.91</td><td>49.64 / 32.00</td><td>81</td></tr></tbody></table>
+<table><thead><tr><th>组</th><th>Mem Avg / Peak MB</th><th>Mem+Swap Peak MB</th><th>Swap Avg / Peak MB</th><th>Available Avg / Peak MB</th><th>Virtual Avg GB</th></tr></thead><tbody><tr><td>A 射击</td><td>3663.4 / 3716</td><td>4041</td><td>330.1 / 350</td><td>2129.9 / 2207</td><td>22.36</td></tr><tr><td>B 小技能</td><td>3699.8 / 3737</td><td>4052</td><td>316.4 / 320</td><td>2048.3 / 2123</td><td>22.41</td></tr><tr><td>C 投掷物</td><td>3703.1 / 3743</td><td>4054</td><td>312.1 / 313</td><td>2027.3 / 2067</td><td>22.41</td></tr><tr><td>D 大招</td><td>3768.1 / 3787</td><td>4170</td><td>335.7 / 389</td><td>2052.8 / 2101</td><td>22.50</td></tr></tbody></table>
+<div class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 420" width="1000" height="420" style="background:#0f1115">
+<rect x="20.0" y="10.0" width="470.0" height="196.0" fill="#171a21" stroke="#2a2f3a" stroke-width="1" rx="8"/>
+<text x="32" y="30" font-size="13" text-anchor="start" fill="#e8ecf3" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">Avg FPS 与 1%Low（fps，越高越好）</text>
+<text x="448.6" y="29" font-size="10.5" text-anchor="start" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">1%Low</text>
+<rect x="434.6" y="20.0" width="9.0" height="9.0" fill="#4da3ff" stroke="none" stroke-width="1" rx="2"/>
+<text x="383.44" y="29" font-size="10.5" text-anchor="start" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">Avg FPS</text>
+<rect x="369.4" y="20.0" width="9.0" height="9.0" fill="#ff8a3d" stroke="none" stroke-width="1" rx="2"/>
+<line x1="62.0" y1="180.0" x2="476.0" y2="180.0" stroke="#2a2f3a" stroke-width="1" stroke-opacity="0.6"/>
+<text x="57" y="184.0" font-size="10" text-anchor="end" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">0</text>
+<line x1="62.0" y1="140.0" x2="476.0" y2="140.0" stroke="#2a2f3a" stroke-width="1" stroke-opacity="0.6"/>
+<text x="57" y="144.0" font-size="10" text-anchor="end" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">20</text>
+<line x1="62.0" y1="100.0" x2="476.0" y2="100.0" stroke="#2a2f3a" stroke-width="1" stroke-opacity="0.6"/>
+<text x="57" y="104.0" font-size="10" text-anchor="end" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">40</text>
+<line x1="62.0" y1="60.0" x2="476.0" y2="60.0" stroke="#2a2f3a" stroke-width="1" stroke-opacity="0.6"/>
+<text x="57" y="64.0" font-size="10" text-anchor="end" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">60</text>
+<rect x="89.2" y="68.3" width="22.0" height="111.7" fill="#ff8a3d" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="100.25" y="64.32" font-size="9.5" text-anchor="middle" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">55.84</text>
+<rect x="116.2" y="122.0" width="22.0" height="58.0" fill="#4da3ff" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="127.25" y="118.0" font-size="9.5" text-anchor="middle" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">29.00</text>
+<text x="113.75" y="196" font-size="10.5" text-anchor="middle" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">A 射击</text>
+<rect x="192.8" y="63.8" width="22.0" height="116.2" fill="#ff8a3d" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="203.75" y="59.84" font-size="9.5" text-anchor="middle" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">58.08</text>
+<rect x="219.8" y="116.2" width="22.0" height="63.8" fill="#4da3ff" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="230.75" y="112.2" font-size="9.5" text-anchor="middle" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">31.90</text>
+<text x="217.25" y="196" font-size="10.5" text-anchor="middle" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">B 小技能</text>
+<rect x="296.2" y="66.5" width="22.0" height="113.5" fill="#ff8a3d" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="307.25" y="62.519999999999996" font-size="9.5" text-anchor="middle" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">56.74</text>
+<rect x="323.2" y="120.6" width="22.0" height="59.4" fill="#4da3ff" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="334.25" y="116.6" font-size="9.5" text-anchor="middle" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">29.70</text>
+<text x="320.75" y="196" font-size="10.5" text-anchor="middle" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">C 投掷物</text>
+<rect x="399.8" y="69.8" width="22.0" height="110.2" fill="#ff8a3d" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="410.75" y="65.76" font-size="9.5" text-anchor="middle" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">55.12</text>
+<rect x="426.8" y="115.0" width="22.0" height="65.0" fill="#4da3ff" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="437.75" y="111.0" font-size="9.5" text-anchor="middle" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">32.50</text>
+<text x="424.25" y="196" font-size="10.5" text-anchor="middle" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">D 大招</text>
+<rect x="510.0" y="10.0" width="470.0" height="196.0" fill="#171a21" stroke="#2a2f3a" stroke-width="1" rx="8"/>
+<text x="522" y="30" font-size="13" text-anchor="start" fill="#e8ecf3" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">Smooth 稳帧指数（越低越好）</text>
+<line x1="552.0" y1="180.0" x2="966.0" y2="180.0" stroke="#2a2f3a" stroke-width="1" stroke-opacity="0.6"/>
+<text x="547" y="184.0" font-size="10" text-anchor="end" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">0</text>
+<line x1="552.0" y1="139.4" x2="966.0" y2="139.4" stroke="#2a2f3a" stroke-width="1" stroke-opacity="0.6"/>
+<text x="547" y="143.375" font-size="10" text-anchor="end" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">1</text>
+<line x1="552.0" y1="98.8" x2="966.0" y2="98.8" stroke="#2a2f3a" stroke-width="1" stroke-opacity="0.6"/>
+<text x="547" y="102.75" font-size="10" text-anchor="end" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">2</text>
+<line x1="552.0" y1="58.1" x2="966.0" y2="58.1" stroke="#2a2f3a" stroke-width="1" stroke-opacity="0.6"/>
+<text x="547" y="62.125" font-size="10" text-anchor="end" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">3</text>
+<rect x="592.8" y="70.3" width="22.0" height="109.7" fill="#39d98a" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="603.75" y="66.3125" font-size="9.5" text-anchor="middle" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">2.70</text>
+<text x="603.75" y="196" font-size="10.5" text-anchor="middle" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">A 射击</text>
+<rect x="696.2" y="127.2" width="22.0" height="52.8" fill="#39d98a" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="707.25" y="123.1875" font-size="9.5" text-anchor="middle" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">1.30</text>
+<text x="707.25" y="196" font-size="10.5" text-anchor="middle" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">B 小技能</text>
+<rect x="799.8" y="99.2" width="22.0" height="80.8" fill="#39d98a" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="810.75" y="95.15625000000001" font-size="9.5" text-anchor="middle" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">1.99</text>
+<text x="810.75" y="196" font-size="10.5" text-anchor="middle" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">C 投掷物</text>
+<rect x="903.2" y="80.5" width="22.0" height="99.5" fill="#39d98a" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="914.25" y="76.46875" font-size="9.5" text-anchor="middle" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">2.45</text>
+<text x="914.25" y="196" font-size="10.5" text-anchor="middle" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">D 大招</text>
+<rect x="20.0" y="214.0" width="470.0" height="196.0" fill="#171a21" stroke="#2a2f3a" stroke-width="1" rx="8"/>
+<text x="32" y="234" font-size="13" text-anchor="start" fill="#e8ecf3" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">CPU 占用（%，原始口径）</text>
+<text x="430.96" y="233" font-size="10.5" text-anchor="start" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">TotalCPU</text>
+<rect x="417.0" y="224.0" width="9.0" height="9.0" fill="#ff5c7a" stroke="none" stroke-width="1" rx="2"/>
+<text x="371.67999999999995" y="233" font-size="10.5" text-anchor="start" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">AppCPU</text>
+<rect x="357.7" y="224.0" width="9.0" height="9.0" fill="#ffcc55" stroke="none" stroke-width="1" rx="2"/>
+<line x1="62.0" y1="384.0" x2="476.0" y2="384.0" stroke="#2a2f3a" stroke-width="1" stroke-opacity="0.6"/>
+<text x="57" y="388.0" font-size="10" text-anchor="end" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">0</text>
+<line x1="62.0" y1="346.9" x2="476.0" y2="346.9" stroke="#2a2f3a" stroke-width="1" stroke-opacity="0.6"/>
+<text x="57" y="350.85714285714283" font-size="10" text-anchor="end" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">20</text>
+<line x1="62.0" y1="309.7" x2="476.0" y2="309.7" stroke="#2a2f3a" stroke-width="1" stroke-opacity="0.6"/>
+<text x="57" y="313.7142857142857" font-size="10" text-anchor="end" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">40</text>
+<line x1="62.0" y1="272.6" x2="476.0" y2="272.6" stroke="#2a2f3a" stroke-width="1" stroke-opacity="0.6"/>
+<text x="57" y="276.57142857142856" font-size="10" text-anchor="end" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">60</text>
+<rect x="89.2" y="309.5" width="22.0" height="74.5" fill="#ffcc55" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="100.25" y="305.51" font-size="9.5" text-anchor="middle" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">40.11</text>
+<rect x="116.2" y="293.7" width="22.0" height="90.3" fill="#ff5c7a" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="127.25" y="289.6871428571428" font-size="9.5" text-anchor="middle" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">48.63</text>
+<text x="113.75" y="400" font-size="10.5" text-anchor="middle" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">A 射击</text>
+<rect x="192.8" y="300.5" width="22.0" height="83.5" fill="#ffcc55" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="203.75" y="296.4842857142857" font-size="9.5" text-anchor="middle" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">44.97</text>
+<rect x="219.8" y="284.0" width="22.0" height="100.0" fill="#ff5c7a" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="230.75" y="280.03" font-size="9.5" text-anchor="middle" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">53.83</text>
+<text x="217.25" y="400" font-size="10.5" text-anchor="middle" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">B 小技能</text>
+<rect x="296.2" y="307.6" width="22.0" height="76.4" fill="#ffcc55" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="307.25" y="303.63428571428574" font-size="9.5" text-anchor="middle" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">41.12</text>
+<rect x="323.2" y="291.7" width="22.0" height="92.3" fill="#ff5c7a" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="334.25" y="287.7" font-size="9.5" text-anchor="middle" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">49.70</text>
+<text x="320.75" y="400" font-size="10.5" text-anchor="middle" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">C 投掷物</text>
+<rect x="399.8" y="290.8" width="22.0" height="93.2" fill="#ffcc55" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="410.75" y="286.7714285714286" font-size="9.5" text-anchor="middle" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">50.20</text>
+<rect x="426.8" y="271.8" width="22.0" height="112.2" fill="#ff5c7a" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="437.75" y="267.7914285714286" font-size="9.5" text-anchor="middle" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">60.42</text>
+<text x="424.25" y="400" font-size="10.5" text-anchor="middle" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">D 大招</text>
+<rect x="510.0" y="214.0" width="470.0" height="196.0" fill="#171a21" stroke="#2a2f3a" stroke-width="1" rx="8"/>
+<text x="522" y="234" font-size="13" text-anchor="start" fill="#e8ecf3" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">GUsage 与 TotalCPU≤60% 时间占比（%）</text>
+<text x="870.56" y="233" font-size="10.5" text-anchor="start" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">TotalCPU≤60% 时间</text>
+<rect x="856.6" y="224.0" width="9.0" height="9.0" fill="#4da3ff" stroke="none" stroke-width="1" rx="2"/>
+<text x="811.28" y="233" font-size="10.5" text-anchor="start" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">GUsage</text>
+<rect x="797.3" y="224.0" width="9.0" height="9.0" fill="#c084fc" stroke="none" stroke-width="1" rx="2"/>
+<line x1="552.0" y1="384.0" x2="966.0" y2="384.0" stroke="#2a2f3a" stroke-width="1" stroke-opacity="0.6"/>
+<text x="547" y="388.0" font-size="10" text-anchor="end" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">0</text>
+<line x1="552.0" y1="353.0" x2="966.0" y2="353.0" stroke="#2a2f3a" stroke-width="1" stroke-opacity="0.6"/>
+<text x="547" y="357.04761904761904" font-size="10" text-anchor="end" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">25</text>
+<line x1="552.0" y1="322.1" x2="966.0" y2="322.1" stroke="#2a2f3a" stroke-width="1" stroke-opacity="0.6"/>
+<text x="547" y="326.0952380952381" font-size="10" text-anchor="end" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">50</text>
+<line x1="552.0" y1="291.1" x2="966.0" y2="291.1" stroke="#2a2f3a" stroke-width="1" stroke-opacity="0.6"/>
+<text x="547" y="295.1428571428571" font-size="10" text-anchor="end" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">75</text>
+<line x1="552.0" y1="260.2" x2="966.0" y2="260.2" stroke="#2a2f3a" stroke-width="1" stroke-opacity="0.6"/>
+<text x="547" y="264.1904761904762" font-size="10" text-anchor="end" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">100</text>
+<rect x="579.2" y="304.9" width="22.0" height="79.1" fill="#c084fc" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="590.25" y="300.9104761904762" font-size="9.5" text-anchor="middle" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">63.9</text>
+<rect x="606.2" y="260.2" width="22.0" height="123.8" fill="#4da3ff" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="617.25" y="256.1904761904762" font-size="9.5" text-anchor="middle" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">100.0</text>
+<text x="603.75" y="400" font-size="10.5" text-anchor="middle" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">A 射击</text>
+<rect x="682.8" y="297.5" width="22.0" height="86.5" fill="#c084fc" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="693.75" y="293.4819047619048" font-size="9.5" text-anchor="middle" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">69.9</text>
+<rect x="709.8" y="261.2" width="22.0" height="122.8" fill="#4da3ff" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="720.75" y="257.1933333333333" font-size="9.5" text-anchor="middle" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">99.2</text>
+<text x="707.25" y="400" font-size="10.5" text-anchor="middle" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">B 小技能</text>
+<rect x="786.2" y="305.7" width="22.0" height="78.3" fill="#c084fc" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="797.25" y="301.70285714285717" font-size="9.5" text-anchor="middle" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">63.2</text>
+<rect x="813.2" y="260.2" width="22.0" height="123.8" fill="#4da3ff" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="824.25" y="256.1904761904762" font-size="9.5" text-anchor="middle" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">100.0</text>
+<text x="810.75" y="400" font-size="10.5" text-anchor="middle" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">C 投掷物</text>
+<rect x="889.8" y="297.4" width="22.0" height="86.6" fill="#c084fc" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="900.75" y="293.4447619047619" font-size="9.5" text-anchor="middle" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">69.9</text>
+<rect x="916.8" y="324.0" width="22.0" height="60.0" fill="#4da3ff" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="927.75" y="320.02666666666664" font-size="9.5" text-anchor="middle" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">48.4</text>
+<text x="914.25" y="400" font-size="10.5" text-anchor="middle" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">D 大招</text>
+</svg></div><div class="cap">图 2 · PerfDog 四组关键指标（Avg FPS / 1%Low、Smooth、CPU、GUsage 与 TotalCPU≤60% 时间占比）</div>
+<ul><li><b>帧率与流畅度</b>：Avg FPS 55.12–58.08、Median 57.48–59.98；Smooth 1.30（小技能）–2.70（射击）。射击 jank 最重：TinyJank 84.38、SmallJank 18.75、Jank 9.38、BigJank 4.69、Stutter 0.2%、Delta(FTime)&gt;100ms 27.92/h；投掷物次之（25.0 / 6.25 / 6.25 / 6.25、Stutter 0.3%、Delta 37.13/h）；大招 Tiny 38.1 / Small 9.52，无 Jank/BigJank；小技能仅 Tiny 4.92。FTime≥100ms 仅 A 0.01%、C 0.02%。</li><li><b>CPU</b>：AppCPU 40.11–50.20%（归一 19.25–24.95%）；TotalCPU 48.63–60.42%（归一 23.33–30.13%）。D 大招压力最大：TotalCPU 60.42%，且仅 48.44% 时间 ≤60%（其余三组 99.19–100%）。</li><li><b>GPU</b>：GUsage 63.24–69.91%。B 小技能 69.88% 与 D 大招 69.91% 最高，A 63.88%、C 63.24%。D 组 CPU+GPU 双高。</li><li><b>内存</b>：Avg 3663.4–3768.11MB，Peak 3716–3787MB（D 最高）；Mem+Swap Peak 4041–4170MB；Swap Avg 312.1–335.7MB / Peak 313–389MB；Available Avg 2027.3–2129.9MB / Peak 2067–2207MB（余量约 2GB）；Virtual Avg 22.36–22.50GB。单次 1–2 分钟无异常增长曲线。</li><li><b>温度/功耗</b>：GTemp 45.94–49.64℃、BTemp 30.32–32.00℃、ThermalStatus 全 0（无热节流；时长短看不出温升）。<b>缺失</b>：CTemp/NTemp、GClock、RefreshRate、Battery/Power 全部无数据 → 功耗、降频、帧能耗（FPower）无法评估。</li><li><b>网络</b>：Avg Send 5.23–9.17KB/s、Avg Recv 9.94–22.79KB/s，流量很低。</li><li><b>与 trace 的口径差</b>：PerfDog Avg FPS 比 trace 帧级平均（58.1–59.4）低 1.1–3.7fps；PerfDog 按秒统计对卡顿折算更重，仅作趋势对照，不做绝对数值对账。</li></ul>
+<h2>4. Trace 帧统计与平均帧率</h2>
+<p><b>结论：四组平均帧率 58.1–59.4fps，差距 ≤1.2fps 且主要由「整体帧间隔略大于 16.67ms」决定，而不是由 hitch 决定</b>——把 &gt;33.3ms 的 hitch 耗时扣掉，平均帧率也只提高 0.02–0.20fps。</p>
+<table><thead><tr><th>组（trace）</th><th>窗口 s</th><th>帧数</th><th>Avg ms</th><th>p50 ms</th><th>p95 ms</th><th>p99 ms</th><th>Max ms</th><th>&gt;33.3ms 帧数</th><th>平均帧率（帧数/时长）</th><th>1000/AvgMs</th><th>中位帧率（1000/p50）</th></tr></thead><tbody><tr><td>A 射击（大招）</td><td>134.85</td><td>7995</td><td>16.824</td><td>16.613</td><td>21.349</td><td>24.341</td><td>141.04</td><td>7</td><td>59.29</td><td>59.44</td><td>60.19</td></tr><tr><td>B 小技能</td><td>120.49</td><td>7134</td><td>16.851</td><td>16.721</td><td>21.522</td><td>24.774</td><td>34.76</td><td>3</td><td>59.21</td><td>59.34</td><td>59.81</td></tr><tr><td>C 投掷物</td><td>95.88</td><td>5665</td><td>16.885</td><td>16.763</td><td>21.382</td><td>24.062</td><td>36.53</td><td>3</td><td>59.09</td><td>59.22</td><td>59.66</td></tr><tr><td>D 大招（开火）</td><td>63.72</td><td>3703</td><td>17.173</td><td>17.287</td><td>20.842</td><td>24.075</td><td>107.22</td><td>4</td><td>58.11</td><td>58.23</td><td>57.85</td></tr></tbody></table>
+<ul><li><b>口径</b>：主口径「平均帧率 = 帧数 / 窗口时长」；「1000/AvgMs」为平均帧耗时倒数；「中位帧率 = 1000/p50」。两口径差 0.15–0.20fps（帧耗时合计比窗口时长短 0.20–0.25%，差额来自帧间空隙和末尾未闭合帧）。</li><li><b>排序</b>：大招 59.29 &gt; 小技能 59.21 &gt; 投掷物 59.09 &gt; 开火 58.11（帧数/时长口径，1000/AvgMs 口径同序）。<b>开火是唯一中位帧率也低于 60 的（57.85fps，p50 17.287ms）</b>，整体节奏偏慢一档；其余三组常态≈60fps，问题是零星 hitch。</li><li><b>p95 / p99 对应的瞬时帧率</b>：p95 20.84–21.52ms ≈ 46.5–48.0fps；p99 24.06–24.77ms ≈ 40.4–41.6fps——尾部 5%/1% 帧都掉出 60 较多。</li><li><b>长帧分布（帧耗时直方图）</b>：大招 21.7–28.4ms 桶 296 帧、≥28.4ms 19 帧；小技能 ≥23.4ms 约 135 帧（其中 ≥24.7ms 75 帧）；投掷物 ≥23.7ms 74 帧；开火 ≥24.1ms 38 帧。即 24–33ms 的中长帧每组有几十到几百帧，不只那几个 &gt;33ms 的尖刺。</li><li><b>与 PerfDog 的关系</b>：trace 帧级平均 58.1–59.4 vs PerfDog Avg 55.1–58.1，差 1.1–3.7fps（PerfDog 按秒折算）。组合排序一致：小技能最稳、大招/开火最重。</li></ul>
+<h2>5. 长帧根因：17 个 &gt;33.3ms 严重长帧 + 24–33ms 中长帧</h2>
+<p><b>结论：17 个严重长帧可归为 5 类，其中 4 类有明确的单点调用链（PSO 等待 / 纹理流送 Flush / Slate 动态加载 / GT 逻辑与流送）；剩下的 24–33ms 中长帧没有单点，是 GT、RT、RHI 三线程同时逼近 16.7ms 预算的结果。</b> 帧号均用引擎 <code>absoluteFrameNumber</code>（<code>GFrameCounter</code>）。</p>
+<h3>5.1 分类总表</h3>
+<table><thead><tr><th>类别</th><th>帧数</th><th>组分布（帧号 / 时长 ms）</th><th>最长 ms</th><th>总超时 ms（相对 16.7ms）</th></tr></thead><tbody><tr><td>① 异步 PSO 等待（RHI）</td><td>4</td><td>大招：74628/141.0、74199/120.4、76027/113.8、75537/66.5</td><td>141.0</td><td>374.9</td></tr><tr><td>② 纹理流送同步 Flush（RT 等 RHI）</td><td>4</td><td>小技能：88068/34.7、85056/33.5；开火：99708/35.2、102383/33.9</td><td>35.2</td><td>70.5</td></tr><tr><td>③ Slate 动态 UI 加载</td><td>1</td><td>开火：100103/107.2</td><td>107.2</td><td>90.5</td></tr><tr><td>④ GT 逻辑/网络/WorldPartition</td><td>4</td><td>小技能：87412/34.8；投掷物：95425/36.5、95873/34.1、92246/33.6</td><td>36.5</td><td>72.2</td></tr><tr><td>⑤ 多线程混合 / RT 渲染侧</td><td>4</td><td>大招：71422/38.6、73500/34.5、77791/34.2；开火：1388/33.6</td><td>38.6</td><td>74.1</td></tr></tbody></table>
+<h3>5.2 ① 异步 PSO 等待（4 帧，66.5–141.0ms）</h3>
+<p>以最大的一帧 74628（141.0ms）为例：GameThread 在 <code>Frame Sync Time</code> 停了 129.4ms（<code>GameThreadWaitForTask</code>）；同一帧 RHI 线程 <code>RHI_Translate</code> 耗 140.9ms，其中 <code>AddDispatchPrerequisiteGraphics</code> 子项 132.6ms，卡在 <code>FTaskBase::WaitWithNamedThreadsSupport</code> 等一个图事件。其余 3 帧形态完全一致。</p>
+<table><thead><tr><th>帧（abs）</th><th>trace 索引</th><th>时刻 s</th><th>时长 ms</th><th>RHI AddDispatch 等待 ms</th><th>GT wait ms</th></tr></thead><tbody><tr><td>74628</td><td>3554</td><td>1257.49</td><td>141.0</td><td>132.6</td><td>131.6</td></tr><tr><td>74199</td><td>3125</td><td>1250.16</td><td>120.4</td><td>118.0</td><td>112.4</td></tr><tr><td>76027</td><td>4953</td><td>1281.21</td><td>113.8</td><td>111.2</td><td>100.4</td></tr><tr><td>75537</td><td>4463</td><td>1272.91</td><td>66.5</td><td>58.7</td><td>55.4</td></tr></tbody></table>
+<p><b>源码链</b>：<code>RHICommandList.cpp:494</code> 定义 <code>FRHICommandListBase::AddDispatchPrerequisite</code>，<code>RHICommandList.cpp:498</code> 把等待包成 lambda 入队（<code>EnqueueLambda</code>），<code>RHICommandList.cpp:503</code> 调 <code>Prereq-&gt;Wait()</code>，<code>RHICommandList.cpp:506</code> 在 <code>LQT_ASYNC_PSO</code> 下打印 <code>Blocked on %s pso</code>。该函数在引擎里<b>只</b>被 <code>PipelineStateCache.cpp</code> 的 PSO 创建路径调用：graphics 4 处为 <code>PipelineStateCache.cpp:4261</code>、<code>PipelineStateCache.cpp:4311</code>、<code>PipelineStateCache.cpp:4592</code>、<code>PipelineStateCache.cpp:4642</code>（compute 2 处为 <code>PipelineStateCache.cpp:3986</code>、<code>PipelineStateCache.cpp:3995</code>）。</p>
+<p><b>推断</b>：4 次都集中在同一段战斗窗口（1250–1281s），形态一致，指向技能/特效材质变体的 PSO 未预热、运行期现场创建。trace 未打开 <code>LogAsyncPSO</code> verbose 日志，拿不到 PSO hash 对账。</p>
+<div class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 448" width="1000" height="448" style="background:#0f1115">
+<rect x="20.0" y="16.0" width="4.0" height="36.0" fill="#ff8a3d" stroke="none" stroke-width="1" rx="2"/>
+<text x="32" y="32" font-size="13.5" text-anchor="start" fill="#e8ecf3" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">① 异步 PSO 等待（RHI）</text>
+<text x="32" y="50" font-size="11.5" text-anchor="start" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">trace 大招 · #74628 · 141.0ms</text>
+<text x="22" y="84" font-size="11.5" text-anchor="start" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">GT  Frame Sync Time（GameThreadWaitForTask）</text>
+<rect x="22.0" y="90.0" width="203.7" height="12.0" fill="#ff8a3d" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="231.73617021276598" y="100" font-size="11" text-anchor="start" fill="#e8ecf3" font-weight="600" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">129.4ms</text>
+<text x="22" y="130" font-size="11.5" text-anchor="start" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">RHI  RHI_Translate</text>
+<rect x="22.0" y="136.0" width="221.8" height="12.0" fill="#ff8a3d" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="249.84255319148937" y="146" font-size="11" text-anchor="start" fill="#e8ecf3" font-weight="600" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">140.9ms</text>
+<text x="34" y="176" font-size="11.5" text-anchor="start" fill="#c9d2de" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">&gt; AddDispatchPrerequisiteGraphics</text>
+<rect x="34.0" y="182.0" width="208.8" height="12.0" fill="#ff8a3d" fill-opacity="0.72" stroke="none" stroke-width="1" rx="2"/>
+<text x="248.77446808510635" y="192" font-size="11" text-anchor="start" fill="#e8ecf3" font-weight="600" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">132.6ms</text>
+<text x="46" y="222" font-size="11.5" text-anchor="start" fill="#c9d2de" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">&gt; Prereq-&gt;Wait（等异步 PSO 完成）</text>
+<rect x="46.0" y="228.0" width="208.8" height="12.0" fill="#ff8a3d" fill-opacity="0.5" stroke="none" stroke-width="1" rx="2"/>
+<text x="260.7744680851064" y="238" font-size="11" text-anchor="start" fill="#e8ecf3" font-weight="600" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">132.6ms</text>
+<text x="22" y="270" font-size="11" text-anchor="start" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">GT busy 9.5ms / wait 131.6ms；RHI busy 143.7ms</text>
+<rect x="347.0" y="16.0" width="4.0" height="36.0" fill="#c084fc" stroke="none" stroke-width="1" rx="2"/>
+<text x="359" y="32" font-size="13.5" text-anchor="start" fill="#e8ecf3" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">② Slate 动态 UI 加载</text>
+<text x="359" y="50" font-size="11.5" text-anchor="start" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">trace 开火 · #100103 · 107.2ms</text>
+<text x="349" y="84" font-size="11.5" text-anchor="start" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">GT  Slate::Tick</text>
+<rect x="349.0" y="90.0" width="201.3" height="12.0" fill="#c084fc" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="556.2910447761194" y="100" font-size="11" text-anchor="start" fill="#e8ecf3" font-weight="600" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">97.2ms</text>
+<text x="349" y="130" font-size="11.5" text-anchor="start" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">GT  Slate::DrawWindows</text>
+<rect x="349.0" y="136.0" width="201.1" height="12.0" fill="#c084fc" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="556.0839552238806" y="146" font-size="11" text-anchor="start" fill="#e8ecf3" font-weight="600" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">97.1ms</text>
+<text x="361" y="176" font-size="11.5" text-anchor="start" fill="#c9d2de" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">&gt; MainBattlePanelMobile_C</text>
+<rect x="361.0" y="182.0" width="196.1" height="12.0" fill="#c084fc" fill-opacity="0.72" stroke="none" stroke-width="1" rx="2"/>
+<text x="563.1138059701493" y="192" font-size="11" text-anchor="start" fill="#e8ecf3" font-weight="600" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">94.7ms</text>
+<text x="361" y="222" font-size="11.5" text-anchor="start" fill="#c9d2de" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">&gt; BP_MobileBtnClick_C [BtnGM]</text>
+<rect x="361.0" y="228.0" width="180.6" height="12.0" fill="#c084fc" fill-opacity="0.72" stroke="none" stroke-width="1" rx="2"/>
+<text x="547.5820895522388" y="238" font-size="11" text-anchor="start" fill="#e8ecf3" font-weight="600" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">87.2ms</text>
+<text x="361" y="268" font-size="11.5" text-anchor="start" fill="#c9d2de" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">&gt; GMP_SendMessage SwitchGMShow</text>
+<rect x="361.0" y="274.0" width="180.2" height="12.0" fill="#c084fc" fill-opacity="0.72" stroke="none" stroke-width="1" rx="2"/>
+<text x="547.1679104477612" y="284" font-size="11" text-anchor="start" fill="#e8ecf3" font-weight="600" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">87.0ms</text>
+<text x="373" y="314" font-size="11.5" text-anchor="start" fill="#c9d2de" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">&gt; TryLoadDynamicWidget</text>
+<rect x="373.0" y="320.0" width="180.0" height="12.0" fill="#c084fc" fill-opacity="0.5" stroke="none" stroke-width="1" rx="2"/>
+<text x="558.9608208955224" y="330" font-size="11" text-anchor="start" fill="#e8ecf3" font-weight="600" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">86.9ms</text>
+<text x="349" y="362" font-size="11" text-anchor="start" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">同帧 UWorld_Tick 仅 7.4ms；RHI WaitForTasks 67.3ms</text>
+<rect x="674.0" y="16.0" width="4.0" height="36.0" fill="#4da3ff" stroke="none" stroke-width="1" rx="2"/>
+<text x="686" y="32" font-size="13.5" text-anchor="start" fill="#e8ecf3" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">③ 纹理流送同步 Flush（RT 等 RHI）</text>
+<text x="686" y="50" font-size="11.5" text-anchor="start" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">trace 小技能 · #88068 · 34.7ms</text>
+<text x="676" y="84" font-size="11.5" text-anchor="start" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">RT  FinalizeNewMips</text>
+<rect x="676.0" y="90.0" width="193.2" height="12.0" fill="#4da3ff" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="875.2103746397694" y="100" font-size="11" text-anchor="start" fill="#e8ecf3" font-weight="600" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">30.2ms</text>
+<text x="688" y="130" font-size="11.5" text-anchor="start" fill="#c9d2de" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">&gt; LockTexture2DArray_Flush</text>
+<rect x="688.0" y="136.0" width="184.9" height="12.0" fill="#4da3ff" fill-opacity="0.72" stroke="none" stroke-width="1" rx="2"/>
+<text x="878.893371757925" y="146" font-size="11" text-anchor="start" fill="#e8ecf3" font-weight="600" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">28.9ms</text>
+<text x="700" y="176" font-size="11.5" text-anchor="start" fill="#c9d2de" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">&gt; RHICmdList_FlushRHIThread</text>
+<rect x="700.0" y="182.0" width="184.9" height="12.0" fill="#4da3ff" fill-opacity="0.5" stroke="none" stroke-width="1" rx="2"/>
+<text x="890.893371757925" y="192" font-size="11" text-anchor="start" fill="#e8ecf3" font-weight="600" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">28.9ms</text>
+<text x="700" y="222" font-size="11.5" text-anchor="start" fill="#c9d2de" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">&gt; Explicit wait for RHI thread</text>
+<rect x="700.0" y="228.0" width="184.9" height="12.0" fill="#4da3ff" fill-opacity="0.5" stroke="none" stroke-width="1" rx="2"/>
+<text x="890.893371757925" y="238" font-size="11" text-anchor="start" fill="#e8ecf3" font-weight="600" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">28.9ms</text>
+<text x="676" y="268" font-size="11.5" text-anchor="start" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">GT  Frame Sync Time</text>
+<rect x="676.0" y="274.0" width="131.2" height="12.0" fill="#4da3ff" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="813.1527377521613" y="284" font-size="11" text-anchor="start" fill="#e8ecf3" font-weight="600" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">20.5ms</text>
+<text x="676" y="316" font-size="11" text-anchor="start" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">GT wait 20.5ms；RHI 33.3ms（同时忙于翻译/提交）</text>
+<text x="20" y="436" font-size="11" text-anchor="start" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">数值 = thread.events 原始时间线中的 inclusive 耗时（ms）；缩进表示嵌套关系，同列按列内最大值等比缩放</text>
+</svg></div><div class="cap">图 3 · 三类严重长帧的证据链（thread.events 原始时间线）：PSO 等待 141.0ms / Slate 动态加载 107.2ms / 纹理流送 Flush 34.7ms</div>
+<h3>5.3 ② 纹理流送同步 Flush（4 帧 + 5 个中长帧）</h3>
+<p>RT 在 <code>FTextureStreamIn::FinalizeNewMips</code> 中触发 <code>STAT_RHIMETHOD_LockTexture2DArray_Flush</code>，最终走到 <code>RHICmdList_FlushRHIThread</code> 的 <code>Explicit wait for RHI thread</code>，一帧直接等 27–31ms；部分帧 GT 随后在 <code>Frame Sync Time</code> 等 20ms 左右（88068 为 20.5ms、99708 为 20.9ms）。</p>
+<table><thead><tr><th>帧（组 / abs）</th><th>时长 ms</th><th>RT 主链（inclusive ms）</th><th>GT wait ms</th></tr></thead><tbody><tr><td>小技能 88068</td><td>34.7</td><td>FinalizeNewMips 30.2 → LockTexture2DArray_Flush 28.9 → RHICmdList_FlushRHIThread → Explicit wait for RHI thread 28.9</td><td>20.5</td></tr><tr><td>小技能 85056</td><td>33.5</td><td>RenderThreadCPU 0.85：RenderViewFamily 14.3（InitViews 4.9）+ FinalizeNewMips 11.1（Lock flush 9.7）+ SubmitBufferUploads 4.1（VirtualDecompress 3.3），RT busy 38.3</td><td>—</td></tr><tr><td>开火 99708</td><td>35.2</td><td>RenderViewFamily 11.0 + FinalizeNewMips 28.5 → Lock 27.4 → wait 27.4；RT busy 44.1</td><td>20.9</td></tr><tr><td>开火 102383</td><td>33.9</td><td>FinalizeNewMips 31.9 → Lock 30.8 → wait 30.8；RT busy 33.3</td><td>—</td></tr></tbody></table>
+<p>同一机理还制造了 <b>5 个 26.7–31.0ms 的中长帧</b>：小技能 #5961 29.3ms（FinalizeNewMips 22 → Lock 21）、#6885 28.7ms（FinalizeNewMips 24 → Lock 23，GT Frame Sync 19）；开火 #3076 31.0ms（FinalizeNewMips 26 → Lock 24）、#160 30.3ms（FinalizeNewMips 26 → Lock 24）、#1649 26.7ms（FinalizeNewMips 28 → Lock 27）。<b>它是中长帧的第一大单一来源</b>（开火 5 个抽样中长帧里 3 个、小技能 5 个里 2 个）。</p>
+<p><b>源码钩子</b>：<code>FTextureStreamIn::FinalizeNewMips</code> 的 scope 在 <code>TextureStreamIn.cpp:389</code>（<code>TextureStreamIn.cpp:391</code> 的计时器名）；锁的计时器 <code>STAT_RHIMETHOD_LockTexture2DArray_Flush</code> 在 <code>RHICommandList.cpp:2503</code>，函数是 <code>FDynamicRHI::LockTexture2DArray_RenderThread</code>（<code>RHICommandList.cpp:2501</code>），<b>无条件</b> <code>RHICmdList.ImmediateFlush(EImmediateFlushType::FlushRHIThread)</code>（<code>RHICommandList.cpp:2505</code>）。引擎对普通 2D 纹理流送锁有 CVar <code>r.FlushRHIThreadOnStreamingTextureLocks</code>（定义在 <code>Texture2D.cpp:104</code>，默认 0 见 <code>Texture2D.cpp:106</code>；在 <code>Texture2DMipAllocator_AsyncReallocate.cpp:63</code> 读取、<code>Texture2DMipAllocator_AsyncReallocate.cpp:82</code> 传给 <code>RHILockTexture2D</code>），但 2DArray 这把 Lock 不受该 CVar 控制——要避开的是触发 2DArray lock 的这条流送路径本身。</p>
+<h3>5.4 ③ Slate 动态 UI 加载（1 帧，107.2ms）</h3>
+<p>开火 100103（107.2ms）整帧 GameThread 都在 <code>Slate::Tick</code> 里：<code>Slate::Tick</code> 97.2 → <code>Slate::DrawWindows</code> 97.1 → <code>DrawWindow</code> 95.0 → <code>SWidget_FastPathUpdate</code> 94.8 → <code>MainBattlePanelMobile_C</code> 94.7 → <code>BP_MobileInputCtrl_C</code> 87.4 → <code>Tick Widgets</code> 87.2 → <code>BP_MobileBtnClick_C [BtnGM]</code> 87.2 → <code>GMP_SendMessage Tag=EnhancedInput.SwitchGMShow</code> 87.0 → <code>TryLoadDynamicWidget</code> 86.9 → <code>UObject_ProcessEvent_Function_Invoke</code> 86.9。同帧 <code>UWorld_Tick</code> 只有 7.4ms，RHI 有 67.3ms 在 <code>WaitForTasks</code> 空等。</p>
+<p>这是测试期点 GM 按钮触发（疑似调试操作），但机理是 <b>帧内同步动态加载 Slate 控件</b>，正常流程里任何「按需创建/加载动态 Widget」都可能复现同类长帧。</p>
+<h3>5.5 ④ GT 逻辑 / 网络 / WorldPartition（4 帧）</h3>
+<ul><li>小技能 <b>87412 / 34.8ms</b>（GT busy 29.8ms）：<code>UWorld_Tick</code> 22.8 → <code>Net Tick Time</code> 15.1 → <code>UEnNetConnection_ReceiveFrameDelayedBunches</code> 15.0 → <b><code>OnRep_UpdateInventoryIdentity</code> 11.8ms</b>（<code>UFunction::Invoke Execute</code> 11.8）；另 Tick 6.0（TG_PrePhysics <code>ReleaseTickGroup Block</code> 2.7 / DuringPhysics 3.0）。</li><li>投掷物 <b>95425 / 36.5ms</b>（GT busy 34.4ms）：<code>UWorld_Tick</code> 9.3；<code>RedrawViewports</code> 12.2 → <code>FViewport_Draw</code> → <code>UWorld::UpdateLevelStreaming</code> 11.2 → <code>WorldPartitionLevelStreaming_28R1A2MVIOBWSQGIW55UMM6NN</code> 10.4 → <b><code>RemoveFromWorld</code> 10.4ms（<code>ActorRouteEndPlay: 146 actors</code> 1.0ms）</b>；<code>Slate::DrawWindows</code> 9.1 → <code>MainBattlePanelMobile</code> → <b><code>BP_Mobile_SkillInfo_Throw_C</code> 5.9ms</b>；<code>ProcessMouseMove</code> 1.6（<code>BP_EnhancedJoyStick</code>）。</li><li>投掷物 <b>95873 / 34.1ms</b>：GT busy 30.2ms，<code>UWorld_Tick</code> 24.9ms。 投掷物 <b>92246 / 33.6ms</b>：GT busy 33.6ms，<code>UWorld_Tick</code> 27.1ms、Slate Tick 3.1ms，verdict <code>GameThreadCPU</code> 0.85。</li></ul>
+<h3>5.6 ⑤ 多线程混合 / RT 渲染侧（4 帧）</h3>
+<ul><li>大招 <b>71422 / 38.6ms</b>：GT busy 31.5、RT busy 19.2、RHI busy 21.2（混合）；大招 <b>73500 / 34.5ms</b>：<code>RenderThreadCPU</code> 0.85，RT busy 38.1ms；大招 <b>77791 / 34.2ms</b>：<code>GameThreadCPU</code> 0.85，GT busy 34.2ms。</li><li>开火 <b>1388（absoluteFrameNumber 缺失）/ 33.6ms</b>：<code>RenderThreadCPU</code> 0.85，RT busy 41.1ms，GT wait 25.0ms。</li><li>这类帧在 <code>analyze.frame.lite</code> 多为 <code>Inconclusive 0.4</code>：没有单线程打满整帧、也没有明确的 wait 链，属于余量不足时的抖动。</li></ul>
+<h3>5.7 中长帧（24–33ms）：三线程同步逼近饱和</h3>
+<p>抽样 5 个/份的中长帧呈现同一形态：<b>GT <code>US1GameEngine::Tick</code> 16–26ms（主体 <code>UWorld_Tick</code> 19–25ms）；RT 一帧内跑 2 次 <code>RenderViewFamily</code>（每次 8–16ms，含 <code>InitViews</code> 4–5ms、<code>Scene::UpdateAllPrimitiveSceneInfos</code> 3–7ms、<code>View Visibility</code> 2–3ms）；RHI <code>RHI_Translate</code> 多段 4–9ms 且 <code>Queue Present</code> 部分帧 3–8ms；<code>RHI busy</code> 同时 ≈ 帧时长。</b></p>
+<table><thead><tr><th>trace / 抽样帧</th><th>帧时长 ms</th><th>GT busy ms</th><th>RT busy ms</th><th>RHI busy ms</th><th>主要构成</th></tr></thead><tbody><tr><td>大招 #3110</td><td>31.1</td><td>29.2</td><td>23.3</td><td>25.1</td><td>UWorld_Tick 24.4；RenderViewFamily 13+9</td></tr><tr><td>小技能 #4242</td><td>30.5</td><td>25.3</td><td>24.2</td><td>27.4</td><td>UWorld_Tick 19.5；RenderViewFamily 11+12</td></tr><tr><td>投掷物 #2786</td><td>26.5</td><td>21.3</td><td>23.5</td><td>16.3</td><td>UWorld_Tick 11.8；RenderViewFamily 10+12</td></tr><tr><td>开火 #3076</td><td>31.0</td><td>14.1</td><td>38.8</td><td>29.7</td><td>RenderViewFamily 11.0 + FinalizeNewMips 26（flush 24）</td></tr></tbody></table>
+<div class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 392" width="1000" height="392" style="background:#0f1115">
+<rect x="20.0" y="10.0" width="620.0" height="370.0" fill="#171a21" stroke="#2a2f3a" stroke-width="1" rx="8"/>
+<text x="32" y="32" font-size="13" text-anchor="start" fill="#e8ecf3" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">中长帧抽样：三线程 busy 与帧时长（ms）</text>
+<rect x="32.0" y="46.0" width="9.0" height="9.0" fill="#ff8a3d" stroke="none" stroke-width="1" rx="2"/>
+<text x="45" y="55" font-size="10.5" text-anchor="start" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">GT busy</text>
+<rect x="102.2" y="46.0" width="9.0" height="9.0" fill="#4da3ff" stroke="none" stroke-width="1" rx="2"/>
+<text x="115.16000000000001" y="55" font-size="10.5" text-anchor="start" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">RT busy</text>
+<rect x="172.3" y="46.0" width="9.0" height="9.0" fill="#c084fc" stroke="none" stroke-width="1" rx="2"/>
+<text x="185.32000000000002" y="55" font-size="10.5" text-anchor="start" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">RHI busy</text>
+<rect x="248.4" y="46.0" width="9.0" height="9.0" fill="#8b95a5" stroke="none" stroke-width="1" rx="2"/>
+<text x="261.36" y="55" font-size="10.5" text-anchor="start" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">帧时长</text>
+<line x1="64.0" y1="332.0" x2="624.0" y2="332.0" stroke="#2a2f3a" stroke-width="1" stroke-opacity="0.6"/>
+<text x="58" y="336.0" font-size="10" text-anchor="end" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">0</text>
+<line x1="64.0" y1="267.0" x2="624.0" y2="267.0" stroke="#2a2f3a" stroke-width="1" stroke-opacity="0.6"/>
+<text x="58" y="271.0" font-size="10" text-anchor="end" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">10</text>
+<line x1="64.0" y1="202.0" x2="624.0" y2="202.0" stroke="#2a2f3a" stroke-width="1" stroke-opacity="0.6"/>
+<text x="58" y="206.0" font-size="10" text-anchor="end" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">20</text>
+<line x1="64.0" y1="137.0" x2="624.0" y2="137.0" stroke="#2a2f3a" stroke-width="1" stroke-opacity="0.6"/>
+<text x="58" y="141.0" font-size="10" text-anchor="end" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">30</text>
+<line x1="64.0" y1="72.0" x2="624.0" y2="72.0" stroke="#2a2f3a" stroke-width="1" stroke-opacity="0.6"/>
+<text x="58" y="76.0" font-size="10" text-anchor="end" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">40</text>
+<rect x="85.0" y="142.2" width="20.0" height="189.8" fill="#ff8a3d" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="95.0" y="138.2" font-size="9" text-anchor="middle" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">29.2</text>
+<rect x="111.0" y="180.6" width="20.0" height="151.4" fill="#4da3ff" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="121.0" y="176.55" font-size="9" text-anchor="middle" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">23.3</text>
+<rect x="137.0" y="168.8" width="20.0" height="163.2" fill="#c084fc" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="147.0" y="164.85" font-size="9" text-anchor="middle" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">25.1</text>
+<rect x="163.0" y="129.8" width="20.0" height="202.2" fill="#8b95a5" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="173.0" y="125.85" font-size="9" text-anchor="middle" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">31.1</text>
+<text x="134.0" y="349" font-size="10.5" text-anchor="middle" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">大招 #3110</text>
+<rect x="225.0" y="167.6" width="20.0" height="164.4" fill="#ff8a3d" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="235.0" y="163.55" font-size="9" text-anchor="middle" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">25.3</text>
+<rect x="251.0" y="174.7" width="20.0" height="157.3" fill="#4da3ff" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="261.0" y="170.7" font-size="9" text-anchor="middle" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">24.2</text>
+<rect x="277.0" y="153.9" width="20.0" height="178.1" fill="#c084fc" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="287.0" y="149.9" font-size="9" text-anchor="middle" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">27.4</text>
+<rect x="303.0" y="133.8" width="20.0" height="198.2" fill="#8b95a5" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="313.0" y="129.75" font-size="9" text-anchor="middle" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">30.5</text>
+<text x="274.0" y="349" font-size="10.5" text-anchor="middle" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">小技能 #4242</text>
+<rect x="365.0" y="193.6" width="20.0" height="138.4" fill="#ff8a3d" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="375.0" y="189.55" font-size="9" text-anchor="middle" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">21.3</text>
+<rect x="391.0" y="179.2" width="20.0" height="152.8" fill="#4da3ff" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="401.0" y="175.25" font-size="9" text-anchor="middle" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">23.5</text>
+<rect x="417.0" y="226.1" width="20.0" height="106.0" fill="#c084fc" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="427.0" y="222.05" font-size="9" text-anchor="middle" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">16.3</text>
+<rect x="443.0" y="159.8" width="20.0" height="172.2" fill="#8b95a5" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="453.0" y="155.75" font-size="9" text-anchor="middle" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">26.5</text>
+<text x="414.0" y="349" font-size="10.5" text-anchor="middle" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">投掷物 #2786</text>
+<rect x="505.0" y="240.3" width="20.0" height="91.7" fill="#ff8a3d" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="515.0" y="236.35" font-size="9" text-anchor="middle" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">14.1</text>
+<rect x="531.0" y="79.8" width="20.0" height="252.2" fill="#4da3ff" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="541.0" y="75.80000000000001" font-size="9" text-anchor="middle" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">38.8</text>
+<rect x="557.0" y="138.9" width="20.0" height="193.1" fill="#c084fc" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="567.0" y="134.95" font-size="9" text-anchor="middle" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">29.7</text>
+<rect x="583.0" y="130.5" width="20.0" height="201.5" fill="#8b95a5" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="593.0" y="126.5" font-size="9" text-anchor="middle" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">31.0</text>
+<text x="554.0" y="349" font-size="10.5" text-anchor="middle" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">开火 #3076</text>
+<rect x="660.0" y="10.0" width="320.0" height="370.0" fill="#171a21" stroke="#2a2f3a" stroke-width="1" rx="8"/>
+<text x="672" y="32" font-size="13" text-anchor="start" fill="#e8ecf3" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">整窗占用率（占窗口 %）</text>
+<rect x="672.0" y="43.0" width="8.0" height="8.0" fill="#c084fc" stroke="none" stroke-width="1" rx="2"/>
+<text x="686" y="52" font-size="10.5" text-anchor="start" fill="#c084fc" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">RHI ExecuteTask</text>
+<rect x="794.0" y="43.0" width="8.0" height="8.0" fill="#4da3ff" stroke="none" stroke-width="1" rx="2"/>
+<text x="808" y="52" font-size="10.5" text-anchor="start" fill="#4da3ff" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">RT RenderViewFamily</text>
+<text x="674" y="106" font-size="12" text-anchor="start" fill="#e8ecf3" font-weight="600" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">大招</text>
+<rect x="734.0" y="92.0" width="153.1" height="11.0" fill="#c084fc" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="892.076" y="102" font-size="10.5" text-anchor="start" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">78.1%</text>
+<rect x="734.0" y="108.0" width="127.2" height="11.0" fill="#4da3ff" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="866.204" y="118" font-size="10.5" text-anchor="start" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">64.9%</text>
+<text x="674" y="160" font-size="12" text-anchor="start" fill="#e8ecf3" font-weight="600" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">投掷物</text>
+<rect x="734.0" y="146.0" width="143.5" height="11.0" fill="#c084fc" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="882.472" y="156" font-size="10.5" text-anchor="start" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">73.2%</text>
+<rect x="734.0" y="162.0" width="114.3" height="11.0" fill="#4da3ff" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="853.268" y="172" font-size="10.5" text-anchor="start" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">58.3%</text>
+<text x="674" y="214" font-size="12" text-anchor="start" fill="#e8ecf3" font-weight="600" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">开火</text>
+<rect x="734.0" y="200.0" width="173.5" height="11.0" fill="#c084fc" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="912.46" y="210" font-size="10.5" text-anchor="start" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">88.5%</text>
+<rect x="734.0" y="216.0" width="114.9" height="11.0" fill="#4da3ff" fill-opacity="0.95" stroke="none" stroke-width="1" rx="2"/>
+<text x="853.856" y="226" font-size="10.5" text-anchor="start" fill="#e8ecf3" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">58.6%</text>
+<text x="674" y="276" font-size="11" text-anchor="start" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">小技能：RenderViewFamily /</text>
+<text x="674" y="292" font-size="11" text-anchor="start" fill="#9aa4b2" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">ExecuteTask 数值缺失（inf），未列入</text>
+<text x="674" y="316" font-size="11" text-anchor="start" fill="#ffcc55" font-weight="400" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">三线程同时 busy ≈ 帧时长 → 无单点阻塞</text>
+</svg></div><div class="cap">图 4 · 中长帧抽样：三线程 busy 同时接近帧时长（左）；整窗 RHI ExecuteTask / RT RenderViewFamily 占用率（右）</div>
+<p><b>整窗占用</b>：<code>RHI ExecuteTask</code> 占窗口 78.1%（大招 105.3s / 134.85s）、73.2%（投掷物 70.1s / 95.88s）、88.5%（开火 56.4s / 63.72s）；RT <code>RenderViewFamily</code> 占 64.9% / 58.3% / 58.6%；小技能该两项含 inf 未统计。</p>
+<p><b>RHI 线程的三笔开销</b>：① <code>RHI_Translate</code> 大招 90.8s（67.3% 窗口），<code>FRHICommandDrawIndexedPrimitive</code> 7,518,638 次（≈940 次/帧）、<code>SetStreamSource</code> 21,174,582 次、<code>SetGraphicsPipelineState</code> 4,436,827 次、<code>SetShaderParameters</code> 10,249,227 次；② <code>RHI_SubmitToGPU</code> 大招 14.2s；③ <code>Queue Present</code> 开火 11.0s（≈2.97ms/帧），是其它三组（大招 0.33ms/帧、小技能 0.97ms/帧、投掷物 1.07ms/帧）的 3–9 倍。</p>
+<p>→ 这就是「平均 59fps 却 p95 21ms、长帧不断」的根源：<b>三条主线程长期贴近 16.7ms 预算，任何一次 Flush、PSO 等待、OnRep 都会把帧推过 20/33ms。</b></p>
+<h2>6. 下一步优化方向（按收益/确定性排序）</h2>
+<p><b>结论：先根除 PSO 等待与纹理流送同步 Flush 这两个确定性 stall（吃掉绝大多数 &gt;33ms 帧），再削 RHI 线程常驻高负载；否则 GT/RT 再怎么优化，RHI 卡一次还是 30ms 帧。</b></p>
+<table><thead><tr><th>序</th><th>方向</th><th>证据与具体动作</th><th>验收指标（同机同场景复测）</th></tr></thead><tbody><tr><td><b>1</b></td><td>消除 PSO 现建等待</td><td>大招 4 个 66–141ms hitch 全在 <code>AddDispatchPrerequisiteGraphics</code> 等 PSO（<code>RHICommandList.cpp:503</code>）。对技能特效材质变体做 PSO 预收集+预编译（加载期/进战前 warm-up、PSO precache 资产）；打开 <code>LQT_ASYNC_PSO</code> 的 Blocked on pso verbose 日志拿 hash 对账；确保技能释放帧不触发 <code>AddDispatchPrerequisite*</code> 等待。</td><td>大招组 4 个 66–141ms hitch 归零；<code>AddDispatchPrerequisiteGraphics</code> 等待 &gt;5ms 次数 = 0</td></tr><tr><td><b>2</b></td><td>去掉纹理流送同步 Flush</td><td><code>FinalizeNewMips</code>（<code>TextureStreamIn.cpp:389</code>）→ <code>LockTexture2DArray_Flush</code>（<code>RHICommandList.cpp:2503</code>）→ 无条件 <code>FlushRHIThread</code>（<code>RHICommandList.cpp:2505</code>）等 21–31ms：mip finalize 移出帧内（分帧/异步）、避开 <code>LockTexture2DArray</code> 触发全队列 flush、技能资源提前 prestream、调 streaming 预算与 mip bias；注意 <code>r.FlushRHIThreadOnStreamingTextureLocks</code>（<code>Texture2D.cpp:104</code>，默认 0）只管 2D 不管 2DArray。</td><td>单帧 <code>FinalizeNewMips</code> &lt; 5ms；<code>Explicit wait for RHI thread</code> &gt;5ms 次数显著下降（当前已核实：小技能 4 帧、开火 5 帧）</td></tr><tr><td><b>3</b></td><td>UI 同步加载/刷新</td><td><code>TryLoadDynamicWidget</code> 禁止帧内同步（GM 等动态控件预加载/异步加载）；<code>BP_Mobile_SkillInfo_Throw_C</code> 等战斗 HUD 改脏标记+缓存，避免每帧重建。</td><td><code>Slate::DrawWindows</code> 单帧 &lt; 3ms（当前 107.2ms / 97.1ms 与 5.9ms 两档都要压）</td></tr><tr><td><b>4</b></td><td>削 RHI 线程基线（放大器的根）</td><td><code>RHI_Translate</code> 占窗口 67.3%（大招 90.8s/134.85s）、≈940 DrawIndexedPrimitive/帧 + 21.2M SetStreamSource + 10.2M SetShaderParameters；先做命令数治理（合批/减少冗余状态切换/剔除），并评估已有 <code>IsSystemAllowParallelTranslate</code> / <code>GRHIPrefAllowParallelTranslateByUser</code> 并行翻译开关；另查 <code>Queue Present</code>：开火 2.97ms/帧（是其它组 3–9 倍），结合 GUsage 69.9% 怀疑队列/GPU 背压。</td><td>RHIThread <code>ExecuteTask</code> 占窗口 &lt; 60%；<code>Queue Present</code> 单帧 &lt; 1ms</td></tr><tr><td><b>5</b></td><td>RT 渲染 CPU 减负</td><td><code>RenderViewFamily</code> ≈11ms/帧（<code>InitViews</code> 4–5ms×2、<code>UpdateAllPrimitiveSceneInfos</code> 3–7ms、<code>VirtualDecompress/Upload</code> 3–4ms）；排查可见性/primitive 更新/异步解压上传。</td><td>RT <code>RenderViewFamily</code> 单帧 &lt; 8ms；p95 帧时 &lt; 18ms</td></tr><tr><td><b>6</b></td><td>GT 逻辑热点治理</td><td>(a) <code>OnRep_UpdateInventoryIdentity</code> 11.8ms：拆分/延后非关键属性 OnRep；(b) <code>WorldPartition RemoveFromWorld</code> 10.4ms/146 actors：分帧卸载/预卸载；(c) <code>UWorld_Tick</code> 19–27ms 的中长帧需 <code>task.query</code> / timers 细分定位热点 Actor/系统。</td><td>GT 中长帧 <code>US1GameEngine::Tick</code> &lt; 12ms；<code>RemoveFromWorld</code> 单次 &lt; 3ms</td></tr><tr><td><b>7</b></td><td>补齐测量</td><td>trace 用 <code>-trace=default,precise</code>（补 <code>contextswitch</code> / <code>stacksampling</code>）；PerfDog 补 Power / Battery / RefreshRate；关键技能帧打 bookmark。</td><td>长帧可归因到 off-CPU/preempt；功耗/温升可评估</td></tr></tbody></table>
+<h2>7. 附录：数据口径、缺失与复现注意</h2>
+<ul><li><b>Trace 分析手段</b>：S1TraceMCP（<code>TraceMcpS1CLI.exe</code>，HTTP JSON-RPC，离线只读）——<code>session.open / status / meta / channels</code>、<code>frame.range</code>、<code>frame.list</code>、<code>frame.get</code>、<code>analyze.frame.lite(includeThreadBreakdown)</code>、<code>thread.events</code>、<code>thread.top_timers</code>、<code>timers.export_aggregated_stats</code>、<code>gpu.events</code>。未修改任何 <code>.utrace</code>。</li><li><b>通道缺失</b>：4 份 trace 的 <code>contextswitch</code>、<code>contextswitchesprecise</code>、<code>stacksampling</code>、<code>memory</code> 均为空，<code>loadtime</code>、<code>module</code> Missing，<code>bookmark</code>/<code>log</code> Partial；因此只能做 timer/事件级归因，无法做 off-CPU / 抢占 / 调用栈采样归因。<code>analyze.frame.lite</code> 的 <code>Inconclusive 0.4</code> 主要因 contextswitch 缺失 + Present 回溯无法定位（<code>presentBacktrace.primaryCategory</code> 为空），本文根因以 <code>thread.events</code> 原始时间线为直接证据。</li><li><b>帧号口径</b>：对外统一用 <code>absoluteFrameNumber</code>（引擎 <code>GFrameCounter</code>）；<code>frameIndex</code> 只是 IFrameProvider 的 0-based 下标。个别帧 <code>absoluteFrameNumber</code> 为 null（如开火 1388、投掷物 2971/2550），已注明。</li><li><b>Trace 时间轴</b>：<code>durationSec</code> 1332.5 / 1504.2 / 1637.5 / 1731.3s 包含录制开始前的空段，Game 帧只在末尾 63.72–134.85s；文中 <code>t=…s</code> 是 trace 时间轴秒数（非墙钟）。墙钟 = 文件名起录时间 + (t − 窗口起点)。</li><li><b>PerfDog 指标</b>：取自 4 个 case 页面渲染后的概览与分节（<code>Avg(FPS)</code> … <code>Battery</code>），未取逐秒曲线；<code>CTemp/NTemp</code>、<code>GClock</code>、<code>RefreshRate</code>、<code>Battery/Power</code> 页面显示「没有数据」。PerfDog Avg(FPS) 与 trace 帧级平均差 1.1–3.7fps（口径不同）；<code>TinyJank/SmallJank/Jank/BigJank</code> 与 trace 帧级 hitch 非一一对应（如投掷物 PerfDog 报 BigJank 6.25，trace 完整帧 max 仅 36.53ms，疑似来自 trace 尾部未闭合帧/测试起止操作）。</li><li><b>复现注意</b>：要拿到 <code>contextswitch</code>/<code>stacksampling</code>，trace 命令用 <code>-trace=default,precise</code>；关键技能帧打 bookmark 便于后续对齐。PerfDog 补 Power/Battery/RefreshRate。每组 1–2 分钟单次短测，结论不代表长时热/功耗稳定性。</li><li><b>源码基线</b>：<code>D:/GR_DevTest/UE5EA</code>（branch <code>++GR+DevTest</code>，CL 956881，UE 5.5.4 fork）——引用行号以该本地版本为准。</li><li><b>相关产出</b>：<code>docs/2026-12-16_多人技能组性能分析报告_PerfDog_x_Trace.md</code>（含逐帧明细与长帧附录）、<code>docs/2026-12-16_多人技能组_PerfDog性能概况汇总.md</code>。</li></ul>
+</main>
+<footer>数据来源：PerfDog 12.1.260616（4 个 case）+ S1TraceMCP 离线分析（4 份 .utrace）；源码引用基于 UE5EA（++GR+DevTest, CL 956881）。生成脚本：.planning/2026-12-17-perfdog-trace-longframe-doc/gen_doc.py</footer>
+</body></html>
