@@ -171,7 +171,7 @@ RT 在 `FTextureStreamIn::FinalizeNewMips` 中触发 `STAT_RHIMETHOD_LockTexture
 
 ### 5.7 中长帧（24–33ms）：三线程同步逼近饱和
 
-抽样 5 个/份的中长帧呈现同一形态：**GT `US1GameEngine::Tick` 16–26ms（主体 `UWorld_Tick` 19–25ms）；RT 一帧内跑 2 次 `RenderViewFamily`（每次 8–16ms，含 `InitViews` 4–5ms、`Scene::UpdateAllPrimitiveSceneInfos` 3–7ms、`View Visibility` 2–3ms）；RHI `RHI_Translate` 多段 4–9ms 且 `Queue Present` 部分帧 3–8ms；`RHI busy` 同时 ≈ 帧时长。**
+抽样 5 个/份（共 20 帧）的中长帧呈现同一形态：**GT `US1GameEngine::Tick` 16–26ms（主体 `UWorld_Tick` 19–25ms）；RT 一帧内跑 2 次 `RenderViewFamily`（每次 8–16ms，含 `InitViews` 单次 3–5ms（全样本 2.8–6.3ms）、`Scene::UpdateAllPrimitiveSceneInfos` 2.0–5.6ms（最高 7.1ms 见投掷物 95425）、`View Visibility` 2–3ms）；RHI `RHI_Translate` 多段 4–9ms 且 `Queue Present` 部分帧 3–8ms；`RHI busy` 同时 ≈ 帧时长。**
 
 | trace / 抽样帧 | 帧时长 ms | GT busy ms | RT busy ms | RHI busy ms | 主要构成 |
 |---|---|---|---|---|---|
@@ -200,7 +200,7 @@ RT 在 `FTextureStreamIn::FinalizeNewMips` 中触发 `STAT_RHIMETHOD_LockTexture
 | **2** | 去掉纹理流送同步 Flush | `FinalizeNewMips`（`TextureStreamIn.cpp:389`）→ `LockTexture2DArray_Flush`（`RHICommandList.cpp:2503`）→ 无条件 `FlushRHIThread`（`RHICommandList.cpp:2505`）等 21–31ms：mip finalize 移出帧内（分帧/异步）、避开 `LockTexture2DArray` 触发全队列 flush、技能资源提前 prestream、调 streaming 预算与 mip bias；注意 `r.FlushRHIThreadOnStreamingTextureLocks`（`Texture2D.cpp:104`，默认 0）只管 2D 不管 2DArray。 | 单帧 `FinalizeNewMips` < 5ms；`Explicit wait for RHI thread` >5ms 次数显著下降（当前已核实：小技能 4 帧、开火 5 帧） |
 | **3** | UI 同步加载/刷新 | `TryLoadDynamicWidget` 禁止帧内同步（GM 等动态控件预加载/异步加载）；`BP_Mobile_SkillInfo_Throw_C` 等战斗 HUD 改脏标记+缓存，避免每帧重建。 | `Slate::DrawWindows` 单帧 < 3ms（当前 107.2ms / 97.1ms 与 5.9ms 两档都要压） |
 | **4** | 削 RHI 线程基线（放大器的根） | `RHI_Translate` 占窗口 67.3%（大招 90.8s/134.85s）、≈940 DrawIndexedPrimitive/帧 + 21.2M SetStreamSource + 10.2M SetShaderParameters；先做命令数治理（合批/减少冗余状态切换/剔除），并评估已有 `IsSystemAllowParallelTranslate` / `GRHIPrefAllowParallelTranslateByUser` 并行翻译开关；另查 `Queue Present`：开火 2.97ms/帧（是其它组 3–9 倍），结合 GUsage 69.9% 怀疑队列/GPU 背压。 | RHIThread `ExecuteTask` 占窗口 < 60%；`Queue Present` 单帧 < 1ms |
-| **5** | RT 渲染 CPU 减负 | `RenderViewFamily` ≈11ms/帧（`InitViews` 4–5ms×2、`UpdateAllPrimitiveSceneInfos` 3–7ms、`VirtualDecompress/Upload` 3–4ms）；排查可见性/primitive 更新/异步解压上传。 | RT `RenderViewFamily` 单帧 < 8ms；p95 帧时 < 18ms |
+| **5** | RT 渲染 CPU 减负 | 整窗均值 `RenderViewFamily` 10–11ms/帧（大招 10.95、投掷物 9.86、开火 10.07；小技能该次聚合未返回），帧内两次调用、单次 8–16ms；`InitViews` 单次 3–5ms（四份 trace 的 20 个中长帧抽样全覆盖，范围 2.8–6.3ms、最高开火 584）；`UpdateAllPrimitiveSceneInfos` 3–6ms（中长帧 2.0–5.6ms，7.1ms 仅投掷物 95425）；`VirtualDecompress Update Time(Async)` 3.3ms 仅小技能 85056 单帧（`SubmitBufferUploads` 全窗均值仅 0.13–0.15ms/帧，属个例）。排查可见性/primitive 更新/异步解压上传。 | RT `RenderViewFamily` 单帧 < 8ms；p95 帧时 < 18ms |
 | **6** | GT 逻辑热点治理 | (a) `OnRep_UpdateInventoryIdentity` 11.8ms：拆分/延后非关键属性 OnRep；(b) `WorldPartition RemoveFromWorld` 10.4ms/146 actors：分帧卸载/预卸载；(c) `UWorld_Tick` 19–27ms 的中长帧需 `task.query` / timers 细分定位热点 Actor/系统。 | GT 中长帧 `US1GameEngine::Tick` < 12ms；`RemoveFromWorld` 单次 < 3ms |
 | **7** | 补齐测量 | trace 用 `-trace=default,precise`（补 `contextswitch` / `stacksampling`）；PerfDog 补 Power / Battery / RefreshRate；关键技能帧打 bookmark。 | 长帧可归因到 off-CPU/preempt；功耗/温升可评估 |
 
