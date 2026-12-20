@@ -62,7 +62,8 @@ RULES = [
                       "cpuusagetrack", "cpu_trace", "cpu trace", "性能指标详解",
                       "性能热点", "瓶颈定位", "最佳实践系列"]),
     # 07 项目专项
-    ("07_project",   ["fatetrigger", "移动端ao", "ao实践", "单帧渲染", "vhm_analysis"]),
+    ("07_project",   ["fatetrigger", "移动端ao", "ao实践", "单帧渲染", "vhm_analysis",
+                      "multiplatform", "平台标签", "环拍", "建筑资产"]),
     # 01 TBDR / 片上 / 管线方法论
     ("01_tbdr",      ["tbdr", "imageblock", "tileshading", "tile_shading",
                       "subpass", "片上", "hzb", "forward_vs_deferred",
