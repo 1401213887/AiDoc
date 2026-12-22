@@ -1,0 +1,373 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><title>PerfDog CPU 使用率计算原理逆向（PC 端：PDH + 进程快照，40ms 采样，2026-12-22）</title><style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --panel2:#1e222b; --line:#2a2f3a;
+    --fg:#e8ecf3; --dim:#9aa4b2; --accent:#ff8a3d; --accent2:#4da3ff; --ok:#39d98a; --warn:#ffcc55;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.7 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+  header{padding:22px 28px 10px;border-bottom:1px solid var(--line)}
+  h1{margin:0 0 6px;font-size:21px;letter-spacing:.3px;line-height:1.35}
+  .sub{color:var(--dim);font-size:13px}
+  main{max-width:1280px;margin:0 auto;padding-bottom:60px}
+  section{padding:8px 28px}
+  h2{font-size:16px;margin:28px 0 10px;color:var(--accent);border-bottom:1px solid var(--line);padding-bottom:6px}
+  h3{font-size:13.5px;margin:18px 0 8px;color:var(--accent2)}
+  p{margin:8px 0}
+  ul,ol{margin:8px 0;padding-left:22px}
+  li{margin:4px 0}
+  code{background:#11141a;border:1px solid #252a33;border-radius:4px;padding:1px 5px;color:#cfe3ff;font-size:12.5px}
+  pre{background:#11141a;border:1px solid var(--line);border-radius:8px;padding:12px 14px;overflow-x:auto;font-size:12.5px;line-height:1.55}
+  pre code{background:none;border:none;padding:0}
+  table{border-collapse:collapse;width:100%;font-size:12.5px;margin:10px 0}
+  th,td{border:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}
+  th{background:var(--panel2);color:var(--dim);font-weight:600}
+  td code{color:#cfe3ff}
+  .note{margin:12px 0;padding:11px 14px;background:#1b1f28;border:1px solid var(--line);border-left:3px solid var(--warn);border-radius:8px;color:var(--dim);font-size:12.5px}
+  .note b{color:var(--warn)}
+  .fig{margin:14px 0 6px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px;overflow:auto}
+  .fig svg{display:block;max-width:100%;height:auto}
+  .cap{color:#6b7482;font-size:12px;padding:6px 2px 12px}
+  footer{padding:20px 28px 40px;color:#6b7482;font-size:12px}
+  a{color:#4da3ff}
+</style></head>
+<body><header><h1>PerfDog CPU 使用率计算原理逆向（PC 端：PDH + 进程快照，40ms 采样，2026-12-22）</h1><div class="sub">PerfDog v12.1.260616 PC 端 · PerfDogServer.exe（PE x64, sha256 2a31079e…）+ PerfDog.jar com/perfdog/core/a7.class · rizin 0.9.1 静态反汇编 + 内嵌 FileDescriptorProto 解析 + javap</div></header>
+<main>
+<p>对象：PerfDog v12.1.260616 PC 端。采集进程 <code>windows/x64/PerfDogServer.exe</code>（16,436,272 字节，PE x64，sha256 <code>2a31079e83e41a71ffe3fc5632f11ce83832407af9cbb9c48700fa127ce1e8b2</code>，从 <code>PerfDog.jar</code> 内提取）与桌面端 <code>PerfDog.jar</code>（<code>com/perfdog/core/a7.class</code>）。工具链：rizin 0.9.1 线性反汇编、内嵌 protobuf 描述符解析、<code>javap</code> 字节码检查。</p>
+<p>一句话结论：<b>PC 端 AppCPU% = (ΔUserTime + ΔKernelTime) ÷ (Δt × 逻辑核数) × 100</b>，其中进程时间来自 <code>NtQuerySystemInformationEx</code>（class 0x6B）进程快照的 100ns 计数，代码里 ÷10000 转毫秒；<b>TotalCPU% 直接取 PDH 计数器 <code>\Processor(_Total)\% Processor Time</code></b>（0–100，原样使用）。采样节拍 40ms（25Hz），时间戳是 QPC 换算的毫秒。两者都是时间占比，不含频率归一化，不区分大小核。</p>
+<p>关键数字：Windows 进程快照 class = 0x6B(107)；时间换算常量 10000.0；时钟除数 = QPC 频率/1000（每毫秒 tick 数）；采样周期 40.0ms；<code>Performance.time</code> 主路径存毫秒×1e6（纳秒）；Android 侧 1074 个 1s 样本验证 TotalCPU = 8 核均值，平均绝对误差 0.386 个百分点。</p>
+<h2>1. 结论与公式速览</h2>
+<p>一句话结论：AppCPU 是「本进程 user+kernel CPU 时间占整机能力（墙钟 × 逻辑核数）的比例」，TotalCPU 是 Windows PDH 给出的整机时间片占比；原生侧算比例、桌面端只对 user/kernel 乘 100。</p>
+<pre><code>Δt(ms)          = 本次采样毫秒 - 上次采样毫秒
+N               = 逻辑处理器数量（logicalProcessor 容器求和）
+capacity        = Δt(ms) × N                       // 单位：core·ms
+
+AppUser%        = ΔUserTime_ms   / capacity × 100
+AppKernel%      = ΔKernelTime_ms / capacity × 100
+AppCPU%         = (ΔUserTime_ms + ΔKernelTime_ms) / capacity × 100
+
+TotalCPU%       = PDH \Processor(_Total)\% Processor Time   // 已是 0–100</code></pre>
+<table><thead><tr><th>指标</th><th>数据来源</th><th>计算方式</th><th>单位 / 范围</th></tr></thead><tbody><tr><td>AppCPU%（进程）</td><td>NtQuerySystemInformationEx(class 0x6B) 进程快照：<code>+0x28 UserTime</code>、<code>+0x30 KernelTime</code>（100ns）</td><td>先 ÷10000 得毫秒，Δ 累加进桶；<code>min(桶, capacity)</code> 后 ÷ capacity</td><td>0..1 比例（原生）→ 桌面 ×100 得 0–100%</td></tr><tr><td>TotalCPU%（整机）</td><td>PDH <code>\Processor(_Total)\% Processor Time</code></td><td>PdhGetFormattedCounterArrayW 取格式化值，原样写入 system</td><td>0–100%（已是百分比）</td></tr><tr><td>采样时刻 Performance.time</td><td>QPC tick ÷ (freq/1000) = now_ms</td><td>主路径写入 <code>now_ms × 1e6</code>（纳秒）</td><td>ns（与 TimeInfo.timeNs 对应）</td></tr><tr><td>频率归一化</td><td>PC 端无</td><td>StatCPU 只有 user/kernel/system 三个字段</td><td>—</td></tr></tbody></table>
+<p>代入数字（完整演算见图 2）：8 逻辑核、40ms 窗口内进程用掉 12ms user + 4ms kernel。capacity = 40×8 = 320 core·ms；user = 12/320 = 3.75%，kernel = 4/320 = 1.25%，AppCPU = 5.00%；若同拍 PDH <code>_Total</code> 为 57.0%，则 TotalCPU = 57.0%。单核跑满一拍恰好是 40/320 = 12.5%。</p>
+<div class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 690" width="1280" height="690" style="background:#0f1115">
+<text x="24.0" y="30.0" font-size="16" text-anchor="start" fill="#e8ecf3" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">PerfDog PC 端 CPU 使用率：从 OS 进程快照到 AppCPU% / TotalCPU%</text>
+<text x="24.0" y="50.0" font-size="12" text-anchor="start" fill="#9aa4b2" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">采集进程 PerfDogServer.exe（每 40ms 一拍，25 Hz）→ StatCPU proto → 桌面端 PerfDog.jar com/perfdog/core/a7.Qf</text>
+<rect x="20.0" y="70.0" width="260.0" height="170.0" rx="8" fill="#171a21" stroke="#2a2f3a" stroke-width="1.2"/>
+<text x="32.0" y="92.0" font-size="13" text-anchor="start" fill="#ff8a3d" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">① OS 进程快照（每拍一次）</text>
+<text x="32.0" y="111.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">NtQuerySystemInformationEx</text>
+<text x="32.0" y="130.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">class = 0x6B (107)，0x1401e7b22</text>
+<text x="32.0" y="149.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">记录: +0x28 UserTime (100ns)</text>
+<text x="32.0" y="168.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">      +0x30 KernelTime (100ns)</text>
+<text x="32.0" y="187.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">      +0x50 pid</text>
+<text x="32.0" y="206.0" font-size="12" text-anchor="start" fill="#6b7482" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">解析器 0x1401e7740 → vector&lt;ptr&gt;</text>
+<line x1="280.0" y1="155.0" x2="320.0" y2="155.0" stroke="#9aa4b2" stroke-width="1.6"/>
+<polygon points="320.0,155.0 312.7,158.4 312.7,151.6" fill="#9aa4b2"/>
+<text x="300.0" y="143.0" font-size="11" text-anchor="middle" fill="#9aa4b2" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">记录指针</text>
+<rect x="320.0" y="70.0" width="270.0" height="170.0" rx="8" fill="#171a21" stroke="#2a2f3a" stroke-width="1.2"/>
+<text x="332.0" y="92.0" font-size="13" text-anchor="start" fill="#ff8a3d" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">② handlers::CPU::execute</text>
+<text x="332.0" y="111.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">0x1401ec260（vtable 0x1408cc178）</text>
+<text x="332.0" y="130.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">按 pid 匹配记录（+0x50）</text>
+<text x="332.0" y="149.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">User/Kernel 经 0x1402b43c0</text>
+<text x="332.0" y="168.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">  ÷ 10000 → 毫秒</text>
+<text x="332.0" y="187.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">Δ 累加进 CPUTime 桶（0x1401ecc40）</text>
+<line x1="590.0" y1="155.0" x2="630.0" y2="155.0" stroke="#9aa4b2" stroke-width="1.6"/>
+<polygon points="630.0,155.0 622.7,158.4 622.7,151.6" fill="#9aa4b2"/>
+<text x="610.0" y="143.0" font-size="11" text-anchor="middle" fill="#9aa4b2" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">ms 差值</text>
+<rect x="630.0" y="70.0" width="270.0" height="170.0" rx="8" fill="#171a21" stroke="#2a2f3a" stroke-width="1.2"/>
+<text x="642.0" y="92.0" font-size="13" text-anchor="start" fill="#ff8a3d" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">③ 窗口折算（每拍）</text>
+<text x="642.0" y="111.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">capacity = Δt(ms) × N 逻辑核</text>
+<text x="642.0" y="130.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">  0x1401ec748 / 0x1401ec754</text>
+<text x="642.0" y="149.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">drain min(bucket, capacity) 0x1401ecc10</text>
+<text x="642.0" y="168.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">user = xmm7 / capacity  0x1401ec77b</text>
+<text x="642.0" y="187.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">kernel = xmm8 / capacity 0x1401ec77f</text>
+<line x1="900.0" y1="155.0" x2="940.0" y2="155.0" stroke="#9aa4b2" stroke-width="1.6"/>
+<polygon points="940.0,155.0 932.7,158.4 932.7,151.6" fill="#9aa4b2"/>
+<text x="920.0" y="143.0" font-size="11" text-anchor="middle" fill="#9aa4b2" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">0..1 比例</text>
+<rect x="940.0" y="70.0" width="320.0" height="170.0" rx="8" fill="#171a21" stroke="#2a2f3a" stroke-width="1.2"/>
+<text x="952.0" y="92.0" font-size="13" text-anchor="start" fill="#ff8a3d" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">④ collector.proto.StatCPU</text>
+<text x="952.0" y="111.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">user   double (field 1)  0..1</text>
+<text x="952.0" y="130.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">kernel double (field 2)  0..1</text>
+<text x="952.0" y="149.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">system double (field 3)  0..100</text>
+<text x="952.0" y="168.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">Performance.time 另存采样时刻</text>
+<text x="952.0" y="187.0" font-size="12" text-anchor="start" fill="#6b7482" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">gRPC 流式推送 TestData</text>
+<rect x="320.0" y="285.0" width="270.0" height="150.0" rx="8" fill="#171a21" stroke="#2a2f3a" stroke-width="1.2"/>
+<text x="332.0" y="307.0" font-size="13" text-anchor="start" fill="#4da3ff" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">时钟与核数</text>
+<text x="332.0" y="326.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">0x1402b41a0：QPC tick ÷ (freq/1000)</text>
+<text x="332.0" y="345.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">  = 毫秒（除数在 0x1402b42b1 初始化）</text>
+<text x="332.0" y="364.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">0x140276d30：每拍取 now_ms</text>
+<text x="332.0" y="383.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">0x1401e8840：逻辑核数 N（容器求和）</text>
+<text x="332.0" y="402.0" font-size="12" text-anchor="start" fill="#6b7482" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">Δt = now_ms − 上次时间（本拍内）</text>
+<line x1="455.0" y1="285.0" x2="455.0" y2="242.0" stroke="#4da3ff" stroke-width="1.6"/>
+<polygon points="455.0,242.0 458.4,249.3 451.6,249.3" fill="#4da3ff"/>
+<text x="462.0" y="268.0" font-size="11" text-anchor="start" fill="#4da3ff" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">now_ms</text>
+<rect x="630.0" y="285.0" width="270.0" height="130.0" rx="8" fill="#171a21" stroke="#2a2f3a" stroke-width="1.2"/>
+<text x="642.0" y="307.0" font-size="13" text-anchor="start" fill="#4da3ff" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">整机 CPU：PDH 计数器</text>
+<text x="642.0" y="326.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">PdhGetFormattedCounterArrayW</text>
+<text x="642.0" y="345.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">\Processor(_Total)\% Processor Time</text>
+<text x="642.0" y="364.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">时间片占比 1 − Δidle / Δtotal</text>
+<text x="642.0" y="383.0" font-size="12" text-anchor="start" fill="#6b7482" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">→ system（0..100，不扣频率）</text>
+<line x1="765.0" y1="285.0" x2="765.0" y2="242.0" stroke="#4da3ff" stroke-width="1.6"/>
+<polygon points="765.0,242.0 768.4,249.3 761.6,249.3" fill="#4da3ff"/>
+<text x="772.0" y="268.0" font-size="11" text-anchor="start" fill="#4da3ff" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">system</text>
+<line x1="1100.0" y1="240.0" x2="1100.0" y2="470.0" stroke="#9aa4b2" stroke-width="1.6"/>
+<polygon points="1100.0,470.0 1096.6,462.7 1103.4,462.7" fill="#9aa4b2"/>
+<text x="1092.0" y="355.0" font-size="11" text-anchor="end" fill="#9aa4b2" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">StatCPU proto（gRPC TestData）</text>
+<rect x="630.0" y="470.0" width="610.0" height="150.0" rx="8" fill="#171a21" stroke="#2a2f3a" stroke-width="1.2"/>
+<text x="642.0" y="492.0" font-size="13" text-anchor="start" fill="#39d98a" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">桌面端 PerfDog.jar com/perfdog/core/a7.Qf</text>
+<text x="642.0" y="514.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">AppCPU%   = getUser() × 100.0 + getKernel() × 100.0</text>
+<text x="642.0" y="536.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">TotalCPU% = getSystem()   // 原样使用，PDH 已是 0–100</text>
+<text x="642.0" y="558.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">user/kernel 在原生侧是占整机能力的比例，乘 100 才是百分比</text>
+<text x="24.0" y="620.0" font-size="13" text-anchor="start" fill="#e8ecf3" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">一句话：AppCPU 是「本进程 CPU 时间 ÷ (采样间隔 × 逻辑核数) × 100」的时间占比；</text>
+<text x="24.0" y="642.0" font-size="13" text-anchor="start" fill="#e8ecf3" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">TotalCPU 直接取 PDH 的 _Total 百分比。两者都不感知睿频、不区分大小核。</text>
+<text x="24.0" y="668.0" font-size="11" text-anchor="start" fill="#6b7482" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">注：图中所有地址为 PerfDogServer.exe 虚拟地址（image base 0x140000000）；常量/字符串见正文 §7 证据索引。</text>
+</svg></div><div class="cap">图 1：PerfDog PC 端 CPU 使用率全景数据流：OS 快照 → handlers::CPU::execute → StatCPU proto → 桌面端换算</div>
+<div class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 380" width="1200" height="380" style="background:#0f1115">
+<text x="24.0" y="30.0" font-size="15" text-anchor="start" fill="#e8ecf3" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">数值演算：8 逻辑核、40 ms 窗口、进程本拍用掉 12 ms user + 4 ms kernel</text>
+<text x="24.0" y="50.0" font-size="12" text-anchor="start" fill="#9aa4b2" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">所有数值均为示例代入，公式与常量来自 0x1401ec260 反编译结果</text>
+<rect x="30.0" y="80.0" width="250.0" height="170.0" rx="8" fill="#171a21" stroke="#2a2f3a" stroke-width="1.2"/>
+<text x="42.0" y="102.0" font-size="13" text-anchor="start" fill="#ff8a3d" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">输入</text>
+<text x="42.0" y="126.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">N（逻辑核） = 8</text>
+<text x="42.0" y="150.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">Δt = 40 ms</text>
+<text x="42.0" y="174.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">ΔUserTime  = 12 ms</text>
+<text x="42.0" y="198.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">ΔKernelTime = 4 ms</text>
+<text x="42.0" y="222.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">PDH system  = 57.0%</text>
+<rect x="330.0" y="80.0" width="300.0" height="170.0" rx="8" fill="#171a21" stroke="#2a2f3a" stroke-width="1.2"/>
+<text x="342.0" y="102.0" font-size="13" text-anchor="start" fill="#4da3ff" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">分母 capacity</text>
+<text x="342.0" y="126.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">capacity = Δt × N</text>
+<text x="342.0" y="150.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">         = 40 ms × 8</text>
+<text x="342.0" y="174.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">         = 320 core·ms</text>
+<text x="342.0" y="198.0" font-size="12" text-anchor="start" fill="#6b7482" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">单核跑满一拍 = 40/320 = 12.5%</text>
+<rect x="680.0" y="80.0" width="490.0" height="170.0" rx="8" fill="#171a21" stroke="#2a2f3a" stroke-width="1.2"/>
+<text x="692.0" y="102.0" font-size="13" text-anchor="start" fill="#39d98a" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">结果</text>
+<text x="692.0" y="128.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">user%   = 12 / 320 = 0.0375 → 3.75%</text>
+<text x="692.0" y="154.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">kernel% =  4 / 320 = 0.0125 → 1.25%</text>
+<text x="692.0" y="180.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">AppCPU% = (12 + 4) / 320 × 100 = 5.00%</text>
+<text x="692.0" y="206.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">TotalCPU% = system = 57.0%</text>
+<text x="30.0" y="300.0" font-size="12" text-anchor="start" fill="#9aa4b2" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">对照：Android 同一台 8 核设备导出 xlsx 的一行 —— App=36 / Total=57 / NApp=19 / NTotal=30，</text>
+<text x="30.0" y="322.0" font-size="12" text-anchor="start" fill="#9aa4b2" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">8 核占用 [54,52,56,77,62,77,34,47]，均值 57.375 ≈ TotalCPU 57（1074 个样本平均绝对误差 0.386 个百分点）。</text>
+<text x="30.0" y="350.0" font-size="12" text-anchor="start" fill="#6b7482" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">PC 与 Android 的 AppCPU 公式同形：分子为进程 user+kernel 时间，分母为「采样间隔 × 逻辑核数」。</text>
+</svg></div><div class="cap">图 2：数值演算示例：8 核、40ms、12ms user + 4ms kernel → AppCPU 5.00%</div>
+<h2>2. 进程 CPU 时间来源：NtQuerySystemInformationEx 快照（class 0x6B）</h2>
+<p>一句话结论：进程的 user/kernel 时间不是 PerfDog 自己维护的计数器，而是每拍从 Windows 进程快照里读出来的原始累计值；解析器只是把快照里的记录指针收集成向量，没有逐字段拷贝。</p>
+<p>查询调用链：<code>PerfDogServer.exe@0x1401e98a0</code> 动态解析 <code>NtQuerySystemInformationEx</code> 并转发参数（解析失败日志 <code>getProc(NtQuerySystemInformationEx) failed</code>），调用点 <code>PerfDogServer.exe@0x1401e7b22</code>。SystemInformationClass 由 <code>PerfDogServer.exe@0x1401e7b0e</code>（<code>mov r9d, 4</code>）与 <code>PerfDogServer.exe@0x1401e7b19</code>（<code>lea edx, [r9+0x67]</code>）算得 0x6B（107）。缓冲区不足时在 <code>PerfDogServer.exe@0x1401e7a93</code> 翻倍重试，判定条件是 STATUS_INFO_LENGTH_MISMATCH（0xc0000004，<code>PerfDogServer.exe@0x1401e7310</code>）。</p>
+<p>快照解析器 <code>PerfDogServer.exe@0x1401e7740</code> 逐记录遍历：最小记录 0x50 字节，下一条偏移 = 当前偏移 + <code>dword[rec+0x04]</code>（<code>PerfDogServer.exe@0x1401e77ba</code>）；遍历时把记录指针 push 进 <code>vector&lt;void*&gt;</code>（<code>PerfDogServer.exe@0x1401e78a3</code> 调用 <code>PerfDogServer.exe@0x1401e7360</code>）。因此 <code>+0x28/+0x30</code> 没有字段写入代码——值来自 OS 快照本身。</p>
+<p>CPU 采集器按目标 pid 匹配记录：<code>handlers::CPU::execute</code> 遍历 service+0x40 的进程列表，比较 <code>[entry+0x50]</code> 与 <code>[this+0x10]</code>（pid）；命中后取 <code>[entry+0x28]</code> 与 <code>[entry+0x30]</code> 两个 int64，送 <code>PerfDogServer.exe@0x1402b43c0</code> 转换：<code>cvtsi2sd</code> 后除以 <code>[0x1408cc648]</code> = 10000.0（<code>PerfDogServer.exe@0x1402b43c8</code>），即 100ns tick ÷ 1e4 = 毫秒。</p>
+<div class="note">边界说明：class 0x6B(107) 是 Windows 11 上的未文档化扩展进程信息类（文档化的近亲是 5 / 57 / 148），记录头布局与经典 SYSTEM_PROCESS_INFORMATION 不同（长度字段在 +0x04，而非 +0x00）。execute 读取的 +0x28/+0x30（100ns 时间）与 +0x50（pid）仍与经典结构的 UserTime/KernelTime/UniqueProcessId 偏移一致，语义按经典结构对应。</div>
+<h2>3. 计算核心：handlers::CPU::execute 的容量、分桶与比例</h2>
+<p>一句话结论：execute 用「Δt × 逻辑核数」做容量，把 user/kernel 两个累计桶按容量截断后除以容量得到 0..1 比例；先扣 user 再扣 kernel，因此两者之和不会超过 1（AppCPU 封顶 100%）。</p>
+<ul><li>定位：RTTI <code>.?AVCPU@handlers@@</code>，vtable <code>PerfDogServer.exe@0x1408cc178</code>，<code>execute</code> 入口 <code>PerfDogServer.exe@0x1401ec260</code>。</li><li>进程时间读取：<code>PerfDogServer.exe@0x1401ec42b</code>（[rbx+0x28] UserTime）与 <code>PerfDogServer.exe@0x1401ec437</code>（[rbx+0x30] KernelTime）各 call 一次 <code>0x1402b43c0</code>，结果存入 xmm6/xmm7。</li><li>累计桶：<code>PerfDogServer.exe@0x1401ecc40</code> 计算 <code>delta = 新累计值 − 旧累计值</code> 并加进桶；user 桶在 [this+0x20]，kernel 桶在 [this+0x30]（首次采样由 <code>PerfDogServer.exe@0x1401ecc00</code> 初始化）。</li><li>容量：<code>PerfDogServer.exe@0x1401ec748</code> 取 <code>Δt = t_now − [this+0x18]</code>；<code>PerfDogServer.exe@0x1401ec754</code> 乘逻辑核数（<code>mulsd xmm6, xmm0</code>）；核数由 <code>PerfDogServer.exe@0x1401e8840</code> 对 logicalProcessor 容器逐项求 <code>(end−begin)/8</code> 累加得到（空指针日志串 <code>logicalProcessor | process | system is nullptr</code> 在 <code>PerfDogServer.exe@0x1408cc188</code>）。</li><li>截断取用：<code>PerfDogServer.exe@0x1401ec75f</code> 调 <code>0x1401ecc10</code> 取 <code>min(user桶, capacity)</code>；剩余容量 = capacity − 已取，<code>PerfDogServer.exe@0x1401ec772</code> 再调 <code>0x1401ecc10</code> 取 <code>min(kernel桶, 剩余)</code>。</li><li>比例：<code>PerfDogServer.exe@0x1401ec77b</code>（<code>divsd xmm7, xmm6</code>）与 <code>PerfDogServer.exe@0x1401ec77f</code>（<code>divsd xmm8, xmm6</code>）。</li><li>写回：<code>PerfDogServer.exe@0x1401ec7ae</code> 写 <code>StatCPU+0x10 = user</code>，<code>PerfDogServer.exe@0x1401ec7b3</code> 写 <code>+0x18 = kernel</code>，<code>PerfDogServer.exe@0x1401ec7be</code> 写 <code>+0x20 = system</code>（来自 <code>PerfDogServer.exe@0x14015d1e0</code>）。</li></ul>
+<div class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 620" width="1280" height="620" style="background:#0f1115">
+<text x="24.0" y="30.0" font-size="15" text-anchor="start" fill="#e8ecf3" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">handlers::CPU::execute（0x1401ec260）：进程 CPU 时间的提取与折算</text>
+<text x="24.0" y="50.0" font-size="12" text-anchor="start" fill="#9aa4b2" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">输入：目标 pid（[this+0x10]）、进程快照条目；输出：StatCPU{user, kernel, system} 的 user/kernel 两个比例</text>
+<rect x="20.0" y="80.0" width="300.0" height="210.0" rx="8" fill="#171a21" stroke="#2a2f3a" stroke-width="1.2"/>
+<text x="32.0" y="102.0" font-size="13" text-anchor="start" fill="#ff8a3d" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">输入：OS 进程快照记录</text>
+<text x="32.0" y="123.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">按 pid 匹配：[obj+0x50] == pid</text>
+<text x="32.0" y="144.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">+0x28  UserTime   (100ns)</text>
+<text x="32.0" y="165.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">+0x30  KernelTime (100ns)</text>
+<text x="32.0" y="186.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">service+0x40 进程列表</text>
+<text x="32.0" y="207.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">service+0x20 逻辑处理器容器</text>
+<text x="32.0" y="228.0" font-size="12" text-anchor="start" fill="#6b7482" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">(this+8 → service)</text>
+<line x1="320.0" y1="150.0" x2="370.0" y2="150.0" stroke="#9aa4b2" stroke-width="1.6"/>
+<polygon points="370.0,150.0 362.7,153.4 362.7,146.6" fill="#9aa4b2"/>
+<text x="345.0" y="138.0" font-size="11" text-anchor="middle" fill="#9aa4b2" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">int64</text>
+<rect x="370.0" y="80.0" width="300.0" height="210.0" rx="8" fill="#171a21" stroke="#2a2f3a" stroke-width="1.2"/>
+<text x="382.0" y="102.0" font-size="13" text-anchor="start" fill="#ff8a3d" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">① 时间转毫秒</text>
+<text x="382.0" y="123.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">0x1401ec427  取 [rbx+0x28]</text>
+<text x="382.0" y="144.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">0x1401ec433  取 [rbx+0x30]</text>
+<text x="382.0" y="165.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">0x1401ec42b/437 call 0x1402b43c0</text>
+<text x="382.0" y="186.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">  cvtsi2sd → ÷ 10000.0</text>
+<text x="382.0" y="207.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">常量 [0x1408cc648] = 10000.0</text>
+<text x="382.0" y="228.0" font-size="12" text-anchor="start" fill="#6b7482" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">100ns tick ÷ 1e4 = 毫秒</text>
+<line x1="670.0" y1="150.0" x2="720.0" y2="150.0" stroke="#9aa4b2" stroke-width="1.6"/>
+<polygon points="720.0,150.0 712.7,153.4 712.7,146.6" fill="#9aa4b2"/>
+<text x="695.0" y="138.0" font-size="11" text-anchor="middle" fill="#9aa4b2" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">ms</text>
+<rect x="720.0" y="80.0" width="300.0" height="210.0" rx="8" fill="#171a21" stroke="#2a2f3a" stroke-width="1.2"/>
+<text x="732.0" y="102.0" font-size="13" text-anchor="start" fill="#ff8a3d" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">② Δ 累加到 CPUTime 桶</text>
+<text x="732.0" y="123.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">[this+0x20] ← 桶 A（User）</text>
+<text x="732.0" y="144.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">[this+0x30] ← 桶 B（Kernel）</text>
+<text x="732.0" y="165.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">0x1401ecc40：delta = 新值 − 旧值</text>
+<text x="732.0" y="186.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">  bucket += delta</text>
+<text x="732.0" y="207.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">0x1401ecc00 / 0x1401ecc40</text>
+<line x1="1020.0" y1="150.0" x2="1070.0" y2="150.0" stroke="#9aa4b2" stroke-width="1.6"/>
+<polygon points="1070.0,150.0 1062.7,153.4 1062.7,146.6" fill="#9aa4b2"/>
+<text x="1045.0" y="138.0" font-size="11" text-anchor="middle" fill="#9aa4b2" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">ms</text>
+<rect x="1070.0" y="80.0" width="190.0" height="210.0" rx="8" fill="#171a21" stroke="#2a2f3a" stroke-width="1.2"/>
+<text x="1082.0" y="102.0" font-size="13" text-anchor="start" fill="#4da3ff" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">③ 容量</text>
+<text x="1082.0" y="123.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">Δt = t_now − [this+0x18]</text>
+<text x="1082.0" y="144.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">0x1401ec748</text>
+<text x="1082.0" y="165.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">capacity = Δt × N</text>
+<text x="1082.0" y="186.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">0x1401ec754 mulsd</text>
+<text x="1082.0" y="207.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">N: 0x1401e8840</text>
+<polyline points="1165.0,290.0 1165.0,340.0 870.0,340.0 870.0,360.0" fill="none" stroke="#4da3ff" stroke-width="1.6"/>
+<polygon points="870.0,360.0 866.6,352.7 873.4,352.7" fill="#4da3ff"/>
+<text x="1010.0" y="332.0" font-size="11" text-anchor="middle" fill="#4da3ff" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">capacity (ms·cores)</text>
+<rect x="20.0" y="380.0" width="300.0" height="200.0" rx="8" fill="#171a21" stroke="#2a2f3a" stroke-width="1.2"/>
+<text x="32.0" y="402.0" font-size="13" text-anchor="start" fill="#ff8a3d" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">④ drain：min(桶, 剩余容量)</text>
+<text x="32.0" y="423.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">0x1401ec75f call 0x1401ecc10(A, cap)</text>
+<text x="32.0" y="444.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">  → 返回 min(A, cap)，桶 A 扣减</text>
+<text x="32.0" y="465.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">0x1401ec772 call 0x1401ecc10(B, cap−A)</text>
+<text x="32.0" y="486.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">  → 返回 min(B, cap−A)</text>
+<text x="32.0" y="507.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">先 User 后 Kernel，总量 ≤ capacity</text>
+<line x1="320.0" y1="480.0" x2="370.0" y2="480.0" stroke="#9aa4b2" stroke-width="1.6"/>
+<polygon points="370.0,480.0 362.7,483.4 362.7,476.6" fill="#9aa4b2"/>
+<text x="345.0" y="468.0" font-size="11" text-anchor="middle" fill="#9aa4b2" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">ms</text>
+<rect x="370.0" y="380.0" width="300.0" height="200.0" rx="8" fill="#171a21" stroke="#2a2f3a" stroke-width="1.2"/>
+<text x="382.0" y="402.0" font-size="13" text-anchor="start" fill="#39d98a" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">⑤ 除以容量 → 比例</text>
+<text x="382.0" y="423.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">0x1401ec77b divsd xmm7, xmm6</text>
+<text x="382.0" y="444.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">  user   = A_used / capacity</text>
+<text x="382.0" y="465.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">0x1401ec77f divsd xmm8, xmm6</text>
+<text x="382.0" y="486.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">  kernel = B_used / capacity</text>
+<text x="382.0" y="507.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">结果范围 0..1，且 user+kernel ≤ 1</text>
+<line x1="670.0" y1="480.0" x2="720.0" y2="480.0" stroke="#9aa4b2" stroke-width="1.6"/>
+<polygon points="720.0,480.0 712.7,483.4 712.7,476.6" fill="#9aa4b2"/>
+<text x="695.0" y="468.0" font-size="11" text-anchor="middle" fill="#9aa4b2" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">0..1</text>
+<rect x="720.0" y="380.0" width="300.0" height="200.0" rx="8" fill="#171a21" stroke="#2a2f3a" stroke-width="1.2"/>
+<text x="732.0" y="402.0" font-size="13" text-anchor="start" fill="#39d98a" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">⑥ 写入 StatCPU</text>
+<text x="732.0" y="423.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">0x1401ec7ae [rax+0x10] = user</text>
+<text x="732.0" y="444.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">0x1401ec7b3 [rax+0x18] = kernel</text>
+<text x="732.0" y="465.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">0x1401ec7be [rax+0x20] = system</text>
+<text x="732.0" y="486.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">system 来自 0x14015d1e0：</text>
+<text x="732.0" y="507.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">  PDH \Processor(_Total)\% Processor Time</text>
+<text x="24.0" y="606.0" font-size="11" text-anchor="start" fill="#6b7482" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">注：0x1401e8840 对 logicalProcessor 容器逐项求 (end − begin)/8 并累加得到逻辑处理器数 N；空指针日志串 0x1408cc188。</text>
+</svg></div><div class="cap">图 3：handlers::CPU::execute 内部流程：取进程时间 → 转毫秒 → 累桶 → 按 capacity 截断 → 除容量 → 写 StatCPU</div>
+<h2>4. 整机 CPU 来源：PDH <code>\Processor(_Total)\% Processor Time</code></h2>
+<p>一句话结论：TotalCPU 不走进程快照，而是系统自带的 PDH 性能计数器；这个值本身就是按时间片统计的 0–100 百分比，与频率无关、与大小核无关。</p>
+<p>PDH（Performance Data Helper）是 Windows 性能计数器 API，perfmon 里的计数器路径都通过它读取。PerfDog 用到的导入：<code>PdhOpenQueryW</code>、<code>PdhAddCounterW</code>、<code>PdhCollectQueryData</code>、<code>PdhGetFormattedCounterArrayW</code>、<code>PdhCloseQuery</code>；<code>getSystemCPUUsage</code>（<code>PerfDogServer.exe@0x14015d1e0</code>）经 <code>PerfDogServer.exe@0x140155200</code> 取数组后，在 <code>PerfDogServer.exe@0x14015535e</code> 调 <code>PdhGetFormattedCounterArrayW</code> 取格式化值，返回一个 double。计数器路径字符串 <code>\Processor(_Total)\% Processor Time</code> 位于 <code>PerfDogServer.exe#0x8bb908</code>（文件偏移）。</p>
+<p>语义：<code>% Processor Time</code> 的定义是 <code>1 − Δidle/Δtotal</code>，按每个逻辑处理器的时间片统计后汇总到 <code>_Total</code>。所以 8 个 E 核各忙 50% 和 8 个 P 核各忙 50% 都显示 50%；2.4GHz 与 5.0GHz 跑满一秒也显示相同值。</p>
+<div class="note">口径差异：Win11 任务管理器改用 <code>\Processor Information(_Total)\% Processor Utility</code>，那个计数器会按频率折算、可超过 100%。PerfDog 用的是经典的 <code>\Processor(_Total)\% Processor Time</code>，因此与「时间口径」一致，不反映睿频收益。</div>
+<h2>5. 采样循环、时间戳单位与 proto 传输</h2>
+<p>一句话结论：主循环每 40ms 一拍，时间戳 <code>now_ms</code> 来自 QPC tick ÷ (频率/1000)，按处理耗时补偿睡眠；handler 收到的是毫秒，proto 的 <code>Performance.time</code> 主路径存的是毫秒×1e6 的纳秒值。</p>
+<p>主采样循环 <code>PerfDogServer.exe@0x140276ce0</code>：每拍 <code>PerfDogServer.exe@0x140276d30</code> 调时钟函数取 now_ms 存入 xmm6；<code>PerfDogServer.exe@0x140276e83</code> 调采样方法 <code>0x140276b00</code>，其中 <code>PerfDogServer.exe@0x140276c0a</code> 把 xmm6 作为 xmm1 传给每个 handler 的 execute（<code>PerfDogServer.exe@0x140276c0d</code> call [vtable+8]）。处理完在 <code>PerfDogServer.exe@0x140276e88</code> 再取 now_ms，<code>PerfDogServer.exe@0x140276e8d</code> 减得 elapsed(ms)；阈值常量 <code>PerfDogServer.exe@0x1408d3ce8</code> = 40.0（double 0x4044000000000000），<code>PerfDogServer.exe@0x140276e9c</code> 装 40（0x28），<code>PerfDogServer.exe@0x140276ea1</code> 减 elapsed，<code>PerfDogServer.exe@0x140276ea3</code> 调 Sleep(ecx)。</p>
+<p>时钟函数 <code>PerfDogServer.exe@0x1402b41a0</code>：首次调用时 <code>PerfDogServer.exe@0x1402b42e9</code> 调 QueryPerformanceFrequency 拿 freq，在 <code>PerfDogServer.exe@0x1402b42a3</code>–<code>PerfDogServer.exe@0x1402b42a9</code> 将 freq ÷ 1000.0 得到「每毫秒 tick 数」，<code>PerfDogServer.exe@0x1402b42b1</code> 写入 <code>[0x140b8b590]</code>；之后 <code>PerfDogServer.exe@0x1402b4286</code> 取 QPC 计数，<code>PerfDogServer.exe@0x1402b428c</code> 除以该除数返回毫秒。</p>
+<div class="note">易错点：<code>[0x140b8b590]</code> 在静态文件里是 0，除数在运行时才由 <code>QueryPerformanceFrequency()/1000</code> 写入。若只读静态值会把它误判成「秒」——本文作者第一轮就踩了这个坑，第二轮找到写入点后纠正为毫秒。</div>
+<p>proto 传输：<code>Performance.time</code> 是 double（字段 1，见 §7 描述符解析）。主路径 <code>PerfDogServer.exe@0x140276bd8</code> 把 xmm6 乘 <code>[0x1408cc650]</code> = 1000000.0，<code>PerfDogServer.exe@0x140276be0</code> 写入 <code>[Performance+0x188]</code>，即毫秒×1e6 = 纳秒（与 <code>TimeInfo.timeNs</code> 对应）；而传给 execute 的 xmm1 仍是毫秒。另一条调用路径 <code>PerfDogServer.exe@0x14027093a</code> 直接把 xmm6（毫秒）写入 <code>[Performance+0x188]</code>。</p>
+<p>桌面端换算：<code>PerfDog.jar!com/perfdog/core/a7.class#Qf</code> 中 <code>getUser()×100.0</code>（字节码 59–65）、<code>getKernel()×100.0</code>（字节码 72–78）、<code>dadd</code>（字节码 85）得 AppCPU；<code>getSystem()</code>（字节码 90）原样作为 TotalCPU。</p>
+<div class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 360" width="1280" height="360" style="background:#0f1115">
+<text x="24.0" y="30.0" font-size="15" text-anchor="start" fill="#e8ecf3" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">主采样循环 0x140276ce0：40 ms 一拍（25 Hz），按处理耗时补偿睡眠</text>
+<text x="24.0" y="50.0" font-size="12" text-anchor="start" fill="#9aa4b2" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">循环体每拍：取 now_ms → 遍历 TestCommon handler map 调 execute → 计算处理耗时 → Sleep(40 − elapsed)</text>
+<rect x="30.0" y="80.0" width="255.0" height="130.0" rx="8" fill="#171a21" stroke="#2a2f3a" stroke-width="1.2"/>
+<text x="42.0" y="102.0" font-size="13" text-anchor="start" fill="#ff8a3d" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">① 取时间戳</text>
+<text x="42.0" y="121.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">0x140276d30</text>
+<text x="42.0" y="140.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">call 0x1402b41a0</text>
+<text x="42.0" y="159.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">xmm6 = now_ms</text>
+<text x="42.0" y="178.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">（QPC tick ÷ (freq/1000)）</text>
+<line x1="285.0" y1="145.0" x2="355.0" y2="145.0" stroke="#9aa4b2" stroke-width="1.6"/>
+<polygon points="355.0,145.0 347.7,148.4 347.7,141.6" fill="#9aa4b2"/>
+<text x="303.0" y="132.0" font-size="11" text-anchor="middle" fill="#9aa4b2" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">now_ms</text>
+<rect x="355.0" y="80.0" width="255.0" height="130.0" rx="8" fill="#171a21" stroke="#2a2f3a" stroke-width="1.2"/>
+<text x="367.0" y="102.0" font-size="13" text-anchor="start" fill="#ff8a3d" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">② 采样所有 handler</text>
+<text x="367.0" y="121.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">0x140276e83 call 0x140276b00</text>
+<text x="367.0" y="140.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">0x140276c0d call [vtable+8]</text>
+<text x="367.0" y="159.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">xmm1 = now_ms（毫秒）</text>
+<text x="367.0" y="178.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">proto time = ms × 1e6（纳秒）</text>
+<line x1="610.0" y1="145.0" x2="680.0" y2="145.0" stroke="#9aa4b2" stroke-width="1.6"/>
+<polygon points="680.0,145.0 672.7,148.4 672.7,141.6" fill="#9aa4b2"/>
+<text x="628.0" y="132.0" font-size="11" text-anchor="middle" fill="#9aa4b2" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">elapsed</text>
+<rect x="680.0" y="80.0" width="255.0" height="130.0" rx="8" fill="#171a21" stroke="#2a2f3a" stroke-width="1.2"/>
+<text x="692.0" y="102.0" font-size="13" text-anchor="start" fill="#4da3ff" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">③ 计算处理耗时</text>
+<text x="692.0" y="121.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">0x140276e88 再取 now_ms</text>
+<text x="692.0" y="140.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">0x140276e8d subsd xmm0, xmm6</text>
+<text x="692.0" y="159.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">elapsed = 本拍处理耗时(ms)</text>
+<text x="692.0" y="178.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">xmm7 = [0x1408d3ce8] = 40.0</text>
+<line x1="935.0" y1="145.0" x2="1005.0" y2="145.0" stroke="#9aa4b2" stroke-width="1.6"/>
+<polygon points="1005.0,145.0 997.7,148.4 997.7,141.6" fill="#9aa4b2"/>
+<text x="953.0" y="132.0" font-size="11" text-anchor="middle" fill="#9aa4b2" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">40 − elapsed</text>
+<rect x="1005.0" y="80.0" width="255.0" height="130.0" rx="8" fill="#171a21" stroke="#2a2f3a" stroke-width="1.2"/>
+<text x="1017.0" y="102.0" font-size="13" text-anchor="start" fill="#39d98a" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">④ 补足到 40 ms</text>
+<text x="1017.0" y="121.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">0x140276e9c mov ecx, 0x28</text>
+<text x="1017.0" y="140.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">0x140276ea1 sub ecx, eax</text>
+<text x="1017.0" y="159.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">0x140276ea3 Sleep(ecx)</text>
+<text x="1017.0" y="178.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">若 elapsed ≥ 40 则不睡</text>
+<polyline points="1132.0,210.0 1132.0,275.0 157.0,275.0 157.0,210.0" fill="none" stroke="#4da3ff" stroke-width="1.6" stroke-dasharray="6 4"/>
+<polygon points="157.0,210.0 160.4,217.3 153.6,217.3" fill="#4da3ff"/>
+<text x="640.0" y="265.0" font-size="11" text-anchor="middle" fill="#4da3ff" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">下一拍（t + 40ms）</text>
+<text x="640.0" y="300.0" font-size="11" text-anchor="middle" fill="#6b7482" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">常量核对：0x1408d3ce8 = 0x4044000000000000 = 40.0（double）；0x140276e9c 的 0x28 = 40</text>
+<text x="24.0" y="338.0" font-size="11" text-anchor="start" fill="#6b7482" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">说明：40 ms 是 handler 采集节拍；导出报表的逐秒行属于后续聚合层口径，本文未在 PC 端追到该聚合代码。</text>
+</svg></div><div class="cap">图 4：主采样循环 40ms 节拍：取 now_ms → 调 handler → 算处理耗时 → Sleep(40 − elapsed)</div>
+<div class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 430" width="1200" height="430" style="background:#0f1115">
+<text x="24.0" y="30.0" font-size="15" text-anchor="start" fill="#e8ecf3" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">collector.proto 结构与桌面端换算（内嵌 FileDescriptorProto @0x8be9d0）</text>
+<text x="24.0" y="50.0" font-size="12" text-anchor="start" fill="#9aa4b2" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">StatCPU 三个字段的语义与单位由 proto 描述符直接确认；AppCPU 由 user/kernel 乘 100 得到</text>
+<rect x="30.0" y="80.0" width="420.0" height="210.0" rx="8" fill="#171a21" stroke="#2a2f3a" stroke-width="1.2"/>
+<text x="42.0" y="102.0" font-size="13" text-anchor="start" fill="#ff8a3d" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">message Performance</text>
+<text x="42.0" y="124.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">1  time      double   ← 采样时刻（主路径纳秒）</text>
+<text x="42.0" y="146.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">2  cpu       StatCPU</text>
+<text x="42.0" y="168.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">8  systemCPU StatSystemCPU</text>
+<text x="42.0" y="190.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">9  systemCPUClock StatSystemCPUClock</text>
+<text x="42.0" y="212.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">21 treeCpu   StatCPU</text>
+<text x="42.0" y="234.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">7  thread    StatThread</text>
+<line x1="450.0" y1="190.0" x2="520.0" y2="190.0" stroke="#9aa4b2" stroke-width="1.6"/>
+<polygon points="520.0,190.0 512.7,193.4 512.7,186.6" fill="#9aa4b2"/>
+<rect x="520.0" y="80.0" width="260.0" height="210.0" rx="8" fill="#171a21" stroke="#2a2f3a" stroke-width="1.2"/>
+<text x="532.0" y="102.0" font-size="13" text-anchor="start" fill="#4da3ff" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">message StatCPU</text>
+<text x="532.0" y="128.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">1  user   double</text>
+<text x="532.0" y="154.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">2  kernel double</text>
+<text x="532.0" y="180.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">3  system double</text>
+<line x1="780.0" y1="190.0" x2="850.0" y2="190.0" stroke="#9aa4b2" stroke-width="1.6"/>
+<polygon points="850.0,190.0 842.7,193.4 842.7,186.6" fill="#9aa4b2"/>
+<rect x="850.0" y="80.0" width="320.0" height="210.0" rx="8" fill="#171a21" stroke="#2a2f3a" stroke-width="1.2"/>
+<text x="862.0" y="102.0" font-size="13" text-anchor="start" fill="#39d98a" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">桌面端 a7.Qf</text>
+<text x="862.0" y="126.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">app    = user×100 + kernel×100</text>
+<text x="862.0" y="150.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">total  = system（原样）</text>
+<text x="862.0" y="174.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">getUser()×100.0  @ 字节码 59–65</text>
+<text x="862.0" y="198.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">getKernel()×100.0 @ 字节码 72–78</text>
+<text x="862.0" y="222.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">getSystem()       @ 字节码 90</text>
+<rect x="30.0" y="320.0" width="560.0" height="80.0" rx="8" fill="#171a21" stroke="#2a2f3a" stroke-width="1.2"/>
+<text x="42.0" y="342.0" font-size="13" text-anchor="start" fill="#ffcc55" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">单位约定</text>
+<text x="42.0" y="364.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">native user/kernel：0..1 比例（占整机能力）  system：0..100 百分比（PDH 输出）</text>
+<rect x="620.0" y="320.0" width="550.0" height="80.0" rx="8" fill="#171a21" stroke="#2a2f3a" stroke-width="1.2"/>
+<text x="632.0" y="342.0" font-size="13" text-anchor="start" fill="#ffcc55" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">TimeInfo</text>
+<text x="632.0" y="364.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">1  timeNs  int64  → 与 Performance.time 主路径「毫秒×1e6」对应</text>
+</svg></div><div class="cap">图 5：collector.proto 的 Performance / StatCPU 字段与桌面端 ×100 换算</div>
+<h2>6. 口径边界与 Android 对比：不感知睿频、不区分大小核</h2>
+<p>一句话结论：PC 端原始 CPU 使用率是纯时间占比，不含频率折算，也不建模大小核能力差异；Android 端原始指标同样如此，但它额外提供一个按频率比归一化的指标，PC 端没有对应字段。</p>
+<p>PC 端后果：① 睿频不参与——同一 50% 在低频和高频下读数相同，不能反推算力；② 大小核等权——满载 8 个 E 核与满载 8 个 P 核都显示 100%，尽管实际吞吐不同（任务管理器的进程 CPU 列也是时间口径，而 Win11 整机 CPU 用 Processor Utility 会做频率折算）。PerfDog 另有独立的 CPU Clock 指标（<code>StatSystemCPUClock</code>），但不参与使用率公式。</p>
+<p>Android 端（对照）：进程时间来自 <code>/proc/&lt;pid&gt;/stat</code>，整机与每核来自 <code>/proc/stat</code>（采集 APK 的 <code>libnative_lib.so</code> 链接 libuv，使用 <code>uv_cpu_info</code> / <code>uv_getrusage</code>，并读 <code>/sys/devices/system/cpu/cpu%u/cpufreq/scaling_cur_freq</code>）；采样周期 1s（导出 xlsx 时间列 0/1000/2000ms，monoTime 每行 +1e6µs）。公式与 PC 同形：</p>
+<pre><code>Android TotalCPU% = mean(各核 busy/total × 100)        // 8 核样本 [54,52,56,77,62,77,34,47] 均值 57.375 → 57
+Android AppCPU%   = Δ进程(utime+stime) / (Δt × N) × 100
+Android Normalized = raw × (Σ当前各核频率 / Σ各核最大频率)</code></pre>
+<table><thead><tr><th>维度</th><th>PC 端（PerfDogServer.exe）</th><th>Android 端</th></tr></thead><tbody><tr><td>进程时间</td><td>NtQuerySystemInformationEx(0x6B) 快照 +0x28/+0x30（100ns→÷10000→ms）</td><td>/proc/&lt;pid&gt;/stat utime+stime（或 /proc/self/stat）</td></tr><tr><td>整机时间</td><td>PDH <code>\Processor(_Total)\% Processor Time</code>（0–100）</td><td>/proc/stat 每核忙闲，TotalCPU = 各核利用率均值</td></tr><tr><td>采样节拍</td><td>40ms（25Hz），QPC 毫秒时间戳</td><td>1s（xlsx 时间列 1000ms）</td></tr><tr><td>AppCPU 公式</td><td>(ΔUser + ΔKernel) / (Δt × N) × 100</td><td>Δ进程 CPU 时间 / (Δt × N) × 100</td></tr><tr><td>频率归一化</td><td>无（StatCPU 仅 user/kernel/system）</td><td>Normalized = raw × Σf_cur / Σf_max</td></tr><tr><td>逐核指标</td><td>无使用率逐核字段（另有 CPU Clock）</td><td>CPU_CORE_USAGE / NORMALIZED_CPU_CORE_USAGE</td></tr><tr><td>实测验证</td><td>反编译公式 + 桌面端换算字节码</td><td>1074 个 1s 样本：TotalCPU=8 核均值 MAE 0.386pp；归一化因子 App/Total 一致 MAE 0.0095；官方公式复算 MAE≈2.6pp</td></tr></tbody></table>
+<div class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 560" width="1280" height="560" style="background:#0f1115">
+<text x="24.0" y="30.0" font-size="15" text-anchor="start" fill="#e8ecf3" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">PC 端 vs Android 端：原始指标都是时间占比；Android 另有频率归一化指标</text>
+<text x="24.0" y="50.0" font-size="12" text-anchor="start" fill="#9aa4b2" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">PC 主线见 §1–§5；此处单独对比两端数据源、采样节拍与公式，不混入主线叙述</text>
+<rect x="30.0" y="80.0" width="600.0" height="200.0" rx="8" fill="#171a21" stroke="#2a2f3a" stroke-width="1.2"/>
+<text x="42.0" y="102.0" font-size="13" text-anchor="start" fill="#ff8a3d" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">PC 端：PerfDogServer.exe（Windows）</text>
+<text x="42.0" y="124.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">进程时间：NtQuerySystemInformationEx(0x6B) 快照</text>
+<text x="42.0" y="146.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">            +0x28 UserTime / +0x30 KernelTime（100ns）→ ÷10000 → ms</text>
+<text x="42.0" y="168.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">整机时间：PDH \Processor(_Total)\% Processor Time</text>
+<text x="42.0" y="190.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">采样节拍：40 ms（25 Hz），QPC 毫秒时间戳</text>
+<text x="42.0" y="212.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">AppCPU%  = (ΔUser + ΔKernel) / (Δt × N) × 100</text>
+<text x="42.0" y="234.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">TotalCPU% = PDH _Total（0..100）</text>
+<text x="42.0" y="256.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">频率归一化：无（StatCPU 只有 user/kernel/system）</text>
+<rect x="660.0" y="80.0" width="590.0" height="200.0" rx="8" fill="#171a21" stroke="#2a2f3a" stroke-width="1.2"/>
+<text x="672.0" y="102.0" font-size="13" text-anchor="start" fill="#4da3ff" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">Android 端：PerfDogServer + 采集 APK</text>
+<text x="672.0" y="124.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">进程时间：/proc/&lt;pid&gt;/stat（utime+stime，或 /proc/self/stat）</text>
+<text x="672.0" y="146.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">整机时间：/proc/stat 每核忙闲（libuv uv_cpu_info）</text>
+<text x="672.0" y="168.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">当前频率：/sys/.../cpufreq/scaling_cur_freq</text>
+<text x="672.0" y="190.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">采样节拍：1 s（导出 xlsx 时间列 0/1000/2000 ms）</text>
+<text x="672.0" y="212.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">AppCPU%  = Δ进程CPU / (Δt × N) × 100</text>
+<text x="672.0" y="234.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">TotalCPU% = 各核利用率均值（8 核实测 MAE 0.386pp）</text>
+<text x="672.0" y="256.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">Normalized = raw × Σ当前频率 / Σ最大频率</text>
+<rect x="30.0" y="320.0" width="600.0" height="130.0" rx="8" fill="#171a21" stroke="#2a2f3a" stroke-width="1.2"/>
+<text x="42.0" y="342.0" font-size="13" text-anchor="start" fill="#39d98a" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">两者相同点</text>
+<text x="42.0" y="364.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">原始百分比都是「时间占比」，所有逻辑核等权（不区分 P/E 核）</text>
+<text x="42.0" y="386.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">都不感知睿频：同一 50% 在低频与高频下读数相同</text>
+<text x="42.0" y="408.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">AppCPU 都是「占整机能力百分比」：单核跑满 ≈ 100/N %</text>
+<rect x="660.0" y="320.0" width="590.0" height="130.0" rx="8" fill="#171a21" stroke="#2a2f3a" stroke-width="1.2"/>
+<text x="672.0" y="342.0" font-size="13" text-anchor="start" fill="#ffcc55" font-weight="700" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">关键差异</text>
+<text x="672.0" y="364.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">Android 额外输出 NORMALIZED_CPU_USAGE（乘频率比），PC 无对应字段</text>
+<text x="672.0" y="386.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">Android 有 CPU_CORE_USAGE / NORMALIZED_CPU_CORE_USAGE 逐核指标</text>
+<text x="672.0" y="408.0" font-size="12" text-anchor="start" fill="#c9d1dc" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">PC 有独立 CPU Clock 指标（StatSystemCPUClock），不参与使用率公式</text>
+<text x="30.0" y="500.0" font-size="12" text-anchor="start" fill="#e8ecf3" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">结论：不能用原始 CPU 使用率反推算力；需要频率影响时 Android 看 Normalized，PC 看 CPU Clock 列。</text>
+<text x="30.0" y="526.0" font-size="11" text-anchor="start" fill="#6b7482" font-family="-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">Android xlsx 实测样本（2026-11-27，PD_20261127_20_06_53.xlsx）：共 1074 个 1s 样本，TotalCPU = mean(8 核)。</text>
+</svg></div><div class="cap">图 6：PC 端与 Android 端的数据源、采样节拍与公式对比</div>
+<p>实测旁证（Android）：导出报告 <code>PD_20261127_20_06_53.xlsx</code> 一行 App=36 / Total=57 / NApp=19 / NTotal=30，8 核占用均值 57.375≈TotalCPU 57；1074 个样本的 TotalCPU 与 8 核均值平均绝对误差 0.386 个百分点；App 与 Total 的归一化因子之差 MAE 0.0095，说明两者乘的是同一个频率因子。PC 端无对应归一化字段，因此不能在 PC 上做类似换算。</p>
+<h2>7. 证据索引与复现方法</h2>
+<p>一句话结论：PC 端关键结论均落到具体指令地址或常量；可复现材料在 <code>F:\ClaudeJobStats\_perfdog_re</code> 与规划目录。引用约定：<code>PerfDogServer.exe@&lt;VA&gt;</code> 为虚拟地址（image base 0x140000000）；<code>PerfDogServer.exe#&lt;文件偏移&gt;</code> 为文件偏移；<code>PerfDog.jar!com/perfdog/...</code> 为 jar 内类路径。</p>
+<table><thead><tr><th>地址 / 位置</th><th>证据内容</th><th>支撑结论</th></tr></thead><tbody><tr><td>PerfDogServer.exe@0x1401ec260</td><td>handlers::CPU::execute 入口（RTTI .?AVCPU@handlers@@，vtable 0x1408cc178）</td><td>CPU 计算主入口</td></tr><tr><td>PerfDogServer.exe@0x1401ec42b / @0x1401ec437</td><td>取 [rbx+0x28]/[rbx+0x30] 并 call 0x1402b43c0</td><td>UserTime/KernelTime 来源</td></tr><tr><td>PerfDogServer.exe@0x1402b43c8</td><td>divsd xmm0, [0x1408cc648]（常量 10000.0）</td><td>100ns → 毫秒</td></tr><tr><td>PerfDogServer.exe@0x1401ecc40</td><td>delta = 新值 − 旧值；bucket += delta</td><td>CPUTime 桶累计</td></tr><tr><td>PerfDogServer.exe@0x1401ec748 / @0x1401ec754</td><td>Δt = t − [this+0x18]；mulsd × 核数</td><td>capacity = Δt × N</td></tr><tr><td>PerfDogServer.exe@0x1401e8840</td><td>logicalProcessor 容器 (end−begin)/8 求和</td><td>逻辑核数 N</td></tr><tr><td>PerfDogServer.exe@0x1401ecc10</td><td>min(桶, capacity) 并扣减桶</td><td>按窗口容量截断</td></tr><tr><td>PerfDogServer.exe@0x1401ec77b / @0x1401ec77f</td><td>divsd xmm7, xmm6；divsd xmm8, xmm6</td><td>user/kernel 比例 = 用量/capacity</td></tr><tr><td>PerfDogServer.exe@0x1401ec7ae / @0x1401ec7b3 / @0x1401ec7be</td><td>写 StatCPU+0x10/+0x18/+0x20</td><td>写入 user/kernel/system</td></tr><tr><td>PerfDogServer.exe@0x1401e7b0e–@0x1401e7b22</td><td>mov r9d,4；lea edx,[r9+0x67] → class 0x6B；call 0x1401e98a0</td><td>快照系统调用与 class</td></tr><tr><td>PerfDogServer.exe@0x1401e7740 / @0x1401e77ba / @0x1401e78a3</td><td>解析器：最小 0x50；next=off+dword[rec+4]；push 记录指针</td><td>进程记录来自 OS 快照</td></tr><tr><td>PerfDogServer.exe@0x14015d1e0</td><td>getSystemCPUUsage → 0x140155200 → PdhGetFormattedCounterArrayW（@0x14015535e）</td><td>TotalCPU 来自 PDH</td></tr><tr><td>PerfDogServer.exe#0x8bb908</td><td>字符串 \Processor(_Total)\% Processor Time</td><td>PDH 计数器路径</td></tr><tr><td>PerfDogServer.exe@0x1402b41a0 / @0x1402b42b1 / @0x1402b428c</td><td>QPC÷(freq/1000) → 毫秒；除数写入 [0x140b8b590]</td><td>时钟单位 = 毫秒</td></tr><tr><td>PerfDogServer.exe@0x140276d30–@0x140276ea3</td><td>取 now_ms → 调 0x140276b00 → elapsed → Sleep(40−elapsed)</td><td>40ms / 25Hz 采样循环</td></tr><tr><td>PerfDogServer.exe@0x1408d3ce8</td><td>double 0x4044000000000000 = 40.0</td><td>采样周期常量</td></tr><tr><td>PerfDogServer.exe@0x140276bd8 / @0x140276be0</td><td>×(1e6)；写 [Performance+0x188]</td><td>Performance.time 主路径存纳秒</td></tr><tr><td>PerfDogServer.exe#0x8be9d0</td><td>内嵌 windows_collector.proto 描述符起点</td><td>Performance/StatCPU schema</td></tr><tr><td>PerfDog.jar!com/perfdog/core/a7.class#Qf</td><td>getUser()×100 + getKernel()×100；getSystem() 原样（字节码 59–90）</td><td>桌面端换算</td></tr><tr><td>PerfDogServer.exe@0x1408cc188</td><td>字符串 logicalProcessor | process | system is nullptr</td><td>确认对象为逻辑处理器集合</td></tr></tbody></table>
+<table><thead><tr><th>常量 / 串</th><th>值</th><th>含义</th></tr></thead><tbody><tr><td>[0x1408cc648]</td><td>10000.0</td><td>100ns tick ÷ 1e4 = 毫秒</td></tr><tr><td>[0x1408cc650]</td><td>1000000.0</td><td>毫秒 × 1e6 = 纳秒（Performance.time）</td></tr><tr><td>[0x1408d3ce8]</td><td>40.0（0x4044000000000000）</td><td>采样周期 ms</td></tr><tr><td>[0x1408cb370]</td><td>1000.0</td><td>QPC 频率 ÷ 1000 得每毫秒 tick 数</td></tr><tr><td>\Processor(_Total)\% Processor Time</td><td>文件偏移 0x8bb908</td><td>PDH 整机 CPU 计数器路径</td></tr><tr><td>Performance 字段 1 / StatCPU 字段 1–3</td><td>time double / user,kernel,system double</td><td>proto 描述符解析结果（0x8be9d0）</td></tr></tbody></table>
+<p>复现材料：采集/反编译中间产物在 <code>F:\ClaudeJobStats\_perfdog_re</code>（含 <code>server.7z</code> 解出的各 API 级 PerfDogServer、<code>win\PerfDogServer.exe</code>、<code>dex\</code>、<code>apk\</code>）；逆向过程记录在 <code>F:\ClaudeJobStats\.planning\2026-12-11-perfdog-cpu\findings.md</code> 与 <code>progress.md</code>；Android 验证数据在 <code>D:\PerfDog(v12.1.260616)\data\com.sarosgame.S1Game\2026_11_27\PD_20261127_20_06_53.xlsx</code>。文档生成脚本在 <code>F:\ClaudeJobStats\.planning\2026-12-22-perfdog-cpu-doc\</code>（<code>figs.py</code>、<code>gen_doc.py</code>、<code>verify_doc.py</code>、<code>svg/</code>、<code>png/</code>）。</p>
+<p>方法要点：① 用 RTTI 类型描述符/COL/vtable 定位 C++ 类与虚函数（handlers::CPU、StatCPU、Performance、TestCommon）；② 用内嵌 FileDescriptorProto 解析确认 proto 字段与类型；③ 用 javap 确认桌面端 ×100 换算；④ 对运行时初始化的全局除数必须找到写入点再定单位。</p>
+<h2>8. 相关文档</h2>
+<ul><li><a href="./Windows-进程CPU使用率-时间口径vs频率折算-任务管理器-PerfDog-PerfSight对比.html" style="color:#4da3ff">Windows 进程 CPU 使用率：时间口径 vs 频率折算（任务管理器 / PerfDog / PerfSight 对照）</a> —— 实测对照，验证 PerfDog PC 端与引擎同为时间口径。</li><li><a href="./S1Game-多人技能组长帧归因-PerfDog-Trace联合分析-PSO等待-纹理流送Flush.html" style="color:#4da3ff">S1Game 多人技能组长帧归因：PerfDog + Trace 联合分析（PSO 等待 / 纹理流送 Flush）</a> —— PerfDog 指标在长帧排查中的使用案例。</li></ul>
+</main>
+<footer>生成：PerfDog-CPU使用率-计算原理逆向-PC端PDH与进程快照-40ms采样-20261222 · 证据均来自 PerfDog v12.1.260616 二进制与导出数据，未修改任何原始工件。</footer>
+</body></html>
