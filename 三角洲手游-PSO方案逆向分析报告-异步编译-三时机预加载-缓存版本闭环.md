@@ -1,7 +1,7 @@
 # 三角洲行动手游 · PSO 方案逆向分析报告
 
 > 目标：`com.tencent.tmgp.dfm` v1.201.37119.49（versionCode 2362）· UE 4.24.2 Shipping · Android_ASTCClient · 2026-12-18
-> 完整图文版（含 8 张架构/流程图）：`E:\AiDoc\三角洲手游-PSO方案逆向分析报告-异步编译-三时机预加载-缓存版本闭环.html`
+> 完整图文版（含 9 张架构/流程图）：`E:\AiDoc\三角洲手游-PSO方案逆向分析报告-异步编译-三时机预加载-缓存版本闭环.html`
 
 ## 零、证据等级说明（必读）
 
@@ -40,7 +40,7 @@
 |----|------|------------|------|
 | 配置层 | APK `assets/`：`QCC_500638030`（10,446 B）、`UE4CommandLine.txt`（40 B） | QCC 6 档设备分档（level 0-5，defLevel=4）、GPU 匹配规则 | QCC 无任何 PSO 字段；APK assets 不含 PerfGear / Default*.ini |
 | pak 层 | `assets/main.obb.png`（明文 ZIP 1.39 GB）→ 17 个 pak | 单一 `Android_ASTCClient` flavor；UE4 pak v11；`FPakInfo` 尾部 magic 0x5A6F12E1；压缩方法表含 Oodle | pak index+data 加密（index 首字节非 0xFF）；`PakSelector` JSON 以 PSLM 加密；内部清单不可读 |
-| 代码层 | `libUE4.so`（561,598,448 B，ELF64 arm64，strip） | 959 条 PSO 相关字符串、类/枚举/方法命名、CVar 全表、日志格式、缓存产物名 | ASCII 逐字节 XOR 0x10、UTF-16 每 word XOR 0x1010；定制 RELR + 无 RTTI，静态无 xref |
+| 代码层 | `libUE4.so`（561,598,448 B，ELF64 arm64，strip） | 959 条 PSO 相关字符串、类/枚举/方法命名、CVar 全表、日志格式、缓存产物名 | ASCII 逐字节 XOR 0x10、UTF-16 每 word XOR 0x1010；定制 RELR + 无 RTTI。（2026-12-23 更正：先前“静态无 xref”系自写 ADRP 解码 bug；修正后 5,715,827 条 ADRP 中 1,813,110 条指向 .rodata，可用 ADRP+ADD 定位字符串→函数，已用 WSL Kuna 解编译锚点函数，见第十三节） |
 | 运行时 | 之前 Civi 2 截屏 / logcat（34,832 行）/ 设置界面 | 6 画质档与 QCC level 对应；移动端无“重新预热着色器”按钮 | Shipping 裁掉 UE 日志，logcat 无 PSO 行；无 root、不可调试 |
 
 解码方法：`libUE4.so` 的 ASCII 字符串逐字节 XOR 0x10；UTF-16（TEXT 宏）按 16-bit word 整体 XOR 0x1010。用已知明文 `r.MobileShadingPath` 验证后全量扫描，筛出 959 条 PSO 相关字符串（`scripts_pso/pso_strings.txt`）。
@@ -198,3 +198,109 @@ pak 层限制：17 个 pak 合计约 1.13 GB，单一 `Android_ASTCClient` flavo
 | 移动端是否所有质量档都开全量预编译 | 受多个 DFMPSO / pso CVar 控制 | 切画质档观察 `PrecompileAll PerfGearQualityLevel` 日志或统计 |
 
 动态验证最小闭环：安装同一 APK 跑一局，检查 `/sdcard/Android/data/com.tencent.tmgp.dfm/files/` 下是否生成 `CompiledPSO_*`、`PSOCache` 进度 ini、`VulkanPSO.cache`；用非 Shipping / 打开 `LogDFMPSO` / `LogPSOCacheSys` / `LogPSOWarmupDriver` 抓 `[PrecompilePSO] OnFlowStart/OnFlowFinish`、`PSO CompilationComplete on stage: START_UP`、`IsVideoMPLoading Fallback ...`；统计 `PSO_CreateIn*` 与 `OnGfxStatsUpdate: Hit/Precompiled/Total`。
+
+
+## 十三、2026-12-23 更新：字符串 xref 修正与函数级锚点
+
+**更正**：此前“静态无 xref”的说法作废——原因是自写扫描器把 ADRP 的 imm21 解错（应为 `immhi<<2 | immlo`）。修正后统计：`.text` 共 5,715,827 条 `ADRP`，其中 **1,813,110 条**目标页落在 `.rodata`（0x1553900..0x3b0cf9e）。用 `ADRP Xd,page` + 后续 `ADD Xd,Xd,#low12` 配对，可把字符串地址映射回代码 PC；再按地址用 Kuna `decompile-all --addr` 解编译。验证例：`r.AsyncPipelineCompile` @0x3114e1e → PC 0x19a611d8 → 函数 0x19a5f6f4（PSO CVar 注册块）。
+
+图9（HTML 内嵌）展示这些锚点；已定位并 Kuna 解编译的函数：
+
+| 锚点函数 | 大小 | 命中字符串 / 判定 |
+|----------|------|-------------------|
+| `0x104e501c` | 10,312 B | `PipelineStateCache_GetAndOrCreateGraphicsPipelineState`、`GetAndOrCreateGraphicsPipelineState FlushAuxiliaryRHIThread ... DoAsyncCompile:%d ...`、`CreateGraphicsPipelineState PipelineState ... DispatchToAux:%d AsyncCompile:%d ...`、`PSO_Unknow`、`logpso`、`psocache` → 运行期 PSO 创建决策主函数 |
+| `0x19a54fbc` | 1,752 B | `CreateGraphicsPipelineState FromCheck ... DispatchToAux:%d AsyncCompile:%d IsRunningAuxRHIThread:%d GAllowDispatchToAuxRHI:%d ...` → RHI 侧创建/分发 |
+| `0xf7dc5d4` | 1,156 B | `UDFMFlowPrecompilePSO`、`[PrecompilePSO] OnFlowStart`、`Check Progress every %.3f seconds` → 启动/切图 GameFlow 预编译节点 `OnFlowStart` |
+| `0x15f89a04` | 1,544 B | `OnBeginLoadingPrecompilePSOMobile started target %s at stage %s` 等 → 移动端加载预编译入口 |
+| `0x12384c34` | 48 B | `[PSOWait] OnPSOCompilationComplete on stage ENTER_MAP ...` → 预编译完成回调/日志 |
+| `0x19a5f6f4` | 8,456 B | 注册 `r.AsyncPipelineCompile`、`r.ShaderPipelineCache.*`、`r.AuxRHI.WorkerPool.*`、`r.AllowDispatchToAuxRHI`、`r.ForceRecentlyUseDrawCommandDispatchToRT`、`pso.FilterAuxRHIDispatchedOnPrecompile`、`r.PSOCache.*`、`r.PSOLog` 等（65 条） |
+| `0x19ad0738` | 8,488 B | 注册/初始化 `r.ShaderPipelineCache.StartupMode/GameFileMaskEnabled/BatchSize/BatchTime/PrecompileBatchSize/PrecompileBatchTime/BackgroundBatchSize/BackgroundBatchTime/PrecompilePSODiff/AllowAuxRHIPreCompilePSO/AuxRHIInFlightLimit`、`pso.PrecompileLowCPUMode` 等（84 条） |
+| `0x15f92104` | 8,152 B | 注册 `pso.EnablePrecompileOnLoading/PreLoadMap/OnUseStreamingSetting`、`pso.WarmPSOWhenLoadMap/InSafeHouse`、`pso.EnablePrecompileAllOtherQuality`、`r.CreatePSOTaskScheduler`、`r.DFRunPSOTaskScheduler`、`LogPSOCacheSys` 等（85 条） |
+| `0x15f7ec5c` | 2,268 B | 注册 `pso.BackgroundWarm.Enable/BatchSize/CurrentQualityOnly`、`pso.SkipLoadMapPrecompileIfAllDone`、`LogPSOWarmupDriver` |
+| `0xf7c6dc8` | 7,032 B | 注册 `r.GameLaunch.EnableGameLaunchPreCompilePSO`、`EnablePreCompilePSOOnDownloading`、`r.PSOPrecompileAreaName`、`r.PSOPrecompileInAndroidMemory` 等（73 条） |
+| `0x15f86c00` / `0x1a38f5b0` | 1,420 / 9,092 B | `r.ProgramBinaryCache.RestartAndroidAfterPrecompile` / `r.MaterialQualityLevel`；`r.VT.UseAuxRHI` 等渲染 CVar 块（93 条） |
+| `0x8f32844` | 856 B | `RegisterDynamicKey: Applied runtime obfuscation for GUID %s`、`RuntimeObfuscateKey size %d (expected %d or 0)`、`Decoded key size mismatch` 等 → pak key 动态注册函数本体（附带发现） |
+
+**附带确认的 pak index 解密链（Kuna 解编译）**：`FPakFile::Initialize`(0x10a2a7ac) → `FPakInfo` 解析(0x10a2b454) → index 加载/校验(0x10a282fc) → 加密时调 `0x10a25924(buf,len,keyGuidLo,keyGuidHi)`：以 16B GUID 查 `dat_20408140`（entry stride 0x38：16B GUID + 32B stored key material）；未命中报 `Failed to find requested encryption key %s`；命中后 32B stored key 与 BSS 全局 `dat_20407cd0`（32B，运行时填充）逐字节 XOR 得 32B key → `0x10a224cc` 解密 → `0x10a235ec` hash 校验 → `0x10a264fc/0x10a66610/0x10a29f14/0x10a6765c` 解析 index。与 `RegisterDynamicKey: Applied runtime obfuscation` 对应；**静态包里仍无明文 pak key**。
+
+**对原报告的影响**：原来“静态无 xref、无法追到函数”作废；`0x104e501c` 可用于验证/修正图7 判断顺序；CVar 注册块可读代码默认值（立即数），但 PerfGear 覆盖值仍在加密 pak；`0x10a224cc`/`0x10a2394c` 的具体密码/哈希算法与 `0x104e501c` 分支细节仍待逐行阅读。
+
+
+## 十四、2026-12-23 补全：dfm-re-kit 工具集确证（配置 / Lua / SDK / pipeline cache / pak key）
+
+**证据来源升级**：收到与 `1.201.37119.49` 对应的第三方逆向工具包 `dfm-re-kit`（tar.xz，解压 3.14 GB / 28,792 条目），内含**已解密的 143 个 .ini**、**7044 个 Lua 源码**、**AndUEProber 反射 SDK**（`DFMPSO.hpp`/`DFMPSO_functions.cpp`）、**解析后的 .upipelinecache**、以及 **pak key 表**（`pak_keys.txt`）。以下把原报告多处“待确认 / 推断”升级为【确证】，并修正若干错误。
+
+### 14.1 配置层：PSO 开关实际值（原“待确认” → 确证）
+
+| 配置项 | 文件 | 实际值 | 含义 |
+|--------|------|--------|------|
+| `r.ShaderPipelineCache.Enabled` | DefaultEngine.ini L528；AndroidEngine.ini L24 | **=1**（引擎 BaseEngine.ini L2623 默认=0，项目覆盖开启） | ShaderPipelineCache 确证启用 |
+| `r.ShaderPipelineCache.GameFileMaskEnabled` | DefaultEngine.ini L529 | =1 | game-content PSO 文件 mask 启用 |
+| `r.ShaderPipelineCache.LogPSO` | DefaultEngine.ini L530 | =1 | PSO 日志开启 |
+| `r.ShaderPipelineCache.BackgroundBatchSize` | DefaultEngine.ini L531 | =1 | 后台批大小 |
+| `r.ShaderPipelineCache.MinBindCount` | DefaultEngine.ini L532 | =100 | 最小绑定次数阈值 |
+| `r.ShaderPipelineCache.LazyLoadShadersWhenPSOCacheIsPresent` | AndroidEngine.ini L25 | =1 | 命中 PSO 缓存时延迟加载 shader |
+| `pso.ClearAfterPrecompile` | DefaultEngine.ini L1243 | =1 | 预编译后清理 |
+| `r.PSO.PermutationNumLimit` | DefaultEngine.ini L1253 | =15 | 单材质 PSO 变体数上限 |
+| `r.PSO.SupprotMultiPSOFile` | DefaultEngine.ini L1254 | =1 | 多 PSO 文件支持 |
+| `r.PSO.MinBindCount` / `r.PSO.IgnoreClassNames` | DefaultEngine.ini L1178-1179 | =5 / =MaterialInstanceDynamic | PSO 记录过滤 |
+| `DFMPSO.MSPipelineKeyWord` / `ProductionPipelineKeyWord` / `TrunkPipelineKeyWord` | DefaultEngine.ini L1132-1134 | `_MS_` / `_Production_` / `_Stable_` | PSO 缓存文件名关键字（区分 MS/Production/Stable 分支） |
+| `LogPSOCacheSys` | AndroidEngine.ini L129 | =Log | Shipping 包保留 LogPSOCacheSys 日志频道 |
+
+### 14.2 分档下发：DeviceLevelSettings 确证（原“待确认” → 确证）
+
+`DeltaForce/Config/DefaultGame.ini` 的 `[/Script/DeviceLevelSettings]` 段直接给出按 DeviceLevel（0-5，对应 QCC level）批量下发的 PSO CVar：
+
+```
+[/Script/DeviceLevelSettings]
++CVar_0=r.ShaderPipelineCache.MinBindCount;0
++CVar_0=r.GameLaunch.PreCompilePSOLevel;2
++CVar_0=r.ForcePrecompilePSOWithMaterialQualityLevel;0
++CVar_1=r.GameLaunch.PreCompilePSOLevel;2
++CVar_1=r.ForcePrecompilePSOWithMaterialQualityLevel;1
++CVar_2=r.ForcePrecompilePSOWithMaterialQualityLevel;2
++CVar_3=r.ForcePrecompilePSOWithMaterialQualityLevel;3
++CVar_4=r.ForcePrecompilePSOWithMaterialQualityLevel;4
++CVar_5=r.ForcePrecompilePSOWithMaterialQualityLevel;4
+```
+
+**解读**：① 设备档位决定 `r.ForcePrecompilePSOWithMaterialQualityLevel`：L0=0 → L3=3 → L4/L5=4，即**档位越高、预编译时强制使用的材质质量等级越高**（对应“全质量预编译”的档位差异）；② `r.GameLaunch.PreCompilePSOLevel` 仅 L0/L1 设为 2；③ L0 把 `MinBindCount` 清 0。这确证了“GPU→QCC level→DeviceLevel→分档 CVar”链路中 PSO 相关分支的真实取值。
+
+另 `DefaultDeviceProfiles.ini` 有设备针对性覆盖：`Android_PowerVRGE8320` 强制 `r.ForcePrecompilePSOWithMaterialQualityLevel=0`；`Android_Mali_G71_AndroidLessEqual8` 设 `pso.EnablePrecompiledPSOCacheFile=1`、`pso.MaxPrecompilePSOPerLaunch=700`。
+
+### 14.3 PSO 缓存确实随包（原“推断” → 确证）
+
+| 文件 | PSO 总数 | Graphics / Compute | 唯一 shader hash | 格式 |
+|------|----------|--------------------|------------------|------|
+| `DeltaForce/Content/PipelineCaches/Android/DeltaForce_SF_VULKAN_ES31_ANDROID.stable.upipelinecache`（57.3 MB） | **95,674** | 95,647 / 27 | 17,952 | format v20，guid d443d3466037f04c85fd30d45c2dba73 |
+| `DeltaForce/Content/PipelineCaches/Android/DeltaForce_GLSL_ES3_1_ANDROID.stable.upipelinecache`（3.57 MB） | **5,991** | 5,973 / 18 | 6,497 | format v20，guid 1b5aedda00fc294898760d3aa44e25e2 |
+
+**结论修正**：手机端**同时携带 Vulkan 与 GLES 两套 PSO 缓存**（Vulkan 是主力 95k，GLES 是兜底 6k）；PSO 条目含 `usage_mask` 字段（如 `0xfc00003ef7e428b3`），与 `GameUsageMask`/`EDFMPSOStage` 位掩码对应，运行时按 mask 选择预编译条目。另有 `PSOWhiteList` DataTable（118 行 `CombineHash` 白名单）用于按 hash 过滤 PSO。
+
+### 14.4 DFMPSO 类结构精确修正（AndUEProber 反射 SDK）
+
+**修正**：此前字符串推断把 `EDFMPSOStage` 当成顺序枚举；SDK 证实它是**位掩码枚举**：`None=0, START_UP=1, ALL_GAMEITEM=4, ALL_EFFECT=8, ALL_CHARACTER=16, ENTER_MAP=32`（`_MAX=33`）。这解释了 UsageMask 是“阶段位掩码 × 区域 × 质量”聚合：stage 直接 OR 进 mask。
+
+| 类型 | 精确定义 |
+|------|----------|
+| `EPSOCachePrecompileState` | `Uninitialized=0, PrecompilingAll=1, PrecompiledAll=2, Precompiling=3, PrecompilingAllBackground=4` |
+| `EPSOPrecompileEvent` | `Start=0, Finish=1, StartInMatch=2, Skip=3` |
+| `EPSOCollectResourceCategory` | `Res_StaticMesh=0, Res_SkeletalMesh=1, Res_ParticleSystem=2` |
+| `FPSOCollectDataTableInfo` | `PSOCollecterDataTablePath` + `FilteringRule` + `FilterFolders[]` |
+| `FPSOCollectResRow` | `ResourceCategory` + `ResourcePath` |
+| `UDFMPSOCacheSystem` | 成员 `OnPrecompileAllPSOFinish`（多播委托）+ `PSOAutomation`；方法含 `PrecompilePSOStartup(InPrecompileAreaNames)`、`OnGameFlowEnter(EGameFlowStageType)`、`OnBeginLoadingPrecompilePSOMobile(InAreaName)`、`OnBeginMPLoadingPrecompilePSO(InAreaName)`、`EnterUsageMaskStage(EDFMPSOStage, AreaName)`、`StartBackgroundWarm/StopBackgroundWarm/StopPrecompile/StartAutomation`、`PrecompileAll/ShouldPrecompileAll`、`GetAllQualityWarmProgress/GetPrecompileState/GetLoadingToGameTimeLimits`、`PSOCacheFileValid/IsPSOCacheRedirected/IsWarmPSOWhenLoadMapEnabled`、`ResumePSOBatching/SetBackgroundBatchMode`、`Get()` 单例 |
+| `UDFMPSOAutomation` | 成员 `ViewTarget`/`bStartLoadProcess`/`bStartOpenWorld`/`CurMaskState`；方法 `OnOpenWorldProfileState`/`OnOpenWorldProfileEnd`/`CreateNewLoadReq` |
+
+### 14.5 运行时调用链确证（解密 Lua 源码）
+
+- **启动预编译**：`BP_GLS_PreCompilePSO_Mobile` 蓝图（游戏启动步骤）`ExecuteUbergraph` 调 Lua `GCloudSDK.PreCompilePSO`；`PreCompilePSOLogic.PreCompileAll()` 先 `ExecuteConsoleCommand("r.GameLaunch.EnableGameLaunchPreCompilePSO 1")` 再 `DFGameLaunchManager:StartPreCompilePSO()`。
+- **资源门控**：`ShouldPrecompilePSO()` → C++ `UDFGameLaunchManager::ShouldPreCompilePSO()`；`IsEnablePreCompilePSOOnDownloading()` 控制下载期预编译。
+- **状态/进度**：`GetPSOState()` → `UDFMPSOCacheSystem.Get():GetPrecompileState()`（返回 `EPSOCachePrecompileState`）；`UpdatePreCompileAllPercent()` → `GetPrecompileAllPercent()`，等于 `PrecompiledAll` 时结束。
+- **版本标记**：`UpdatePSODoneVersion()` → `SetPSODoneVersion(build_version)`；`ClearPSODoneVersion()` → 置空。
+- **PC 端**：`PostLaunchPSOLogic` 检查命令行 `-WarmAllPSOWhenLaunch`（对应 PC 的“完整预热”）；Reporter 上报 `PSOVersionInvalid / PSOCacheFileInvalid / PSOLibrarySizeInKB / PrecompileHow / PrecompileCost / NVDriverCacheState / NVDriverCacheSizeMB`，并从 `GetNVDriverCacheSizeMB()` / `GetNVDriverCacheState()` 取驱动缓存数据。
+
+### 14.6 pak 解密已解决（原“静态无 key” → 有 key 表）
+
+工具包内 `artifacts/pak_parsed/pak_keys.txt` 提供 **GUID → 32 字节 key** 映射表（约 200 条），格式 `<16B GUID hex> <32B key hex>`；第一条是全零 GUID 的默认 key（`00000000000000000000000000000000 → 55c73c59…`）。这与我用 Kuna 解编译得到的结论一致（`0x10a25924` 按 16B GUID 查表 → 32B stored key XOR `dat_20407cd0` 得 real key）；工具包已经跑通解密（143 个 ini、7044 个 Lua、upipelinecache 解析均为解密产物）。因此“拿到合法 key”这一步不再阻塞，可用 `dfm_pak.py` + 该 key 表解出全部 17 个 pak。
+
+**本节证据等级**：全部【确证】（来自 dfm-re-kit 的解密 ini / Lua / AndUEProber SDK / upipelinecache 解析 / key 表，非推断）。修正点：`EDFMPSOStage` 为位掩码、PerfGear 档位值已知（DeviceLevelSettings）、PSO 缓存随包与数量已知、PSO 开关实际值已知。
