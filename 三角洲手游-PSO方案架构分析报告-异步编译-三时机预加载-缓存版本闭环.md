@@ -1,14 +1,14 @@
-# 三角洲行动手游 · PSO 方案逆向分析报告
+# 三角洲行动手游 · PSO 方案架构分析报告
 
 > 目标：`com.tencent.tmgp.dfm` v1.201.37119.49（versionCode 2362）· UE 4.24.2 Shipping · Android_ASTCClient · 2026-12-18
-> 完整图文版（含 9 张架构/流程图）：`E:\AiDoc\三角洲手游-PSO方案逆向分析报告-异步编译-三时机预加载-缓存版本闭环.html`
+> 完整图文版（含 9 张架构/流程图）：`E:\AiDoc\三角洲手游-PSO方案架构分析报告-异步编译-三时机预加载-缓存版本闭环.html`
 
 ## 零、证据等级说明（必读）
 
 - **【确证】**：直接从 APK/OBB 字节或 `libUE4.so` 解码字符串读到的字面事实（类名/方法名/CVar 名/枚举值/日志格式/文件名/QCC JSON 内容/偏移）。
 - **【推断】**：由命名、日志字段、UE 机制惯例和结构一致性推得的行为/流程/关系，**未反汇编、未运行时验证**。
 - **【待确认】**：配置值或运行时事实（CVar 默认值与 PerfGear 档位值、某档是否启用、实际异步占比、pak chunk 归属、真实分支条件）。
-- **【外部资料】**：非本次逆向，来自公开网络/官方文档（如 PC 端入口、UE4.27 文档对照）。
+- **【外部资料】**：非本次架构分析，来自公开网络/官方文档（如 PC 端入口、UE4.27 文档对照）。
 
 | 结论 / 说法 | 【确证】直接观测到的事实 | 【推断】由命名/日志推出 | 【待确认】 |
 |-------------|---------------------------|--------------------------|-------------|
@@ -18,7 +18,7 @@
 | PSO 缓存与版本管理 | `CompiledPSO_`、`VulkanPSO.cache`、`PSODoneVersion`、`ShaderPipelineCache.CacheFile`、`GameFileMaskEnabled`、game-content PSO 条目日志 | 缓存随包分发、落盘与重热闭环的流程先后 | 实际文件是否生成、位于哪个 pak chunk |
 | UE4.27 ShaderPipelineCache 回植 | 完整的 `r.ShaderPipelineCache.*` CVar 群、`FShaderPipelineCache`/`FPipelineFileCache`/`FVulkanPipelineStateCacheManager` 字符串、`r.ProgramBinaryCache.RestartAndroidAfterPrecompile` 与 4.27 Android 文档一致 | “整块回植/移植”的判断与移植范围 | 是否逐行一致、是否有 Tencent 二次改动清单 |
 | 配置下发经 PerfGear | QCC JSON 内容（6 档、无 PSO 字段）；`Applied CVar Settings By DeviceLevel %d, Key: %s, Value: %s`、`AndroidDFMPerfGearSettings` 字符串 | PSO 开关确实走 PerfGear DataTable 下发（而非代码硬编码/远程配置） | PerfGear 表内容与每档取值 |
-| PC 端“重新预热着色器”/Saved/PSOCache | — | — | 【外部资料】来自公开玩家资料，非本次 APK 逆向，不能当作手游证据 |
+| PC 端“重新预热着色器”/Saved/PSOCache | — | — | 【外部资料】来自公开玩家资料，非本次 APK 架构分析，不能当作手游证据 |
 
 ## 结论摘要
 
@@ -130,11 +130,11 @@ pak 层限制：17 个 pak 合计约 1.13 GB，单一 `Android_ASTCClient` flavo
 - **版本判定**：`PSOVersionNeedUpdate` / `PSOVersionStr` / `PSODoneVersion` / `PSOCacheFileValid`；`SetPSODoneVersion` / `GetPSODoneVersion` / `UpdatePSOVersion`。
 - **缓存校验**：`CompiledPSO_` 哈希文件带版本检查（`The compiled PSO hashes file %s (version %d) is incompatible with the current version %d.`），`ShaderPipelineCache.CacheFile` 指向 game-content PSO 文件。
 - **容错与续热**：`SaveProgressToIni` / `LoadProgressFromIni` / `WriteIniGuardAndDone` / `DFMPSO.AutoSave` / `AutoSaveTime` / `CheckProgressRate`；加载期预编译不完整时 `IsVideoMPLoading Fallback to legacy loading for incomplete PSO precompile, Map: %s`。
-- **PC / 手游差异**：手游端设置界面没有“重新预热着色器”按钮（实机截屏【确证】）；PC 端的按钮、`Saved/PSOCache/GameVer_*`、`UserSystemSettingHD.ini` 的 `PSODone=<version>` 属于【外部资料】（公开玩家资料/网页，非本次 APK 逆向），只能当旁证。
+- **PC / 手游差异**：手游端设置界面没有“重新预热着色器”按钮（实机截屏【确证】）；PC 端的按钮、`Saved/PSOCache/GameVer_*`、`UserSystemSettingHD.ini` 的 `PSODone=<version>` 属于【外部资料】（公开玩家资料/网页，非本次 APK 架构分析），只能当旁证。
 
 ## 九、设计要点与可借鉴处
 
-> 【推断】以下为基于前述字符串/结构证据的设计归纳，属于分析判断，不是逆向直接读到的事实。
+> 【推断】以下为基于前述字符串/结构证据的设计归纳，属于分析判断，不是架构分析直接读到的事实。
 
 - **UsageMask 三维（阶段 × 区域 × 质量）**：按 `EDFMPSOStage` 阶段推进 + AreaID/AreaName 区域掩码 + MaterialQualityLevel 质量级，支持增量/后台补齐。
 - **三时机 + 超时保护**：启动 GameFlow 节点（移动端 timeout 按成功）、进图 Loading、对局后台预热；加载期不完整退回 legacy loading。
@@ -228,7 +228,7 @@ pak 层限制：17 个 pak 合计约 1.13 GB，单一 `Android_ASTCClient` flavo
 
 ## 十四、2026-12-23 补全：dfm-re-kit 工具集确证（配置 / Lua / SDK / pipeline cache / pak key）
 
-**证据来源升级**：收到与 `1.201.37119.49` 对应的第三方逆向工具包 `dfm-re-kit`（tar.xz，解压 3.14 GB / 28,792 条目），内含**已解密的 143 个 .ini**、**7044 个 Lua 源码**、**AndUEProber 反射 SDK**（`DFMPSO.hpp`/`DFMPSO_functions.cpp`）、**解析后的 .upipelinecache**、以及 **pak key 表**（`pak_keys.txt`）。以下把原报告多处“待确认 / 推断”升级为【确证】，并修正若干错误。
+**证据来源升级**：收到与 `1.201.37119.49` 对应的第三方分析工具包 `dfm-re-kit`（tar.xz，解压 3.14 GB / 28,792 条目），内含**已解密的 143 个 .ini**、**7044 个 Lua 源码**、**AndUEProber 反射 SDK**（`DFMPSO.hpp`/`DFMPSO_functions.cpp`）、**解析后的 .upipelinecache**、以及 **pak key 表**（`pak_keys.txt`）。以下把原报告多处“待确认 / 推断”升级为【确证】，并修正若干错误。
 
 ### 14.1 配置层：PSO 开关实际值（原“待确认” → 确证）
 

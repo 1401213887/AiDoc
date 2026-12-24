@@ -1,6 +1,6 @@
 <!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>三角洲行动手游 PSO 方案逆向分析报告</title><style>
+<title>三角洲行动手游 PSO 方案架构分析报告</title><style>
 :root{--bg:#0f1420;--panel:#161d2e;--panel2:#1c2540;--line:#2a3552;--txt:#dbe4f5;--dim:#8b96b5;--acc:#35d0a5;--warn:#f0b95c;--info:#5aa7ff;--purple:#b58cff;--bad:#f07c7c}
 *{margin:0;padding:0;box-sizing:border-box}
 body{background:var(--bg);color:var(--txt);font-family:"Segoe UI",system-ui,sans-serif;line-height:1.72;padding:28px 20px 70px}
@@ -35,7 +35,7 @@ code{font-family:Consolas,monospace;font-size:12px;background:var(--panel2);padd
 .gradebar{font-size:12.5px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0 12px}
 </style></head><body><div class="wrap">
 
-<h1>三角洲行动手游 · PSO 方案逆向分析报告<span class="tag">9 图 · 配置 / pak / 代码 三层证据</span></h1>
+<h1>三角洲行动手游 · PSO 方案架构分析报告<span class="tag">9 图 · 配置 / pak / 代码 三层证据</span></h1>
 <div class="sub">目标：com.tencent.tmgp.dfm v1.201.37119.49（versionCode 2362）· UE 4.24.2 Shipping · Android_ASTCClient · 报告日期 2026-12-18（2026-12-23 更新）</div>
 
 <div class="lead">
@@ -58,7 +58,7 @@ code{font-family:Consolas,monospace;font-size:12px;background:var(--panel2);padd
 <span class="badge ok">确证</span>直接从 APK/OBB 字节或 <code>libUE4.so</code> 解码字符串读到的字面事实（名字/字符串/枚举/日志格式/文件头/QCC JSON/偏移）。<br>
 <span class="badge inf">推断</span>由命名、日志字段、UE 机制惯例和结构一致性推得的行为/流程/关系，<b>未反汇编、未运行时验证</b>。<br>
 <span class="badge tbd">待确认</span>配置值或运行时事实：CVar 默认值与 PerfGear 档位值、某档是否启用、实际异步占比、pak chunk 归属、真实分支条件。<br>
-<span class="badge tbd" style="background:rgba(90,167,255,.14);color:#5aa7ff;border-color:rgba(90,167,255,.45)">外部资料</span>非本次逆向，来自公开网络/官方文档（如 PC 端入口、UE4.27 文档对照）。
+<span class="badge tbd" style="background:rgba(90,167,255,.14);color:#5aa7ff;border-color:rgba(90,167,255,.45)">外部资料</span>非本次架构分析，来自公开网络/官方文档（如 PC 端入口、UE4.27 文档对照）。
 </div>
 <table>
 <tr><th>结论 / 说法</th><th><span class="badge ok">确证</span>直接观测到的事实</th><th><span class="badge inf">推断</span>由命名/日志推出</th><th><span class="badge tbd">待确认</span></th></tr>
@@ -68,7 +68,7 @@ code{font-family:Consolas,monospace;font-size:12px;background:var(--panel2);padd
 <tr><td>PSO 缓存与版本管理</td><td><code>CompiledPSO_</code>、<code>VulkanPSO.cache</code>、<code>PSODoneVersion</code>、<code>ShaderPipelineCache.CacheFile</code>、<code>GameFileMaskEnabled</code>、game-content PSO 条目日志</td><td>缓存随包分发、落盘与重热闭环的流程先后</td><td>实际文件是否生成、位于哪个 pak chunk</td></tr>
 <tr><td>UE4.27 ShaderPipelineCache 回植</td><td>完整的 <code>r.ShaderPipelineCache.*</code> CVar 群、<code>FShaderPipelineCache</code>/<code>FPipelineFileCache</code>/<code>FVulkanPipelineStateCacheManager</code> 字符串、<code>r.ProgramBinaryCache.RestartAndroidAfterPrecompile</code> 与 4.27 Android 文档一致</td><td>“整块回植/移植”的判断与移植范围</td><td>是否逐行一致、是否有 Tencent 二次改动清单</td></tr>
 <tr><td>配置下发经 PerfGear</td><td>QCC JSON 内容（6 档、无 PSO 字段）；<code>Applied CVar Settings By DeviceLevel %d, Key: %s, Value: %s</code>、<code>AndroidDFMPerfGearSettings</code> 字符串</td><td>PSO 开关确实走 PerfGear DataTable 下发（而非代码硬编码/远程配置）</td><td>PerfGear 表内容与每档取值</td></tr>
-<tr><td>PC 端“重新预热着色器”/Saved/PSOCache</td><td>—</td><td>—</td><td><span class="badge tbd" style="background:rgba(90,167,255,.14);color:#5aa7ff;border-color:rgba(90,167,255,.45)">外部资料</span>来自公开玩家资料，非本次 APK 逆向，不能当作手游证据</td></tr>
+<tr><td>PC 端“重新预热着色器”/Saved/PSOCache</td><td>—</td><td>—</td><td><span class="badge tbd" style="background:rgba(90,167,255,.14);color:#5aa7ff;border-color:rgba(90,167,255,.45)">外部资料</span>来自公开玩家资料，非本次 APK 架构分析，不能当作手游证据</td></tr>
 </table>
 
 <h2 id="s1">一、结论与全景</h2>
@@ -490,7 +490,7 @@ code{font-family:Consolas,monospace;font-size:12px;background:var(--panel2);padd
 </ul>
 
 <h2 id="s10">十、设计要点与可借鉴处</h2>
-<p><span class="badge inf">推断</span>以下为基于前述字符串/结构证据的设计归纳，属于分析判断，不是逆向直接读到的事实。</p>
+<p><span class="badge inf">推断</span>以下为基于前述字符串/结构证据的设计归纳，属于分析判断，不是架构分析直接读到的事实。</p>
 <ul>
 <li><b>UsageMask 三维（阶段 × 区域 × 质量）</b>：不是简单首启全量预编译，而是按 <code>EDFMPSOStage</code> 阶段推进 + AreaID/AreaName 区域掩码 + MaterialQualityLevel 质量级，支持增量/后台补齐。</li>
 <li><b>三时机 + 超时保护</b>：启动 GameFlow 节点（移动端 timeout 按成功）、进图 Loading、对局后台预热；加载期不完整退回 legacy loading。</li>
@@ -608,7 +608,7 @@ code{font-family:Consolas,monospace;font-size:12px;background:var(--panel2);padd
 <p><b>对原报告的影响：</b>（1）原来“静态无 xref、无法追到函数”的结论已作废；现在有函数地址锚点，可用 Kuna 逐行读 <code>0x104e501c</code> 验证/修正图7 的判断顺序与分支；（2）CVar 注册块可读出代码里写的默认值（立即数），但 PerfGear DataTable 覆盖值仍在加密 pak 中，最终档位值仍待动态/解 pak；（3）<code>0x10a224cc</code> / <code>0x10a2394c</code> 的具体密码/哈希算法尚未命名，<code>0x104e501c</code> 分支细节尚未逐行读完——这些仍是后续工作。</p>
 
 <h2 id="s14">十四、2026-12-23 补全：dfm-re-kit 工具集确证（配置 / Lua / SDK / pipeline cache / pak key）</h2>
-<div class="callout good"><b>证据来源升级：</b>收到与 <code>1.201.37119.49</code> 对应的第三方逆向工具包 <code>dfm-re-kit</code>（tar.xz，解压 3.14 GB / 28,792 条目），内含<b>已解密的 143 个 .ini</b>、<b>7044 个 Lua 源码</b>、<b>AndUEProber 反射 SDK</b>（<code>DFMPSO.hpp</code>/<code>DFMPSO_functions.cpp</code>）、<b>解析后的 .upipelinecache</b>、以及 <b>pak key 表</b>（<code>pak_keys.txt</code>）。以下把原报告多处“待确认 / 推断”升级为【确证】，并修正若干错误。</div>
+<div class="callout good"><b>证据来源升级：</b>收到与 <code>1.201.37119.49</code> 对应的第三方分析工具包 <code>dfm-re-kit</code>（tar.xz，解压 3.14 GB / 28,792 条目），内含<b>已解密的 143 个 .ini</b>、<b>7044 个 Lua 源码</b>、<b>AndUEProber 反射 SDK</b>（<code>DFMPSO.hpp</code>/<code>DFMPSO_functions.cpp</code>）、<b>解析后的 .upipelinecache</b>、以及 <b>pak key 表</b>（<code>pak_keys.txt</code>）。以下把原报告多处“待确认 / 推断”升级为【确证】，并修正若干错误。</div>
 
 <h3>14.1 配置层：PSO 开关实际值（原“待确认” → 确证）</h3>
 <table>
