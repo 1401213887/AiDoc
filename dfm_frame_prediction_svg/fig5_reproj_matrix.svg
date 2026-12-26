@@ -1,0 +1,81 @@
+<svg style="width:100%;height:auto;display:block" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 520" width="1000" height="520" font-family="Segoe UI, sans-serif">
+<rect x="0" y="0" width="1000" height="520" fill="#0f1420"/>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#35d0a5"/></marker><marker id="ahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5aa7ff"/></marker><marker id="ahw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f0b95c"/></marker><marker id="ahr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f07c7c"/></marker><marker id="ahd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8b96b5"/></marker></defs>
+<text x="500" y="22" font-size="13" fill="#8b96b5" text-anchor="middle">图5  重投影矩阵 = R⁻¹·InvProj_curr·InvView_curr·View_prev·Proj_prev·R 与坐标流水线</text>
+<rect x="30" y="48" width="140" height="62" rx="8" fill="#161d2e" stroke="#f0b95c" stroke-width="1.2"/>
+<text x="40" y="67" font-size="12" fill="#dbe4f5" text-anchor="start" font-weight="600">R⁻¹</text>
+<text x="40" y="84" font-size="10.5" fill="#8b96b5" text-anchor="start">屏幕旋转逆</text>
+<text x="40" y="99.5" font-size="10.5" fill="#8b96b5" text-anchor="start">FMatrix::Inverse</text>
+<text x="174" y="86" font-size="15" fill="#8b96b5" text-anchor="start">×</text>
+<rect x="188" y="48" width="140" height="62" rx="8" fill="#161d2e" stroke="#5aa7ff" stroke-width="1.2"/>
+<text x="198" y="67" font-size="12" fill="#dbe4f5" text-anchor="start" font-weight="600">InvProj_curr</text>
+<text x="198" y="84" font-size="10.5" fill="#8b96b5" text-anchor="start">view+idx*64</text>
+<text x="198" y="99.5" font-size="10.5" fill="#8b96b5" text-anchor="start">+0x4b50</text>
+<text x="332" y="86" font-size="15" fill="#8b96b5" text-anchor="start">×</text>
+<rect x="346" y="48" width="140" height="62" rx="8" fill="#161d2e" stroke="#5aa7ff" stroke-width="1.2"/>
+<text x="356" y="67" font-size="12" fill="#dbe4f5" text-anchor="start" font-weight="600">InvView_curr</text>
+<text x="356" y="84" font-size="10.5" fill="#8b96b5" text-anchor="start">view+idx*64</text>
+<text x="356" y="99.5" font-size="10.5" fill="#8b96b5" text-anchor="start">+0x4bd0</text>
+<text x="490" y="86" font-size="15" fill="#8b96b5" text-anchor="start">×</text>
+<rect x="504" y="48" width="140" height="62" rx="8" fill="#161d2e" stroke="#35d0a5" stroke-width="1.2"/>
+<text x="514" y="67" font-size="12" fill="#dbe4f5" text-anchor="start" font-weight="600">View_prev</text>
+<text x="514" y="84" font-size="10.5" fill="#8b96b5" text-anchor="start">view+idx2*64</text>
+<text x="514" y="99.5" font-size="10.5" fill="#8b96b5" text-anchor="start">+0x3c0</text>
+<text x="648" y="86" font-size="15" fill="#8b96b5" text-anchor="start">×</text>
+<rect x="662" y="48" width="140" height="62" rx="8" fill="#161d2e" stroke="#35d0a5" stroke-width="1.2"/>
+<text x="672" y="67" font-size="12" fill="#dbe4f5" text-anchor="start" font-weight="600">Proj_prev</text>
+<text x="672" y="84" font-size="10.5" fill="#8b96b5" text-anchor="start">view+idx2*64</text>
+<text x="672" y="99.5" font-size="10.5" fill="#8b96b5" text-anchor="start">+0x300</text>
+<text x="806" y="86" font-size="15" fill="#8b96b5" text-anchor="start">×</text>
+<rect x="820" y="48" width="140" height="62" rx="8" fill="#161d2e" stroke="#f0b95c" stroke-width="1.2"/>
+<text x="830" y="67" font-size="12" fill="#dbe4f5" text-anchor="start" font-weight="600">R</text>
+<text x="830" y="84" font-size="10.5" fill="#8b96b5" text-anchor="start">屏幕旋转</text>
+<text x="830" y="99.5" font-size="10.5" fill="#8b96b5" text-anchor="start">0x200bf0a0 常量块</text>
+<text x="30" y="132" font-size="10.5" fill="#8b96b5" text-anchor="start">idx = [view+0x53d0]，idx2 = [view+0xc00]（当前 / 上一帧 FViewMatrices 索引）</text>
+<text x="30" y="150" font-size="10.5" fill="#8b96b5" text-anchor="start">R：0x200bf0a0 常量块按 view+0x2b0 旋转(0x5a=90° / 0x10e=270°)改两处符号；InverseReprojectionMatrix = FMatrix::Inverse(ReprojectionMatrix)</text>
+<text x="30" y="178" font-size="11.5" fill="#8b96b5" text-anchor="start">坐标流水线（VS 用顶点深度，PS 用当前像素深度，共用同一矩阵）</text>
+<rect x="30" y="186" width="172" height="84" rx="8" fill="#161d2e" stroke="#2a3552" stroke-width="1.2"/>
+<text x="40" y="205" font-size="11.5" fill="#dbe4f5" text-anchor="start" font-weight="600">当前像素/顶点</text>
+<text x="40" y="222" font-size="10.5" fill="#8b96b5" text-anchor="start">uv (0..1) + depth</text>
+<text x="40" y="237.5" font-size="10.5" fill="#8b96b5" text-anchor="start">uv.y 翻转: (x, 1-y)</text>
+<line x1="202" y1="228" x2="216" y2="228" stroke="#35d0a5" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="216" y="186" width="172" height="84" rx="8" fill="#161d2e" stroke="#2a3552" stroke-width="1.2"/>
+<text x="226" y="205" font-size="11.5" fill="#dbe4f5" text-anchor="start" font-weight="600">当前 NDC</text>
+<text x="226" y="222" font-size="10.5" fill="#8b96b5" text-anchor="start">(uv*2)-1 得 x,y</text>
+<text x="226" y="237.5" font-size="10.5" fill="#8b96b5" text-anchor="start">z = depth (0..1)</text>
+<line x1="388" y1="228" x2="402" y2="228" stroke="#35d0a5" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="402" y="186" width="172" height="84" rx="8" fill="#161d2e" stroke="#35d0a5" stroke-width="1.2"/>
+<text x="412" y="205" font-size="11.5" fill="#dbe4f5" text-anchor="start" font-weight="600">ReprojectionMatrix</text>
+<text x="412" y="222" font-size="10.5" fill="#8b96b5" text-anchor="start">vec4(ndc.x,ndc.y,z,1)</text>
+<text x="412" y="237.5" font-size="10.5" fill="#8b96b5" text-anchor="start">→ clip_prev</text>
+<line x1="574" y1="228" x2="588" y2="228" stroke="#35d0a5" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="588" y="186" width="172" height="84" rx="8" fill="#161d2e" stroke="#2a3552" stroke-width="1.2"/>
+<text x="598" y="205" font-size="11.5" fill="#dbe4f5" text-anchor="start" font-weight="600">上一帧 NDC</text>
+<text x="598" y="222" font-size="10.5" fill="#8b96b5" text-anchor="start">clip/w → (x,y,z)</text>
+<text x="598" y="237.5" font-size="10.5" fill="#8b96b5" text-anchor="start">越界(z∉[0,1]或|xy|&gt;1)</text>
+<text x="598" y="253.0" font-size="10.5" fill="#8b96b5" text-anchor="start">→ 无效 flag</text>
+<line x1="760" y1="228" x2="774" y2="228" stroke="#35d0a5" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="774" y="186" width="172" height="84" rx="8" fill="#161d2e" stroke="#35d0a5" stroke-width="1.2"/>
+<text x="784" y="205" font-size="11.5" fill="#dbe4f5" text-anchor="start" font-weight="600">上一帧 uv</text>
+<text x="784" y="222" font-size="10.5" fill="#8b96b5" text-anchor="start">uv=(ndc.xy+1)/2</text>
+<text x="784" y="237.5" font-size="10.5" fill="#8b96b5" text-anchor="start">uv.y 再翻转</text>
+<text x="784" y="253.0" font-size="10.5" fill="#8b96b5" text-anchor="start">× ViewToTextureUV</text>
+<rect x="30" y="300" width="460" height="172" rx="8" fill="#161d2e" stroke="#5aa7ff" stroke-width="1.2"/>
+<text x="40" y="319" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">FFramePredictPS 采样决策（0648_Pixel）</text>
+<text x="40" y="336" font-size="10.5" fill="#8b96b5" text-anchor="start">输入: TEXCOORD0=uv, TEXCOORD1=有效标志(0/1)</text>
+<text x="40" y="351.5" font-size="10.5" fill="#8b96b5" text-anchor="start">无效(flag&lt;0.99) → 直接采 Prev@uv</text>
+<text x="40" y="367.0" font-size="10.5" fill="#8b96b5" text-anchor="start">有效 → 用 gl_FragCoord/ViewSize 得 uv_curr，</text>
+<text x="40" y="382.5" font-size="10.5" fill="#8b96b5" text-anchor="start">  以 uv_curr+当前深度经 InverseReprojectionMatrix 求 uv_reproj</text>
+<text x="40" y="398.0" font-size="10.5" fill="#8b96b5" text-anchor="start">CanOffset(r.offset=1) 且 |d_cur-d_prev|/max &lt; DepthOffsetThreshold(0.1)</text>
+<text x="40" y="413.5" font-size="10.5" fill="#8b96b5" text-anchor="start">  且 length(uv_curr-uv_reproj) &gt; PixelOffsetThreshold → 采 uv_reproj</text>
+<text x="40" y="429.0" font-size="10.5" fill="#8b96b5" text-anchor="start">否则回退采 Prev@uv_curr</text>
+<rect x="510" y="300" width="460" height="172" rx="8" fill="#161d2e" stroke="#2a3552" stroke-width="1.2"/>
+<text x="520" y="319" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">阈值来源（C++ setter 0x19d2141c）</text>
+<text x="520" y="336" font-size="10.5" fill="#8b96b5" text-anchor="start">PixelOffsetThreshold = sqrt((v/W)² + (v/H)²)</text>
+<text x="520" y="351.5" font-size="10.5" fill="#8b96b5" text-anchor="start">  v = view+0x778（像素单位的偏移常量，符号未定）</text>
+<text x="520" y="367.0" font-size="10.5" fill="#8b96b5" text-anchor="start">  W,H = 旋转交换后的视口宽高</text>
+<text x="520" y="382.5" font-size="10.5" fill="#8b96b5" text-anchor="start">DepthOffsetThreshold = r.MobileFPDepthOffset (0.1)</text>
+<text x="520" y="398.0" font-size="10.5" fill="#8b96b5" text-anchor="start">CanOffset = r.offset (1) · OutputDebugColor = r.Mobile.FramePredictDebug</text>
+<text x="520" y="413.5" font-size="10.5" fill="#8b96b5" text-anchor="start">ViewSize = 视口尺寸 · ViewToTextureUV = 视口/纹理尺寸</text>
+<text x="30" y="500" font-size="11" fill="#f0b95c" text-anchor="start">数值示例：1080×2400 视口、v=2 → PixelOffsetThreshold = sqrt((2/1080)²+(2/2400)²) ≈ 0.00203（约 2 像素的 UV 对角长度）</text>
+</svg>

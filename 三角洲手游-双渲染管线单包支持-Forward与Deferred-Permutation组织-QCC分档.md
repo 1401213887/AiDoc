@@ -153,7 +153,7 @@ Decal 那边换了一种写法：`FMobileDeferredDecalPS` 是 C++ 模板，`EMob
 | 问题 | 状态 | 说明 |
 |---|---|---|
 | 是否支持双管线 | 已确认 | GDC 2024 官方演讲：PC + 高端移动端 Deferred，其余移动端 Forward |
-| PerfGear DataTable 里哪个 DeviceLevel 走 Forward、哪个走 Deferred | 未确认 | DataTable 是 cook 资产，在加密 pak 内；只知存在分档链路，不知具体档位阈值 |
+| PerfGear DataTable 里哪个 DeviceLevel 走 Forward、哪个走 Deferred | 已核实（2026-12-26 更正） | 同版本 25 张 PerfGear DataTable 已全部解出，Android/iOS/通用表里**没有** r.MobileShadingPath；DefaultEngine.ini:514 r.PackDeferredShader=0，移动端只打 Forward shader。本文 §四「PerfGear 下发含 r.MobileShadingPath」的推断不成立，引擎能力存在但本版未启用。详见《三角洲手游-性能分档机制-PerfGear三维矩阵-QCC设备等级-画质帧率-GameplayQuality-20261226》§六 |
 | pak 里实际 cook 了哪些 permutation（两条线是否都实体化） | 未确认 | 同上，需要解 pak 看 shader 内容 |
 | `r.MobileShadingPath` 的默认值 | 未确认 | 字符串无静态引用（ADRP / movz-movk / rela 三种交叉引用均未命中），推断由 DataTable 按名字下发 |
 

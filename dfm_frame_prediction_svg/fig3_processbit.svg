@@ -1,0 +1,32 @@
+<svg style="width:100%;height:auto;display:block" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 360" width="1000" height="360" font-family="Segoe UI, sans-serif">
+<rect x="0" y="0" width="1000" height="360" fill="#0f1420"/>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#35d0a5"/></marker><marker id="ahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5aa7ff"/></marker><marker id="ahw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f0b95c"/></marker><marker id="ahr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f07c7c"/></marker><marker id="ahd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8b96b5"/></marker></defs>
+<text x="500" y="22" font-size="13" fill="#8b96b5" text-anchor="middle">图3  r.FramePredictionProcessBit（0x1f5abd8c，ldrb 读，默认 7）：bit0/1/2 控制三段子流程</text>
+<text x="40" y="58" font-size="11.5" fill="#8b96b5" text-anchor="start">容器宽度 8 bit（ldrb [0x1f5abd8c]）· MSB 在左</text>
+<rect x="40" y="74" width="575" height="54" rx="0" fill="#1c2540" stroke="#2a3552" stroke-width="1.4"/>
+<text x="327.5" y="96" font-size="11.5" fill="#8b96b5" text-anchor="middle" font-weight="600">bit[7:3] 未用（无引用，恒 0）</text>
+<text x="327.5" y="114" font-size="10.5" fill="#8b96b5" text-anchor="middle">[7:3]</text>
+<rect x="615" y="74" width="115" height="54" rx="0" fill="#1c2540" stroke="#5aa7ff" stroke-width="1.4"/>
+<text x="672.5" y="96" font-size="11.5" fill="#dbe4f5" text-anchor="middle" font-weight="600">bit2</text>
+<text x="672.5" y="114" font-size="10.5" fill="#8b96b5" text-anchor="middle">[2:2]</text>
+<rect x="730" y="74" width="115" height="54" rx="0" fill="#1c2540" stroke="#5aa7ff" stroke-width="1.4"/>
+<text x="787.5" y="96" font-size="11.5" fill="#dbe4f5" text-anchor="middle" font-weight="600">bit1</text>
+<text x="787.5" y="114" font-size="10.5" fill="#8b96b5" text-anchor="middle">[1:1]</text>
+<rect x="845" y="74" width="115" height="54" rx="0" fill="#1c2540" stroke="#f0b95c" stroke-width="1.4"/>
+<text x="902.5" y="96" font-size="11.5" fill="#dbe4f5" text-anchor="middle" font-weight="600">bit0</text>
+<text x="902.5" y="114" font-size="10.5" fill="#8b96b5" text-anchor="middle">[0:0]</text>
+<rect x="40" y="152" width="44" height="28" rx="4" fill="#1c2540" stroke="#5aa7ff" stroke-width="1"/>
+<text x="62" y="171" font-size="11.5" fill="#5aa7ff" text-anchor="middle" font-weight="600">bit2</text>
+<text x="96" y="171" font-size="11" fill="#dbe4f5" text-anchor="start">→ 0x19d22ef8（Store&lt;true|false&gt; 全屏）：subpass fetch 最终色/深，写回 FP 色/深纹理。调用点 0x1a052998 / 0x104f9b20</text>
+<rect x="40" y="188" width="44" height="28" rx="4" fill="#1c2540" stroke="#5aa7ff" stroke-width="1"/>
+<text x="62" y="207" font-size="11.5" fill="#5aa7ff" text-anchor="middle" font-weight="600">bit1</text>
+<text x="96" y="207" font-size="11" fill="#dbe4f5" text-anchor="start">→ 0x19d2085c（重投影网格 draw，FFramePredictVS/PS）：读 Prev 色/深，写 scene color + depth。调用点 0x1a051ff8 / 0x104f980c</text>
+<rect x="40" y="224" width="44" height="28" rx="4" fill="#1c2540" stroke="#f0b95c" stroke-width="1"/>
+<text x="62" y="243" font-size="11.5" fill="#f0b95c" text-anchor="middle" font-weight="600">bit0</text>
+<text x="96" y="243" font-size="11" fill="#dbe4f5" text-anchor="start">→ 0x19d1ba60（SSAM compute，FSSAMCS2×9）：读 SceneDepth 求深度梯度边，写 5-float 顶点缓冲。调用点 0x1a051f2c / 0x104f9768</text>
+<rect x="40" y="270" width="920" height="74" rx="8" fill="#161d2e" stroke="#2a3552" stroke-width="1.2"/>
+<text x="50" y="289" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">补充</text>
+<text x="50" y="306" font-size="10.5" fill="#8b96b5" text-anchor="start">另有 OutputSceneColorDiff 0x19d227a4（SceneColorDiff 调试）与 FFramePredictErrorRate（2494 compute）</text>
+<text x="50" y="321.5" font-size="10.5" fill="#8b96b5" text-anchor="start">两者独立 shader，不受这三位门控；bit3–7 在 .text 中无任何读取点，可视为恒 0</text>
+<text x="50" y="337.0" font-size="10.5" fill="#8b96b5" text-anchor="start">注册点 0x1a06af84（flags 0x60，默认 7 = 三位全开）</text>
+</svg>

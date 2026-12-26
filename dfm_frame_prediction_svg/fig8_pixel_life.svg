@@ -1,0 +1,44 @@
+<svg style="width:100%;height:auto;display:block" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 440" width="1000" height="440" font-family="Segoe UI, sans-serif">
+<rect x="0" y="0" width="1000" height="440" fill="#0f1420"/>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#35d0a5"/></marker><marker id="ahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5aa7ff"/></marker><marker id="ahw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f0b95c"/></marker><marker id="ahr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f07c7c"/></marker><marker id="ahd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8b96b5"/></marker></defs>
+<text x="500" y="22" font-size="13" fill="#8b96b5" text-anchor="middle">图8  一个像素的一生：帧 N−1 被存 → 帧 N 被重投影采样 → 新几何覆盖 → 再存</text>
+<rect x="30" y="86" width="150" height="78" rx="8" fill="#161d2e" stroke="#35d0a5" stroke-width="1.2"/>
+<text x="40" y="105" font-size="11.5" fill="#dbe4f5" text-anchor="start" font-weight="600">帧 N−1 · Store</text>
+<text x="40" y="122" font-size="10" fill="#8b96b5" text-anchor="start">最终 scene color/depth</text>
+<text x="40" y="137.5" font-size="10" fill="#8b96b5" text-anchor="start">subpass fetch → 写 FP 纹理</text>
+<line x1="180" y1="125" x2="230" y2="125" stroke="#35d0a5" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="230" y="86" width="150" height="78" rx="8" fill="#161d2e" stroke="#35d0a5" stroke-width="1.2"/>
+<text x="240" y="105" font-size="11.5" fill="#dbe4f5" text-anchor="start" font-weight="600">帧 N · SSAM</text>
+<text x="240" y="122" font-size="10" fill="#8b96b5" text-anchor="start">读 SceneDepth</text>
+<text x="240" y="137.5" font-size="10" fill="#8b96b5" text-anchor="start">每 8×8 tile 定顶点(5f)</text>
+<line x1="380" y1="125" x2="430" y2="125" stroke="#35d0a5" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="430" y="86" width="150" height="78" rx="8" fill="#161d2e" stroke="#35d0a5" stroke-width="1.2"/>
+<text x="440" y="105" font-size="11.5" fill="#dbe4f5" text-anchor="start" font-weight="600">帧 N · 重投影</text>
+<text x="440" y="122" font-size="10" fill="#8b96b5" text-anchor="start">VS: 顶点 reproj 到上一帧</text>
+<text x="440" y="137.5" font-size="10" fill="#8b96b5" text-anchor="start">PS: 逐像素采样 Prev</text>
+<line x1="580" y1="125" x2="630" y2="125" stroke="#35d0a5" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="630" y="86" width="150" height="78" rx="8" fill="#161d2e" stroke="#8b96b5" stroke-width="1.2"/>
+<text x="640" y="105" font-size="11.5" fill="#dbe4f5" text-anchor="start" font-weight="600">帧 N · BasePass</text>
+<text x="640" y="122" font-size="10" fill="#8b96b5" text-anchor="start">新几何深度测试</text>
+<text x="640" y="137.5" font-size="10" fill="#8b96b5" text-anchor="start">盖在重投影底图上</text>
+<line x1="780" y1="125" x2="830" y2="125" stroke="#35d0a5" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="830" y="86" width="150" height="78" rx="8" fill="#161d2e" stroke="#35d0a5" stroke-width="1.2"/>
+<text x="840" y="105" font-size="11.5" fill="#dbe4f5" text-anchor="start" font-weight="600">帧 N · Store</text>
+<text x="840" y="122" font-size="10" fill="#8b96b5" text-anchor="start">写回 FP 纹理</text>
+<text x="840" y="137.5" font-size="10" fill="#8b96b5" text-anchor="start">供 N+1 帧使用</text>
+<text x="30" y="190" font-size="11" fill="#35d0a5" text-anchor="start">纹理携带：FP Color(rgb) + FP Depth(float) → PrevSceneColor/PrevSceneDepth (SRV) → scene color+aux depth → FP Color/Depth</text>
+<rect x="30" y="226" width="460" height="92" rx="8" fill="#161d2e" stroke="#35d0a5" stroke-width="1.2"/>
+<text x="40" y="245" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">静态区域（无深度断裂、相机位移小）</text>
+<text x="40" y="262" font-size="10.5" fill="#8b96b5" text-anchor="start">SSAM 非 edge tile → 顶点保持规则网格</text>
+<text x="40" y="277.5" font-size="10.5" fill="#8b96b5" text-anchor="start">PS 条件满足 → 采样 Prev 的重投影位置 → 复用上一帧像素</text>
+<text x="40" y="293.0" font-size="10.5" fill="#8b96b5" text-anchor="start">BasePass 若没有新几何写该像素，最终色=重投影结果</text>
+<rect x="510" y="226" width="460" height="92" rx="8" fill="#161d2e" stroke="#f0b95c" stroke-width="1.2"/>
+<text x="520" y="245" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">前景/新物体（深度断裂或新几何）</text>
+<text x="520" y="262" font-size="10.5" fill="#8b96b5" text-anchor="start">SSAM edge tile → 顶点吸附到深度跳变点 P，UV 写邻点 N</text>
+<text x="520" y="277.5" font-size="10.5" fill="#8b96b5" text-anchor="start">PS 在深度比/像素偏移超阈值处回退到当前 uv 采样</text>
+<text x="520" y="293.0" font-size="10.5" fill="#8b96b5" text-anchor="start">BasePass 新几何以深度测试覆盖（重投影已写 gl_FragDepth）</text>
+<rect x="30" y="334" width="940" height="84" rx="8" fill="#161d2e" stroke="#2a3552" stroke-width="1.2"/>
+<text x="40" y="353" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">关闭条件：Manager 写 r.Mobile.FramePrediction=0 时</text>
+<text x="40" y="370" font-size="10.5" fill="#8b96b5" text-anchor="start">AllocateRenderTargets 不分配 FP 色/深纹理（字段为 null）→ 0x1a051770/0x104f8738 判空跳过 ②④ 步，pass 名不再是 FramePredictRendering</text>
+<text x="40" y="385.5" font-size="10.5" fill="#8b96b5" text-anchor="start">触发：t.maxFPS&lt;90、缩放/载具/游泳/跳伞、FPS 不足、相机旋转&gt;1000°/位移&gt;100、近水≤1500、禁图、perfgear.use_frame_predict=0</text>
+</svg>

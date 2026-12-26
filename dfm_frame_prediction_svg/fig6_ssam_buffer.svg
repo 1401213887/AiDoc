@@ -1,0 +1,85 @@
+<svg style="width:100%;height:auto;display:block" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 600" width="1000" height="600" font-family="Segoe UI, sans-serif">
+<rect x="0" y="0" width="1000" height="600" fill="#0f1420"/>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#35d0a5"/></marker><marker id="ahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5aa7ff"/></marker><marker id="ahw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f0b95c"/></marker><marker id="ahr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f07c7c"/></marker><marker id="ahd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8b96b5"/></marker></defs>
+<text x="500" y="22" font-size="13" fill="#8b96b5" text-anchor="middle">图6  SSAM 缓冲区：5 float 顶点 + 网格索引（AllocateSSAMBuffer 0x19d1b504）</text>
+<text x="30" y="54" font-size="12" fill="#dbe4f5" text-anchor="start" font-weight="600">顶点布局（20 字节 / 顶点，5×float）</text>
+<rect x="30" y="64" width="92" height="42" rx="0" fill="#1c2540" stroke="#5aa7ff" stroke-width="1.2"/>
+<text x="76" y="82" font-size="11.5" fill="#dbe4f5" text-anchor="middle">u</text>
+<text x="76" y="98" font-size="10" fill="#8b96b5" text-anchor="middle">float[0]</text>
+<rect x="122" y="64" width="92" height="42" rx="0" fill="#1c2540" stroke="#5aa7ff" stroke-width="1.2"/>
+<text x="168" y="82" font-size="11.5" fill="#dbe4f5" text-anchor="middle">v</text>
+<text x="168" y="98" font-size="10" fill="#8b96b5" text-anchor="middle">float[1]</text>
+<rect x="214" y="64" width="92" height="42" rx="0" fill="#1c2540" stroke="#5aa7ff" stroke-width="1.2"/>
+<text x="260" y="82" font-size="11.5" fill="#dbe4f5" text-anchor="middle">depth</text>
+<text x="260" y="98" font-size="10" fill="#8b96b5" text-anchor="middle">float[2]</text>
+<rect x="306" y="64" width="92" height="42" rx="0" fill="#1c2540" stroke="#5aa7ff" stroke-width="1.2"/>
+<text x="352" y="82" font-size="11.5" fill="#dbe4f5" text-anchor="middle">u</text>
+<text x="352" y="98" font-size="10" fill="#8b96b5" text-anchor="middle">float[3]</text>
+<rect x="398" y="64" width="92" height="42" rx="0" fill="#1c2540" stroke="#5aa7ff" stroke-width="1.2"/>
+<text x="444" y="82" font-size="11.5" fill="#dbe4f5" text-anchor="middle">v</text>
+<text x="444" y="98" font-size="10" fill="#8b96b5" text-anchor="middle">float[4]</text>
+<text x="30" y="126" font-size="11" fill="#35d0a5" text-anchor="start">ATTRIBUTE0 (loc0) = float3(u,v,depth)   ATTRIBUTE1 (loc1) = float2(u,v)</text>
+<text x="30" y="144" font-size="10.5" fill="#8b96b5" text-anchor="start">初始内容：规则屏幕网格角点 uv∈[0,1]，depth=0；随后 SSAM compute 用 imageBuffer r32f 覆盖写</text>
+<text x="30" y="178" font-size="12" fill="#dbe4f5" text-anchor="start" font-weight="600">网格：顶点 (Tx+1)×(Ty+1)，tile 数 Tx×Ty（TileSize=8）</text>
+<rect x="30" y="186" width="78" height="48" rx="0" fill="#161d2e" stroke="#2a3552" stroke-width="0.8"/>
+<rect x="108" y="186" width="78" height="48" rx="0" fill="#161d2e" stroke="#2a3552" stroke-width="0.8"/>
+<rect x="186" y="186" width="78" height="48" rx="0" fill="#161d2e" stroke="#2a3552" stroke-width="0.8"/>
+<rect x="264" y="186" width="78" height="48" rx="0" fill="#161d2e" stroke="#2a3552" stroke-width="0.8"/>
+<rect x="342" y="186" width="78" height="48" rx="0" fill="#161d2e" stroke="#2a3552" stroke-width="0.8"/>
+<rect x="30" y="234" width="78" height="48" rx="0" fill="#161d2e" stroke="#2a3552" stroke-width="0.8"/>
+<rect x="108" y="234" width="78" height="48" rx="0" fill="#161d2e" stroke="#2a3552" stroke-width="0.8"/>
+<rect x="186" y="234" width="78" height="48" rx="0" fill="#161d2e" stroke="#2a3552" stroke-width="0.8"/>
+<rect x="264" y="234" width="78" height="48" rx="0" fill="#161d2e" stroke="#2a3552" stroke-width="0.8"/>
+<rect x="342" y="234" width="78" height="48" rx="0" fill="#161d2e" stroke="#2a3552" stroke-width="0.8"/>
+<rect x="30" y="282" width="78" height="48" rx="0" fill="#161d2e" stroke="#2a3552" stroke-width="0.8"/>
+<rect x="108" y="282" width="78" height="48" rx="0" fill="#161d2e" stroke="#2a3552" stroke-width="0.8"/>
+<rect x="186" y="282" width="78" height="48" rx="0" fill="#161d2e" stroke="#2a3552" stroke-width="0.8"/>
+<rect x="264" y="282" width="78" height="48" rx="0" fill="#161d2e" stroke="#2a3552" stroke-width="0.8"/>
+<rect x="342" y="282" width="78" height="48" rx="0" fill="#161d2e" stroke="#2a3552" stroke-width="0.8"/>
+<rect x="30" y="330" width="78" height="48" rx="0" fill="#161d2e" stroke="#2a3552" stroke-width="0.8"/>
+<rect x="108" y="330" width="78" height="48" rx="0" fill="#161d2e" stroke="#2a3552" stroke-width="0.8"/>
+<rect x="186" y="330" width="78" height="48" rx="0" fill="#161d2e" stroke="#2a3552" stroke-width="0.8"/>
+<rect x="264" y="330" width="78" height="48" rx="0" fill="#161d2e" stroke="#2a3552" stroke-width="0.8"/>
+<rect x="342" y="330" width="78" height="48" rx="0" fill="#161d2e" stroke="#2a3552" stroke-width="0.8"/>
+<rect x="108" y="234" width="78" height="48" rx="0" fill="#1c2540" stroke="#35d0a5" stroke-width="2"/>
+<text x="112" y="250" font-size="10" fill="#35d0a5" text-anchor="start">a=(x,y)</text>
+<text x="182" y="250" font-size="10" fill="#35d0a5" text-anchor="end">a+1</text>
+<text x="112" y="277" font-size="10" fill="#35d0a5" text-anchor="start">b=(x,y+1)</text>
+<text x="182" y="277" font-size="10" fill="#35d0a5" text-anchor="end">b+1</text>
+<text x="30" y="398" font-size="10.5" fill="#8b96b5" text-anchor="start">vertexIndex = x·(Ty+1)+y（按 TileCount.y+1 的网格角点排布，v=0 行/列留 padding）</text>
+<text x="30" y="416" font-size="10.5" fill="#8b96b5" text-anchor="start">每 tile 两三角形索引： (a, b, a+1) 与 (a+1, b, b+1)，uint32，共 6·Tx·Ty 个</text>
+<text x="30" y="434" font-size="10.5" fill="#8b96b5" text-anchor="start">SSAM 的 workgroup (gx+1, gy+1) 负责 tile 起始像素 (8·(gx+1), 8·(gy+1))</text>
+<text x="560" y="54" font-size="12" fill="#dbe4f5" text-anchor="start" font-weight="600">每 tile 写出 5 float（edge / 非 edge 二选一）</text>
+<rect x="560" y="64" width="410" height="96" rx="8" fill="#161d2e" stroke="#f07c7c" stroke-width="1.2"/>
+<text x="570" y="83" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">edge tile：重投影后分离 &gt; 4× 原距离</text>
+<text x="570" y="100" font-size="10.5" fill="#8b96b5" text-anchor="start">取最大深度梯度像素 P 与邻点 N</text>
+<text x="570" y="115.5" font-size="10.5" fill="#8b96b5" text-anchor="start">length(reproj(P)-reproj(N)) &gt; 4·length(P-N)</text>
+<text x="570" y="131.0" font-size="10.5" fill="#8b96b5" text-anchor="start">写: [uP, vP, depthP, uN, vN]（顶点落在 P，采样 uv 取 N）</text>
+<rect x="560" y="172" width="410" height="96" rx="8" fill="#161d2e" stroke="#35d0a5" stroke-width="1.2"/>
+<text x="570" y="191" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">非 edge tile（无深度断裂）</text>
+<text x="570" y="208" font-size="10.5" fill="#8b96b5" text-anchor="start">取 tile 内某采样点 (uv, depth)</text>
+<text x="570" y="223.5" font-size="10.5" fill="#8b96b5" text-anchor="start">写: [u, v, depth, u, v]（顶点与采样同点）</text>
+<text x="570" y="239.0" font-size="10.5" fill="#8b96b5" text-anchor="start">1346 变体用 textureGatherOffset+5×5 邻域做同样判定</text>
+<rect x="560" y="280" width="410" height="130" rx="8" fill="#161d2e" stroke="#5aa7ff" stroke-width="1.2"/>
+<text x="570" y="299" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">尺寸与缓存（0x19d1b504）</text>
+<text x="570" y="316" font-size="10.5" fill="#8b96b5" text-anchor="start">Tx=ceil(W/Tile), Ty=ceil(H/Tile)，旋转时交换 W/H</text>
+<text x="570" y="331.5" font-size="10.5" fill="#8b96b5" text-anchor="start">NumVerts = (Tx+1)·(Ty+1) → SSAM+0x30</text>
+<text x="570" y="347.0" font-size="10.5" fill="#8b96b5" text-anchor="start">NumIndices = 6·Tx·Ty → SSAM+0x34</text>
+<text x="570" y="362.5" font-size="10.5" fill="#8b96b5" text-anchor="start">TileSize = r.Mobile.SSAMTileSize (8)</text>
+<text x="570" y="378.0" font-size="10.5" fill="#8b96b5" text-anchor="start">缓存键 (W,H,TileSize,r.Mobile.FindEdge)；变化才重建 VB/IB</text>
+<rect x="560" y="422" width="410" height="112" rx="8" fill="#161d2e" stroke="#2a3552" stroke-width="1.2"/>
+<text x="570" y="441" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">Draw 参数（0x19d2085c → RHI vtable[0x3b8]）</text>
+<text x="570" y="458" font-size="10.5" fill="#8b96b5" text-anchor="start">IndexBuffer = SSAM+0x20（RHI 索引缓冲）</text>
+<text x="570" y="473.5" font-size="10.5" fill="#8b96b5" text-anchor="start">NumVertices = SSAM+0x30；NumPrimitives = SSAM+0x34 / 3</text>
+<text x="570" y="489.0" font-size="10.5" fill="#8b96b5" text-anchor="start">顶点缓冲绑定：[SSAM+0x40]/[SSAM+0x70] → vtable[0x100]</text>
+<text x="570" y="504.5" font-size="10.5" fill="#8b96b5" text-anchor="start">索引绑定：SSAM+0x78 → vtable[0x110]</text>
+<rect x="30" y="440" width="490" height="142" rx="8" fill="#161d2e" stroke="#2a3552" stroke-width="1.2"/>
+<text x="40" y="459" font-size="12" fill="#dbe4f5" text-anchor="start" font-weight="600">FSSAMCS2 排列与开关</text>
+<text x="40" y="476" font-size="10.5" fill="#8b96b5" text-anchor="start">PER_GROUP_TILE_COUNT{1,2,4,8} × TILESIZE{8,16}</text>
+<text x="40" y="491.5" font-size="10.5" fill="#8b96b5" text-anchor="start">× THREADSIZE{8,16} → 已见 9 组:</text>
+<text x="40" y="507.0" font-size="10.5" fill="#8b96b5" text-anchor="start">(1,8,8) (1,8,16) (2,8,8) (2,8,16) (2,16,8)</text>
+<text x="40" y="522.5" font-size="10.5" fill="#8b96b5" text-anchor="start">(4,8,8) (4,8,16) (8,8,8) (8,8,16)</text>
+<text x="40" y="538.0" font-size="10.5" fill="#8b96b5" text-anchor="start">另有 FSSAMCS（SSAM.usf · LocateMaxGradientDepthPos）</text>
+<text x="40" y="553.5" font-size="10.5" fill="#8b96b5" text-anchor="start">开关: r.Mobile.SSAMTileSize / SSAMInitType(2) / SSAMMode(1) /</text>
+<text x="40" y="569.0" font-size="10.5" fill="#8b96b5" text-anchor="start">SSAMThreadSize(8) / GroupTileCount(2, PerfGear 4) / FindEdge</text>
+</svg>

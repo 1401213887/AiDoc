@@ -1,0 +1,88 @@
+<svg style="width:100%;height:auto;display:block" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 580" width="1000" height="580" font-family="Segoe UI, sans-serif">
+<rect x="0" y="0" width="1000" height="580" fill="#0f1420"/>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#35d0a5"/></marker><marker id="ahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5aa7ff"/></marker><marker id="ahw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f0b95c"/></marker><marker id="ahr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f07c7c"/></marker><marker id="ahd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8b96b5"/></marker></defs>
+<text x="500" y="22" font-size="13" fill="#8b96b5" text-anchor="middle">图1  帧预测全景：Manager→cvar→SceneColor pass 四段式→下一帧复用</text>
+<rect x="20" y="40" width="216" height="96" rx="8" fill="#161d2e" stroke="#35d0a5" stroke-width="1.2"/>
+<text x="30" y="59" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">UGPFramePredictManager</text>
+<text x="30" y="76" font-size="10.5" fill="#8b96b5" text-anchor="start">Tick 0x14a0ecd8 · 0xd0 字节</text>
+<text x="30" y="91.5" font-size="10.5" fill="#8b96b5" text-anchor="start">CheckCameraMoveDiff /</text>
+<text x="30" y="107.0" font-size="10.5" fill="#8b96b5" text-anchor="start">CheckCanUseFramePredict</text>
+<line x1="238" y1="88" x2="258" y2="88" stroke="#35d0a5" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="260" y="40" width="226" height="96" rx="8" fill="#161d2e" stroke="#35d0a5" stroke-width="1.2"/>
+<text x="270" y="59" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">r.Mobile.FramePrediction</text>
+<text x="270" y="76" font-size="10.5" fill="#8b96b5" text-anchor="start">SetEnableFramePredict 0x10c05b60</text>
+<text x="270" y="91.5" font-size="10.5" fill="#8b96b5" text-anchor="start">写 &quot;%d&quot; → 0 / 1</text>
+<text x="270" y="107.0" font-size="10.5" fill="#8b96b5" text-anchor="start">取值: 0关 1色+深 2+Reproj 3新路径</text>
+<line x1="488" y1="88" x2="508" y2="88" stroke="#35d0a5" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="510" y="40" width="220" height="96" rx="8" fill="#161d2e" stroke="#35d0a5" stroke-width="1.2"/>
+<text x="520" y="59" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">引擎 tick 0x108f40f4</text>
+<text x="520" y="76" font-size="10.5" fill="#8b96b5" text-anchor="start">GetInt() → 全局 0x200e0830</text>
+<text x="520" y="91.5" font-size="10.5" fill="#8b96b5" text-anchor="start">view 初始化拷入 view+0x3000</text>
+<text x="520" y="107.0" font-size="10.5" fill="#8b96b5" text-anchor="start">（0x107a217c）</text>
+<line x1="732" y1="88" x2="752" y2="88" stroke="#35d0a5" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="754" y="40" width="226" height="96" rx="8" fill="#161d2e" stroke="#35d0a5" stroke-width="1.2"/>
+<text x="764" y="59" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">FMobileSceneRenderer 0x10acb618</text>
+<text x="764" y="76" font-size="10.5" fill="#8b96b5" text-anchor="start">[view+0x3000]==3 → 0x1a051770</text>
+<text x="764" y="91.5" font-size="10.5" fill="#8b96b5" text-anchor="start">其余(0/1/2) → 0x104f8738</text>
+<text x="764" y="107.0" font-size="10.5" fill="#8b96b5" text-anchor="start">同一条 SceneColor 渲染 pass</text>
+<rect x="20" y="152" width="960" height="300" rx="12" fill="#161d2e" stroke="#2a3552" stroke-width="1.2"/>
+<text x="34" y="172" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">SceneColor 渲染 pass（同一 RenderPass，pass 名由 passCtx+0x20e 选 FramePredictRendering / SceneColorRendering）</text>
+<rect x="40" y="186" width="46" height="18" rx="9" fill="#1c2540" stroke="#5aa7ff" stroke-width="1"/>
+<text x="63.0" y="199" font-size="10.5" fill="#5aa7ff" text-anchor="middle">bit0</text>
+<rect x="278" y="186" width="46" height="18" rx="9" fill="#1c2540" stroke="#5aa7ff" stroke-width="1"/>
+<text x="301.0" y="199" font-size="10.5" fill="#5aa7ff" text-anchor="middle">bit1</text>
+<rect x="772" y="186" width="46" height="18" rx="9" fill="#1c2540" stroke="#5aa7ff" stroke-width="1"/>
+<text x="795.0" y="199" font-size="10.5" fill="#5aa7ff" text-anchor="middle">bit2</text>
+<rect x="34" y="224" width="208" height="100" rx="8" fill="#161d2e" stroke="#5aa7ff" stroke-width="1.2"/>
+<text x="44" y="243" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">① SSAM compute</text>
+<text x="44" y="260" font-size="10.5" fill="#8b96b5" text-anchor="start">0x19d1ba60 · FSSAMCS2 ×9 排列</text>
+<text x="44" y="275.5" font-size="10.5" fill="#8b96b5" text-anchor="start">读 SceneDepthTexture</text>
+<text x="44" y="291.0" font-size="10.5" fill="#8b96b5" text-anchor="start">写 OutReprojClipPosAndUV</text>
+<text x="44" y="306.5" font-size="10.5" fill="#8b96b5" text-anchor="start">(r32f imageBuffer = 顶点缓冲)</text>
+<rect x="268" y="224" width="226" height="100" rx="8" fill="#161d2e" stroke="#5aa7ff" stroke-width="1.2"/>
+<text x="278" y="243" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">② 重投影网格 draw</text>
+<text x="278" y="260" font-size="10.5" fill="#8b96b5" text-anchor="start">0x19d2085c · FFramePredictVS/PS</text>
+<text x="278" y="275.5" font-size="10.5" fill="#8b96b5" text-anchor="start">读 PrevSceneColor / PrevSceneDepth</text>
+<text x="278" y="291.0" font-size="10.5" fill="#8b96b5" text-anchor="start">写 RT0=色 SV_Target0、</text>
+<text x="278" y="306.5" font-size="10.5" fill="#8b96b5" text-anchor="start">SV_Target1=深度(float)、gl_FragDepth</text>
+<rect x="520" y="224" width="226" height="100" rx="8" fill="#161d2e" stroke="#8b96b5" stroke-width="1.2"/>
+<text x="530" y="243" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">③ BasePass 几何（原有）</text>
+<text x="530" y="260" font-size="10.5" fill="#8b96b5" text-anchor="start">PreZ 0x19fbbf10</text>
+<text x="530" y="275.5" font-size="10.5" fill="#8b96b5" text-anchor="start">0x19fb96e0 / 0x1a052a98</text>
+<text x="530" y="291.0" font-size="10.5" fill="#8b96b5" text-anchor="start">深度测试盖在重投影底图上</text>
+<text x="530" y="306.5" font-size="10.5" fill="#8b96b5" text-anchor="start">（bit 无门控，始终跟随）</text>
+<rect x="772" y="224" width="196" height="100" rx="8" fill="#161d2e" stroke="#5aa7ff" stroke-width="1.2"/>
+<text x="782" y="243" font-size="11.5" fill="#dbe4f5" text-anchor="start" font-weight="600">④ Store 全屏 0x19d22ef8</text>
+<text x="782" y="260" font-size="10.5" fill="#8b96b5" text-anchor="start">Store&lt;true|false&gt; 全屏</text>
+<text x="782" y="275.5" font-size="10.5" fill="#8b96b5" text-anchor="start">subpass fetch 最终色/深</text>
+<text x="782" y="291.0" font-size="10.5" fill="#8b96b5" text-anchor="start">→ FP 色/深纹理</text>
+<text x="782" y="306.5" font-size="10.5" fill="#8b96b5" text-anchor="start">view+0xf35 选变体</text>
+<line x1="244" y1="274" x2="266" y2="274" stroke="#35d0a5" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="255" y="218" font-size="10" fill="#35d0a5" text-anchor="middle">VB+IB</text>
+<line x1="496" y1="274" x2="518" y2="274" stroke="#35d0a5" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="507" y="218" font-size="10" fill="#35d0a5" text-anchor="middle">色+深</text>
+<line x1="748" y1="274" x2="770" y2="274" stroke="#35d0a5" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="758" y="218" font-size="10" fill="#35d0a5" text-anchor="middle">最终帧</text>
+<rect x="34" y="346" width="290" height="86" rx="8" fill="#161d2e" stroke="#f0b95c" stroke-width="1.2"/>
+<text x="44" y="365" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">FramePredictionSceneColorMobile</text>
+<text x="44" y="382" font-size="10.5" fill="#8b96b5" text-anchor="start">FSceneRenderTargets +0x2d0 · 创建 0x1a238988</text>
+<text x="44" y="397.5" font-size="10.5" fill="#8b96b5" text-anchor="start">r.Mobile.FramePrediction ∈{1,2} 分配</text>
+<text x="44" y="413.0" font-size="10.5" fill="#8b96b5" text-anchor="start">最终 scene color 拷贝 → 下一帧 Prev 色</text>
+<rect x="336" y="346" width="290" height="86" rx="8" fill="#161d2e" stroke="#f0b95c" stroke-width="1.2"/>
+<text x="346" y="365" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">FramePredictionSceneDepthMobile</text>
+<text x="346" y="382" font-size="10.5" fill="#8b96b5" text-anchor="start">FSceneRenderTargets +0x2d8 · 创建 0x1a23934c</text>
+<text x="346" y="397.5" font-size="10.5" fill="#8b96b5" text-anchor="start">同上分配条件</text>
+<text x="346" y="413.0" font-size="10.5" fill="#8b96b5" text-anchor="start">最终深度 → 下一帧 Prev 深度</text>
+<rect x="638" y="346" width="330" height="86" rx="8" fill="#161d2e" stroke="#f0b95c" stroke-width="1.2"/>
+<text x="648" y="365" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">FramePredictionSceneColorMobileReproj</text>
+<text x="648" y="382" font-size="10.5" fill="#8b96b5" text-anchor="start">FSceneRenderTargets +0x2e0 · 创建 0x1a238e9c</text>
+<text x="648" y="397.5" font-size="10.5" fill="#8b96b5" text-anchor="start">仅 r.Mobile.FramePrediction == 2 分配</text>
+<text x="648" y="413.0" font-size="10.5" fill="#8b96b5" text-anchor="start">（值 2/3 的写入者未在正式路径找到）</text>
+<polyline points="968,274 992,274 992,519 626,519" fill="none" stroke="#35d0a5" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#ah)"/>
+<text x="986" y="476" font-size="11" fill="#35d0a5" text-anchor="end">写回</text>
+<rect x="260" y="488" width="364" height="62" rx="8" fill="#161d2e" stroke="#35d0a5" stroke-width="1.2"/>
+<text x="270" y="524" font-size="10.5" fill="#8b96b5" text-anchor="start">下一帧：FP 色/深纹理作为 FFramePredictPS/VS 的</text>
+<text x="270" y="539.5" font-size="10.5" fill="#8b96b5" text-anchor="start">PrevSceneColor/PrevSceneDepth 采样输入</text>
+<line x1="442" y1="488" x2="442" y2="456" stroke="#35d0a5" stroke-width="1.6" marker-end="url(#ah)" stroke-dasharray="5 4"/>
+<text x="450" y="478" font-size="10.5" fill="#35d0a5" text-anchor="start">下一帧 → 进入 pass 的 ② 采样输入</text>
+</svg>

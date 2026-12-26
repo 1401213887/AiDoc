@@ -1,0 +1,845 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>三角洲手游帧预测方案：重投影矩阵 · SSAM 网格 · FramePredictRendering · Pass 挂接与 Shader 源码</title><style>
+:root{--bg:#0f1420;--panel:#161d2e;--panel2:#1c2540;--line:#2a3552;--txt:#dbe4f5;--dim:#8b96b5;--acc:#35d0a5;--warn:#f0b95c;--bad:#f07c7c;--info:#5aa7ff}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--txt);font-family:"Segoe UI",system-ui,-apple-system,sans-serif;line-height:1.65;padding:32px 20px 80px}
+.wrap{max-width:1080px;margin:0 auto}
+h1{font-size:25px;margin-bottom:6px}
+.sub{color:var(--dim);font-size:13px;margin-bottom:22px}
+h2{font-size:18px;margin:34px 0 14px;padding-left:10px;border-left:4px solid var(--acc)}
+h3{font-size:15px;margin:18px 0 8px;color:var(--info)}
+p{font-size:13.5px;margin:8px 0}
+ul,ol{font-size:13.5px;margin:8px 0 8px 22px}li{margin:4px 0}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin:14px 0;overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px;margin:12px 0}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--dim);font-weight:600;font-size:12px;white-space:nowrap}
+td,th{overflow-wrap:anywhere}
+td code{word-break:break-all}
+code{font-family:Consolas,monospace;font-size:12px;background:var(--panel2);padding:1px 5px;border-radius:4px;color:var(--txt)}
+pre{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:14px;margin:12px 0;overflow-x:auto;font-family:Consolas,monospace;font-size:12px;line-height:1.55;color:var(--txt)}
+.mono{font-family:Consolas,monospace;font-size:12px;color:var(--dim);word-break:break-all}
+.callout{border-radius:10px;padding:13px 16px;margin:14px 0;font-size:13.5px}
+.callout.good{background:rgba(53,208,165,.10);border:1px solid rgba(53,208,165,.35)}
+.callout.warn{background:rgba(240,185,92,.10);border:1px solid rgba(240,185,92,.35)}
+.lead{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:10px;padding:14px 16px;margin:18px 0;font-size:13.5px}
+.cap{color:var(--dim);font-size:12px;margin:-6px 0 18px;text-align:center}
+</style></head><body><div class="wrap">
+<h1>三角洲手游帧预测方案：重投影矩阵 · SSAM 网格 · FramePredictRendering · Pass 挂接与 Shader 源码</h1>
+<div class="sub">逆向对象 com.tencent.tmgp.dfm v1.201.37119.49（libUE4.fix.so / libUE4.mem.bin）· 2026-12-26 ｜ 证据来源 离线 pak 的 GLES/Vulkan global shader（glsl_global / vulkan_global_glsl）、libUE4 反汇编（地址均为 .so vaddr，.text 内等于文件偏移）、PerfGear 配置</div>
+<div class="lead"><strong>结论</strong>：三角洲手游（DFM，Ma2 UE4.26 分支）的「帧预测 FramePrediction」是移动端帧间复用方案。<code>UGPFramePredictManager</code> 每帧按 <code>t.maxFPS≥90</code>、相机运动（旋转≤1000°、位移≤100、近水≤1500）、状态（缩放/载具/游泳/跳伞）与禁图列表决定开关，写 <code>r.Mobile.FramePrediction=0/1</code>；渲染端在 SceneColor 渲染 pass 内按 <code>r.FramePredictionProcessBit</code>（默认 7，bit0/1/2）依次执行 <strong>SSAM compute</strong>（每 8×8 tile 找深度梯度边，写 5-float 顶点缓冲）→ <strong>重投影网格 draw</strong>（<code>FFramePredictVS/PS</code>，<code>ReprojectionMatrix = R⁻¹·InvProj_curr·InvView_curr·View_prev·Proj_prev·R</code> 把上一帧 scene color/depth 重投影铺底）→ <strong>BasePass 几何深度覆盖</strong> → <strong>Store 全屏</strong>（subpass fetch 把最终色/深拷进 <code>FramePrediction*Mobile</code> 纹理），供下一帧当 <code>PrevSceneColor/PrevSceneDepth</code>。关键数字：FramePrediction 取值 0/1/2/3（1 分配色+深两张纹理，2 再加 Reproj 色纹理，3 走 <code>0x1a051770</code> 新路径）；顶点 20 字节（u,v,depth,u,v），NumVerts=(Tx+1)(Ty+1)，NumIndices=6·Tx·Ty（uint32）；edge 判据 <code>length(reproj(P)−reproj(N)) &gt; 4·length(P−N)</code>；阈值 <code>r.offset=1</code>、<code>r.MobileFPDepthOffset=0.1</code>、PixelOffsetThreshold=sqrt((v/W)²+(v/H)²)；Store 变体由 <code>view+0xf35</code>（AuxDepth 平台特性位）选择。</div>
+<p style="font-size:12.5px;color:#8b96b5">目录：<a style="color:#5aa7ff;text-decoration:none" href="#s1">一、全景：帧预测的数据流与四段式流程</a> · <a style="color:#5aa7ff;text-decoration:none" href="#s2">二、开关与门控：UGPFramePredictManager 状态机</a> · <a style="color:#5aa7ff;text-decoration:none" href="#s3">三、渲染资源与 Pass 挂接</a> · <a style="color:#5aa7ff;text-decoration:none" href="#s4">四、进入上一帧：重投影矩阵与重投影网格（SSAM + VS/PS）</a> · <a style="color:#5aa7ff;text-decoration:none" href="#s5">五、回写与下一帧消费：Store 的 subpass fetch</a> · <a style="color:#5aa7ff;text-decoration:none" href="#s6">六、Shader 逐个拆：文件、入口、复用与调试</a> · <a style="color:#5aa7ff;text-decoration:none" href="#s7">七、CVar 与 PerfGear 配置总表</a> · <a style="color:#5aa7ff;text-decoration:none" href="#s8">八、复刻到 S1Game（UE5.5）的落地映射</a> · <a style="color:#5aa7ff;text-decoration:none" href="#s9">九、边界与未确认项</a> · <a style="color:#5aa7ff;text-decoration:none" href="#s10">参考资料</a></p>
+<h2 id="s1">一、全景：帧预测的数据流与四段式流程</h2>
+<p><strong>一句话结论</strong>：帧预测不是独立 pass，而是塞在 SceneColor 渲染 pass 内部的四段流程（SSAM compute → 重投影网格 draw → BasePass 几何 → Store 全屏），用三张常驻纹理把上一帧的 scene color / depth 带到这一帧做重投影铺底，再把本帧最终色/深存回去给下一帧用。</p>
+<div class="stage"><svg style="width:100%;height:auto;display:block" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 580" width="1000" height="580" font-family="Segoe UI, sans-serif">
+<rect x="0" y="0" width="1000" height="580" fill="#0f1420"/>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#35d0a5"/></marker><marker id="ahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5aa7ff"/></marker><marker id="ahw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f0b95c"/></marker><marker id="ahr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f07c7c"/></marker><marker id="ahd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8b96b5"/></marker></defs>
+<text x="500" y="22" font-size="13" fill="#8b96b5" text-anchor="middle">图1  帧预测全景：Manager→cvar→SceneColor pass 四段式→下一帧复用</text>
+<rect x="20" y="40" width="216" height="96" rx="8" fill="#161d2e" stroke="#35d0a5" stroke-width="1.2"/>
+<text x="30" y="59" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">UGPFramePredictManager</text>
+<text x="30" y="76" font-size="10.5" fill="#8b96b5" text-anchor="start">Tick 0x14a0ecd8 · 0xd0 字节</text>
+<text x="30" y="91.5" font-size="10.5" fill="#8b96b5" text-anchor="start">CheckCameraMoveDiff /</text>
+<text x="30" y="107.0" font-size="10.5" fill="#8b96b5" text-anchor="start">CheckCanUseFramePredict</text>
+<line x1="238" y1="88" x2="258" y2="88" stroke="#35d0a5" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="260" y="40" width="226" height="96" rx="8" fill="#161d2e" stroke="#35d0a5" stroke-width="1.2"/>
+<text x="270" y="59" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">r.Mobile.FramePrediction</text>
+<text x="270" y="76" font-size="10.5" fill="#8b96b5" text-anchor="start">SetEnableFramePredict 0x10c05b60</text>
+<text x="270" y="91.5" font-size="10.5" fill="#8b96b5" text-anchor="start">写 &quot;%d&quot; → 0 / 1</text>
+<text x="270" y="107.0" font-size="10.5" fill="#8b96b5" text-anchor="start">取值: 0关 1色+深 2+Reproj 3新路径</text>
+<line x1="488" y1="88" x2="508" y2="88" stroke="#35d0a5" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="510" y="40" width="220" height="96" rx="8" fill="#161d2e" stroke="#35d0a5" stroke-width="1.2"/>
+<text x="520" y="59" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">引擎 tick 0x108f40f4</text>
+<text x="520" y="76" font-size="10.5" fill="#8b96b5" text-anchor="start">GetInt() → 全局 0x200e0830</text>
+<text x="520" y="91.5" font-size="10.5" fill="#8b96b5" text-anchor="start">view 初始化拷入 view+0x3000</text>
+<text x="520" y="107.0" font-size="10.5" fill="#8b96b5" text-anchor="start">（0x107a217c）</text>
+<line x1="732" y1="88" x2="752" y2="88" stroke="#35d0a5" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="754" y="40" width="226" height="96" rx="8" fill="#161d2e" stroke="#35d0a5" stroke-width="1.2"/>
+<text x="764" y="59" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">FMobileSceneRenderer 0x10acb618</text>
+<text x="764" y="76" font-size="10.5" fill="#8b96b5" text-anchor="start">[view+0x3000]==3 → 0x1a051770</text>
+<text x="764" y="91.5" font-size="10.5" fill="#8b96b5" text-anchor="start">其余(0/1/2) → 0x104f8738</text>
+<text x="764" y="107.0" font-size="10.5" fill="#8b96b5" text-anchor="start">同一条 SceneColor 渲染 pass</text>
+<rect x="20" y="152" width="960" height="300" rx="12" fill="#161d2e" stroke="#2a3552" stroke-width="1.2"/>
+<text x="34" y="172" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">SceneColor 渲染 pass（同一 RenderPass，pass 名由 passCtx+0x20e 选 FramePredictRendering / SceneColorRendering）</text>
+<rect x="40" y="186" width="46" height="18" rx="9" fill="#1c2540" stroke="#5aa7ff" stroke-width="1"/>
+<text x="63.0" y="199" font-size="10.5" fill="#5aa7ff" text-anchor="middle">bit0</text>
+<rect x="278" y="186" width="46" height="18" rx="9" fill="#1c2540" stroke="#5aa7ff" stroke-width="1"/>
+<text x="301.0" y="199" font-size="10.5" fill="#5aa7ff" text-anchor="middle">bit1</text>
+<rect x="772" y="186" width="46" height="18" rx="9" fill="#1c2540" stroke="#5aa7ff" stroke-width="1"/>
+<text x="795.0" y="199" font-size="10.5" fill="#5aa7ff" text-anchor="middle">bit2</text>
+<rect x="34" y="224" width="208" height="100" rx="8" fill="#161d2e" stroke="#5aa7ff" stroke-width="1.2"/>
+<text x="44" y="243" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">① SSAM compute</text>
+<text x="44" y="260" font-size="10.5" fill="#8b96b5" text-anchor="start">0x19d1ba60 · FSSAMCS2 ×9 排列</text>
+<text x="44" y="275.5" font-size="10.5" fill="#8b96b5" text-anchor="start">读 SceneDepthTexture</text>
+<text x="44" y="291.0" font-size="10.5" fill="#8b96b5" text-anchor="start">写 OutReprojClipPosAndUV</text>
+<text x="44" y="306.5" font-size="10.5" fill="#8b96b5" text-anchor="start">(r32f imageBuffer = 顶点缓冲)</text>
+<rect x="268" y="224" width="226" height="100" rx="8" fill="#161d2e" stroke="#5aa7ff" stroke-width="1.2"/>
+<text x="278" y="243" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">② 重投影网格 draw</text>
+<text x="278" y="260" font-size="10.5" fill="#8b96b5" text-anchor="start">0x19d2085c · FFramePredictVS/PS</text>
+<text x="278" y="275.5" font-size="10.5" fill="#8b96b5" text-anchor="start">读 PrevSceneColor / PrevSceneDepth</text>
+<text x="278" y="291.0" font-size="10.5" fill="#8b96b5" text-anchor="start">写 RT0=色 SV_Target0、</text>
+<text x="278" y="306.5" font-size="10.5" fill="#8b96b5" text-anchor="start">SV_Target1=深度(float)、gl_FragDepth</text>
+<rect x="520" y="224" width="226" height="100" rx="8" fill="#161d2e" stroke="#8b96b5" stroke-width="1.2"/>
+<text x="530" y="243" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">③ BasePass 几何（原有）</text>
+<text x="530" y="260" font-size="10.5" fill="#8b96b5" text-anchor="start">PreZ 0x19fbbf10</text>
+<text x="530" y="275.5" font-size="10.5" fill="#8b96b5" text-anchor="start">0x19fb96e0 / 0x1a052a98</text>
+<text x="530" y="291.0" font-size="10.5" fill="#8b96b5" text-anchor="start">深度测试盖在重投影底图上</text>
+<text x="530" y="306.5" font-size="10.5" fill="#8b96b5" text-anchor="start">（bit 无门控，始终跟随）</text>
+<rect x="772" y="224" width="196" height="100" rx="8" fill="#161d2e" stroke="#5aa7ff" stroke-width="1.2"/>
+<text x="782" y="243" font-size="11.5" fill="#dbe4f5" text-anchor="start" font-weight="600">④ Store 全屏 0x19d22ef8</text>
+<text x="782" y="260" font-size="10.5" fill="#8b96b5" text-anchor="start">Store&lt;true|false&gt; 全屏</text>
+<text x="782" y="275.5" font-size="10.5" fill="#8b96b5" text-anchor="start">subpass fetch 最终色/深</text>
+<text x="782" y="291.0" font-size="10.5" fill="#8b96b5" text-anchor="start">→ FP 色/深纹理</text>
+<text x="782" y="306.5" font-size="10.5" fill="#8b96b5" text-anchor="start">view+0xf35 选变体</text>
+<line x1="244" y1="274" x2="266" y2="274" stroke="#35d0a5" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="255" y="218" font-size="10" fill="#35d0a5" text-anchor="middle">VB+IB</text>
+<line x1="496" y1="274" x2="518" y2="274" stroke="#35d0a5" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="507" y="218" font-size="10" fill="#35d0a5" text-anchor="middle">色+深</text>
+<line x1="748" y1="274" x2="770" y2="274" stroke="#35d0a5" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="758" y="218" font-size="10" fill="#35d0a5" text-anchor="middle">最终帧</text>
+<rect x="34" y="346" width="290" height="86" rx="8" fill="#161d2e" stroke="#f0b95c" stroke-width="1.2"/>
+<text x="44" y="365" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">FramePredictionSceneColorMobile</text>
+<text x="44" y="382" font-size="10.5" fill="#8b96b5" text-anchor="start">FSceneRenderTargets +0x2d0 · 创建 0x1a238988</text>
+<text x="44" y="397.5" font-size="10.5" fill="#8b96b5" text-anchor="start">r.Mobile.FramePrediction ∈{1,2} 分配</text>
+<text x="44" y="413.0" font-size="10.5" fill="#8b96b5" text-anchor="start">最终 scene color 拷贝 → 下一帧 Prev 色</text>
+<rect x="336" y="346" width="290" height="86" rx="8" fill="#161d2e" stroke="#f0b95c" stroke-width="1.2"/>
+<text x="346" y="365" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">FramePredictionSceneDepthMobile</text>
+<text x="346" y="382" font-size="10.5" fill="#8b96b5" text-anchor="start">FSceneRenderTargets +0x2d8 · 创建 0x1a23934c</text>
+<text x="346" y="397.5" font-size="10.5" fill="#8b96b5" text-anchor="start">同上分配条件</text>
+<text x="346" y="413.0" font-size="10.5" fill="#8b96b5" text-anchor="start">最终深度 → 下一帧 Prev 深度</text>
+<rect x="638" y="346" width="330" height="86" rx="8" fill="#161d2e" stroke="#f0b95c" stroke-width="1.2"/>
+<text x="648" y="365" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">FramePredictionSceneColorMobileReproj</text>
+<text x="648" y="382" font-size="10.5" fill="#8b96b5" text-anchor="start">FSceneRenderTargets +0x2e0 · 创建 0x1a238e9c</text>
+<text x="648" y="397.5" font-size="10.5" fill="#8b96b5" text-anchor="start">仅 r.Mobile.FramePrediction == 2 分配</text>
+<text x="648" y="413.0" font-size="10.5" fill="#8b96b5" text-anchor="start">（值 2/3 的写入者未在正式路径找到）</text>
+<polyline points="968,274 992,274 992,519 626,519" fill="none" stroke="#35d0a5" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#ah)"/>
+<text x="986" y="476" font-size="11" fill="#35d0a5" text-anchor="end">写回</text>
+<rect x="260" y="488" width="364" height="62" rx="8" fill="#161d2e" stroke="#35d0a5" stroke-width="1.2"/>
+<text x="270" y="524" font-size="10.5" fill="#8b96b5" text-anchor="start">下一帧：FP 色/深纹理作为 FFramePredictPS/VS 的</text>
+<text x="270" y="539.5" font-size="10.5" fill="#8b96b5" text-anchor="start">PrevSceneColor/PrevSceneDepth 采样输入</text>
+<line x1="442" y1="488" x2="442" y2="456" stroke="#35d0a5" stroke-width="1.6" marker-end="url(#ah)" stroke-dasharray="5 4"/>
+<text x="450" y="478" font-size="10.5" fill="#35d0a5" text-anchor="start">下一帧 → 进入 pass 的 ② 采样输入</text>
+</svg></div>
+<div class="cap">图1  帧预测全景：Manager→cvar→SceneColor pass 四段式→下一帧复用</div>
+<p>跟着一帧数据走一遍（对应图1）：</p>
+<ol>
+<li>Manager 每帧决定开关，写 <code>r.Mobile.FramePrediction</code>（只写 0/1，见 §二）。</li>
+<li>引擎 tick <code>0x108f40f4</code> 取 <code>r.Mobile.FramePrediction</code> 的 <code>GetInt()</code>（<code>vtable[0x98]</code>，实现 <code>0x105bd868</code>）存全局 <code>0x200e0830</code>；view 初始化在 <code>0x107a217c</code> 把它拷进 <code>view+0x3000</code>。LastFramePredict 去重（<code>this+0x40</code>）。</li>
+<li>渲染器 <code>FMobileSceneRenderer</code> 顶层 <code>0x10acb618</code> 读 <code>[view+0x3000]</code>：<code>==3</code> 走 <code>0x1a051770</code>（经 stub <code>0xfe62854</code>），否则走 <code>0x104f8738</code>（<code>0x10acebac</code>）。两条实现都在 SceneColor 渲染 pass 内挂钩帧预测，只是 pass 名/子步骤顺序不同。</li>
+<li><code>FSceneRenderTargets::AllocateRenderTargets</code>（<code>0x10880d70</code>）按 <code>r.Mobile.FramePrediction</code> 分配预测纹理：<code>==1</code> 建色+深两张，<code>==2</code> 再加 <code>Reproj</code> 色纹理，字段 <code>+0x2d0 / +0x2d8 / +0x2e0</code>（见 §三）。</li>
+<li>pass 内按 <code>r.FramePredictionProcessBit</code> 的 bit0/1/2 依次追加：<strong>SSAM compute</strong>（<code>0x19d1ba60</code>，写 SSAM 顶点缓冲）→ <strong>重投影网格 draw</strong>（<code>0x19d2085c</code>，<code>FFramePredictVS/PS</code>，全屏重投影上一帧色/深，写 scene color 与 depth）→ 原有 PreZ + BasePass 几何用深度测试盖在底图上 → <strong>Store 全屏</strong>（<code>0x19d22ef8</code>，subpass fetch 把最终色/深拷进预测纹理）。</li>
+<li>下一帧：预测色/深纹理作为 <code>FFramePredictPS</code> 的 <code>PrevSceneColor/PrevSceneDepth</code> 被采样（<code>FFramePredictWithoutFindEdgeVS</code> 也 texelFetch <code>PrevSceneDepth</code>）。</li>
+</ol>
+<table><thead><tr><th>资源</th><th>位置 / 名字</th><th>内容与尺寸</th><th>写入者 → 读取者</th></tr></thead><tbody>
+<tr><td>SSAM 顶点缓冲</td><td>单例 <code>[0x20300730]</code> +0x00（VB）、+0x20（IB）</td><td>VB：5 float/顶点（u,v,depth,u,v），NumVerts=(Tx+1)(Ty+1)；IB：uint32，NumIndices=6·Tx·Ty</td><td>AllocateSSAMBuffer <code>0x19d1b504</code> 分配并填初始网格 → SSAM compute 覆写 → 重投影 draw 顶点/索引绑定</td></tr>
+<tr><td>FramePredictionSceneColorMobile</td><td>FSceneRenderTargets +0x2d0 · 创建 <code>0x1a238988</code></td><td>全屏 RGBA 预测色（尺寸随视口）</td><td><code>r.Mobile.FramePrediction∈{1,2}</code> 时分配 → Store 写入 → 下一帧 PS 采样</td></tr>
+<tr><td>FramePredictionSceneDepthMobile</td><td>FSceneRenderTargets +0x2d8 · 创建 <code>0x1a23934c</code></td><td>全屏深度（float）</td><td>同上 → 下一帧 PS/VS 采样</td></tr>
+<tr><td>FramePredictionSceneColorMobileReproj</td><td>FSceneRenderTargets +0x2e0 · 创建 <code>0x1a238e9c</code></td><td>全屏色（仅值==2 分配）</td><td>值 2 分支使用；写入者未在正式路径找到（§九）</td></tr>
+</tbody></table>
+<table><thead><tr><th>层</th><th>实现</th><th>一句话作用</th></tr></thead><tbody>
+<tr><td>管理器</td><td><code>UGPFramePredictManager</code>（GameInstanceSubsystem，0xd0 字节，Tick <code>0x14a0ecd8</code>）</td><td>状态机 + 阈值 → 写 <code>r.Mobile.FramePrediction</code></td></tr>
+<tr><td>SceneColor pass</td><td><code>0x1a051770</code>（值 3）/ <code>0x104f8738</code>（值 0/1/2）</td><td>同一渲染 pass 内挂 SSAM / 重投影 / Store</td></tr>
+<tr><td>SSAM compute</td><td>FSSAMCS2 ×9 排列 + FSSAMCS（<code>SSAM2.usf</code> / <code>SSAM.usf</code>）</td><td>逐 tile 找深度梯度边，把网格顶点写到 5-float VB</td></tr>
+<tr><td>重投影 draw</td><td>FFramePredictVS（<code>0268</code>）/ WithoutFindEdgeVS（<code>2641</code>）+ FFramePredictPS（<code>0648</code>）</td><td>全屏重投影上一帧 scene color/depth 到本帧</td></tr>
+<tr><td>Store 全屏</td><td>FFramePredictionStoreStaticColorAndDepth&lt;false/true&gt;（<code>0491</code>/<code>2907</code>）</td><td>subpass fetch 最终色/深 → 写 FP 纹理</td></tr>
+<tr><td>调试/统计</td><td>OutputSceneColorDiff（<code>2315</code>）· FFramePredictErrorRate（<code>2494</code>）</td><td>差异可视化与错误率统计（独立 shader）</td></tr>
+</tbody></table>
+<p><strong>设计取舍</strong>：这套方案的收益是帧间复用——静态像素直接复用上一帧着色结果（重投影只做一次全屏采样），动态几何靠 BasePass 深度测试覆盖；代价是额外的 SSAM compute、一次全屏重投影 draw、一次 Store draw 和三张全屏纹理（1 或 2 张色 + 1 张深）。它只在「帧率高且相机几乎不动」的窗口启用（t.maxFPS≥90、旋转≤1000°、位移≤100），帧率或相机变化超限时立刻退回普通渲染。注意：本次逆向没有确认 BasePass 是否针对预测结果做了额外的几何剔除/跳过，只能确认「重投影铺底 → 几何覆盖」的顺序。</p>
+<h2 id="s2">二、开关与门控：UGPFramePredictManager 状态机</h2>
+<p><strong>一句话结论</strong>：Manager 每帧做一条固定的检查链，全部通过才把 <code>r.Mobile.FramePrediction</code> 写成 1；任一不满足写 0（并在遥测里记 2–9 的状态码）。</p>
+<div class="stage"><svg style="width:100%;height:auto;display:block" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 660" width="1000" height="660" font-family="Segoe UI, sans-serif">
+<rect x="0" y="0" width="1000" height="660" fill="#0f1420"/>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#35d0a5"/></marker><marker id="ahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5aa7ff"/></marker><marker id="ahw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f0b95c"/></marker><marker id="ahr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f07c7c"/></marker><marker id="ahd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8b96b5"/></marker></defs>
+<text x="500" y="22" font-size="13" fill="#8b96b5" text-anchor="middle">图2  UGPFramePredictManager 每帧门控链（Tick 0x14a0ecd8）</text>
+<rect x="40" y="40" width="400" height="40" rx="8" fill="#161d2e" stroke="#35d0a5" stroke-width="1.2"/>
+<text x="50" y="59" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">每帧 Tick（0x14a0ecd8）</text>
+<line x1="240.0" y1="80" x2="240.0" y2="96" stroke="#35d0a5" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="40" y="96" width="400" height="44" rx="8" fill="#161d2e" stroke="#2a3552" stroke-width="1.2"/>
+<text x="50" y="115" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">① 检查 perfgear.enable_frame_predict_check</text>
+<text x="50" y="132" font-size="11.5" fill="#8b96b5" text-anchor="start">=0 → 直接 return</text>
+<line x1="240.0" y1="140" x2="240.0" y2="158" stroke="#35d0a5" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="40" y="158" width="400" height="58" rx="8" fill="#161d2e" stroke="#2a3552" stroke-width="1.2"/>
+<text x="50" y="177" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">② UpdateAverageFPS (0x10c059e8)</text>
+<text x="50" y="194" font-size="11.5" fill="#8b96b5" text-anchor="start">每 1.0 s：FPSCount=CurFPSCount; CurFPSCount=0</text>
+<text x="50" y="209.5" font-size="11.5" fill="#8b96b5" text-anchor="start">水/FindEdge 查询节流标志 0.3 s / 0.1 s</text>
+<line x1="240.0" y1="216" x2="240.0" y2="234" stroke="#35d0a5" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="40" y="234" width="400" height="46" rx="8" fill="#161d2e" stroke="#f0b95c" stroke-width="1.2"/>
+<text x="50" y="253" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">③ perfgear.enable_power_opt != 0 ?</text>
+<text x="50" y="270" font-size="11.5" fill="#8b96b5" text-anchor="start">=0 → SetEnableFramePredict(0)</text>
+<line x1="240.0" y1="280" x2="240.0" y2="298" stroke="#35d0a5" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="40" y="298" width="400" height="46" rx="8" fill="#161d2e" stroke="#f0b95c" stroke-width="1.2"/>
+<text x="50" y="317" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">④ perfgear.use_frame_predict != 0 ?</text>
+<text x="50" y="334" font-size="11.5" fill="#8b96b5" text-anchor="start">=0 → SetEnableFramePredict(0)+ResetStatus</text>
+<line x1="240.0" y1="344" x2="240.0" y2="362" stroke="#35d0a5" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="40" y="362" width="400" height="62" rx="8" fill="#161d2e" stroke="#f0b95c" stroke-width="1.2"/>
+<text x="50" y="381" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">⑤ CheckCameraMoveDiff (0x10c047b4)</text>
+<text x="50" y="398" font-size="10.5" fill="#8b96b5" text-anchor="start">受 r.Mobile.FramePredictEnableLimit 门控</text>
+<text x="50" y="413.5" font-size="10.5" fill="#8b96b5" text-anchor="start">旋转差 ≤ 1000° · 位移 ≤ 100 · 近水≤1500 → bNearWater</text>
+<text x="50" y="429.0" font-size="10.5" fill="#8b96b5" text-anchor="start">→ CamMovementValid；bIgnoreFindEdge 查 0x11e3e510</text>
+<line x1="240.0" y1="424" x2="240.0" y2="442" stroke="#35d0a5" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="40" y="442" width="400" height="78" rx="8" fill="#161d2e" stroke="#35d0a5" stroke-width="1.2"/>
+<text x="50" y="461" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">⑥ CheckCanUseFramePredict (0x10c0526c)</text>
+<text x="50" y="478" font-size="10.5" fill="#8b96b5" text-anchor="start">t.maxFPS ≥ 90 · !Zoom · !OpenGL · !JetVehicle · !Swimming</text>
+<text x="50" y="493.5" font-size="10.5" fill="#8b96b5" text-anchor="start">FPSCount ≥ perfgear.frame_predict_fps_limit (85 / PerfGear 70)</text>
+<text x="50" y="509.0" font-size="10.5" fill="#8b96b5" text-anchor="start">CamMovementValid · !ForbiddenMap · !ParachuteOrGlide</text>
+<line x1="240.0" y1="520" x2="240.0" y2="538" stroke="#35d0a5" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="40" y="538" width="400" height="44" rx="8" fill="#161d2e" stroke="#35d0a5" stroke-width="1.2"/>
+<text x="50" y="557" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">SetEnableFramePredict(v) 0x10c05b60</text>
+<text x="50" y="574" font-size="11.5" fill="#8b96b5" text-anchor="start">v = 结果 &amp; 1 → r.Mobile.FramePrediction = &quot;%d&quot;</text>
+<rect x="500" y="40" width="460" height="118" rx="8" fill="#161d2e" stroke="#5aa7ff" stroke-width="1.2"/>
+<text x="510" y="59" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">CheckCanUseFramePredict 否决原因 → 遥测状态码</text>
+<text x="510" y="76" font-size="11.5" fill="#8b96b5" text-anchor="start">1 ok / 2 zoom / 3 opengl / 4 jet / 5 swim</text>
+<text x="510" y="91.5" font-size="11.5" fill="#8b96b5" text-anchor="start">6 fps 不足 / 7 相机运动超限 / 8 禁图 / 9 跳伞滑翔</text>
+<text x="510" y="107.0" font-size="11.5" fill="#8b96b5" text-anchor="start">perfgear.enable_frame_predict_stat_upload 开时上报</text>
+<text x="510" y="122.5" font-size="11.5" fill="#8b96b5" text-anchor="start">结构: 0x10cef864(1, [0x200f6bf0])</text>
+<rect x="500" y="170" width="460" height="132" rx="8" fill="#161d2e" stroke="#2a3552" stroke-width="1.2"/>
+<text x="510" y="189" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">SetEnableFramePredict 写 cvar 细节</text>
+<text x="510" y="206" font-size="11.5" fill="#8b96b5" text-anchor="start">bSupport32AuxDepthResolve(0xc2)=1：Set(&quot;%d&quot;, 0x8000000)</text>
+<text x="510" y="221.5" font-size="11.5" fill="#8b96b5" text-anchor="start">bSupport32AuxDepthResolve=0 且开启：先动 r.MobileMSAA</text>
+<text x="510" y="237.0" font-size="11.5" fill="#8b96b5" text-anchor="start">  vtable[0xb0]，再 Set(&quot;%d&quot;, 0xa000000)</text>
+<text x="510" y="252.5" font-size="11.5" fill="#8b96b5" text-anchor="start">LastFramePredict(this+0x40) 去重，只写 0 / 1</text>
+<text x="510" y="268.0" font-size="11.5" fill="#8b96b5" text-anchor="start">日志 [oricai] Enable/Disable Frame Predict!!!</text>
+<rect x="500" y="314" width="460" height="118" rx="8" fill="#161d2e" stroke="#8b96b5" stroke-width="1.2"/>
+<text x="510" y="333" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">相机/状态输入点（外部事件）</text>
+<text x="510" y="350" font-size="10.5" fill="#8b96b5" text-anchor="start">OnZoomStateChanged 0x11738c90 · OnJetVehicleStateChanged 0x1581bae0</text>
+<text x="510" y="365.5" font-size="10.5" fill="#8b96b5" text-anchor="start">OnGlobalSwimmingStateChanged 0x12438524</text>
+<text x="510" y="381.0" font-size="10.5" fill="#8b96b5" text-anchor="start">OnGlobalParachuteOrGlideStateChanged 0x1581ba34</text>
+<text x="510" y="396.5" font-size="10.5" fill="#8b96b5" text-anchor="start">OnGameFlowStageEnter 0x11fd8104 · Leave 0x1204fd90</text>
+<text x="510" y="412.0" font-size="10.5" fill="#8b96b5" text-anchor="start">禁图 DataTable /Game/DataTables/FramePredictBlackMapList</text>
+<rect x="500" y="444" width="460" height="118" rx="8" fill="#161d2e" stroke="#2a3552" stroke-width="1.2"/>
+<text x="510" y="463" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">阈值常量（文件默认值）</text>
+<text x="510" y="480" font-size="11.5" fill="#8b96b5" text-anchor="start">frame_predict_fps_limit 85 (0x1f2ed574) · 运行时 PerfGear 70</text>
+<text x="510" y="495.5" font-size="11.5" fill="#8b96b5" text-anchor="start">FramePredictRotateLimit 1000.0 · YLimit 100.0 (0x1f2ed584/588)</text>
+<text x="510" y="511.0" font-size="11.5" fill="#8b96b5" text-anchor="start">FramePredictNearWaterLimit 1500.0 (0x1f2ed594)</text>
+<text x="510" y="526.5" font-size="11.5" fill="#8b96b5" text-anchor="start">FramePredictFindEdgeCheck 1 · FindEdgeLimit 0.8 (0x1f2ed58c/590)</text>
+</svg></div>
+<div class="cap">图2  UGPFramePredictManager 每帧门控链（Tick 0x14a0ecd8）</div>
+<h3>2.1 Tick 检查链（0x14a0ecd8）</h3>
+<ol>
+<li><code>perfgear.enable_frame_predict_check</code>（<code>0x1f2ed578</code>，默认 1）为 0 直接 return。</li>
+<li><code>UpdateAverageFPS</code>（<code>0x10c059e8</code>）：累计 <code>CurDeltaTime</code>，超过 1.0 s 时 <code>FPSCount = CurFPSCount; CurFPSCount = 0</code>；同时置节流标志 <code>bCanQueryWater</code>（<code>CurWaterQueryDeltaTime &gt; 0.3</code>，<code>0x1f2ed598</code>）与 <code>bCanQueryIgnoreFindEdge</code>（<code>CurCanIgnoreFindEdgeDeltaTime &gt; 0.1</code>，<code>0x1f2ed59c</code>）。</li>
+<li><code>perfgear.enable_power_opt</code>（缓存于 <code>0x1fd73030</code>）为 0 → <code>SetEnableFramePredict(0)</code> 并 return。</li>
+<li><code>perfgear.use_frame_predict</code>（缓存于 <code>0x1fd72ed0</code>）为 0 → <code>SetEnableFramePredict(0)</code> + <code>ResetStatus()</code>。</li>
+<li><code>CheckCameraMoveDiff</code>（<code>0x10c047b4</code>）→ 更新 <code>CamMovementValid</code>（<code>this+0x58</code>）。</li>
+<li><code>CheckCanUseFramePredict</code>（<code>0x10c0526c</code>）→ <code>SetEnableFramePredict(result &amp; 1)</code>。日志：<code>[oricai] Enable Frame Predict!!!</code>（源码行 636）/ <code>[oricai] Disable Frame Predict!!!</code>（640）。</li>
+</ol>
+<h3>2.2 阈值与默认值</h3>
+<table><thead><tr><th>CVar / 字段</th><th>默认</th><th>地址 / 字段</th><th>作用</th></tr></thead><tbody>
+<tr><td>perfgear.frame_predict_fps_limit</td><td>85（文件）/ PerfGear 70</td><td><code>0x1f2ed574</code></td><td>FPSCount 必须 ≥ 该值</td></tr>
+<tr><td>perfgear.enable_frame_predict_check</td><td>1</td><td><code>0x1f2ed578</code></td><td>Manager 总开关检查</td></tr>
+<tr><td>perfgear.enable_frame_predict_stat_upload</td><td>1</td><td><code>0x1f2ed57c</code></td><td>是否上报否决原因状态码</td></tr>
+<tr><td>r.Mobile.FramePredictEnableLimit</td><td>1</td><td><code>0x1f2ed580</code></td><td>启用相机运动检查</td></tr>
+<tr><td>r.Mobile.FramePredictRotateLimit</td><td>1000.0</td><td><code>0x1f2ed584</code></td><td>相机旋转差上限（度）</td></tr>
+<tr><td>r.Mobile.FramePredictYLimit</td><td>100.0</td><td><code>0x1f2ed588</code></td><td>相机位移差上限</td></tr>
+<tr><td>r.Mobile.FramePredictFindEdgeCheck</td><td>1</td><td><code>0x1f2ed58c</code></td><td>FindEdge 检查开关（引用点未追到，§九）</td></tr>
+<tr><td>r.Mobile.FramePredictFindEdgeLimit</td><td>0.8</td><td><code>0x1f2ed590</code></td><td>FindEdge 阈值（引用点未追到，§九）</td></tr>
+<tr><td>r.Mobile.FramePredictNearWaterLimit</td><td>1500.0</td><td><code>0x1f2ed594</code></td><td>近水判定距离（≤ 即 bNearWater）</td></tr>
+<tr><td>r.Mobile.FramePredictQueryWaterDelta</td><td>0.3</td><td><code>0x1f2ed598</code></td><td>近水查询节流（秒）</td></tr>
+<tr><td>r.Mobile.FramePredictQueryCanIgnoreFindEdgeDelta</td><td>0.1</td><td><code>0x1f2ed59c</code></td><td>ignore-find-edge 查询节流（秒）</td></tr>
+<tr><td>r.Mobile.FramePredictPrintInfo</td><td>—</td><td><code>0x1fd72f28</code></td><td>打印 limit info：water dis / rotate diff / pos diff</td></tr>
+<tr><td>t.maxFPS（引擎已有）</td><td>—</td><td>缓存 <code>0x1fd72fc0</code></td><td>≥ 90 才允许（<code>CheckCanUseFramePredict</code>）</td></tr>
+<tr><td>r.Mobile.FramePrediction</td><td>0</td><td>cvar 对象（注册 <code>0x1a06af28</code>，flags 0x20）</td><td>渲染总开关 0/1/2/3；Manager 只写 0/1</td></tr>
+<tr><td>r.FramePredictionProcessBit</td><td>7（flags 0x60）</td><td><code>0x1f5abd8c</code>（注册 <code>0x1a06af84</code>）</td><td>bit0/1/2 三段子流程开关</td></tr>
+<tr><td>r.Mobile.FramePredictDebug</td><td>1</td><td><code>0x1f5ab784</code></td><td>PS 的 OutputDebugColor</td></tr>
+<tr><td>r.Mobile.EnableTranslucentFramePredict</td><td>1</td><td><code>0x1f5ab78c</code></td><td>半透是否参与预测（引用未追到）</td></tr>
+<tr><td>r.Mobile.FramePredictLoadBalancing</td><td>1（PerfGear 0）</td><td><code>0x1f5ab794</code></td><td>负载均衡开关（引用未追到）</td></tr>
+<tr><td>r.Mobile.GroupTileCount</td><td>2（PerfGear 4）</td><td><code>0x1f5ab798</code></td><td>SSAM 每 group tile 数</td></tr>
+<tr><td>r.Mobile.SSAMTileSize</td><td>8</td><td><code>0x1f5ab770</code></td><td>SSAM tile 边长（8/16）</td></tr>
+<tr><td>r.Mobile.SSAMInitType</td><td>2</td><td><code>0x1f5ab788</code></td><td>SSAM 初始化/排列选择（引用未追到）</td></tr>
+<tr><td>r.Mobile.SSAMMode</td><td>1</td><td><code>0x1f5ab790</code></td><td>SSAM 模式（引用未追到）</td></tr>
+<tr><td>r.Mobile.SSAMThreadSize</td><td>8</td><td><code>0x1f5ab79c</code></td><td>SSAM 线程组尺寸</td></tr>
+<tr><td>r.Mobile.FindEdge</td><td>1（PerfGear）</td><td><code>0x202fed20</code></td><td>选 FFramePredictVS / WithoutFindEdgeVS；SSAM 分支</td></tr>
+<tr><td>r.MobileFPComputeOffset</td><td>1.0</td><td><code>0x1f5ab774</code></td><td>（PS 侧偏移参数；引用未追到）</td></tr>
+<tr><td>r.MobileFPPixelOffset</td><td>2.0</td><td><code>0x1f5ab778</code></td><td>（PS 侧像素偏移参数；引用未追到）</td></tr>
+<tr><td>r.MobileFPDepthOffset</td><td>0.1</td><td><code>0x1f5ab77c</code></td><td>PS 的 DepthOffsetThreshold</td></tr>
+<tr><td>r.offset</td><td>1</td><td><code>0x1f5ab780</code></td><td>PS 的 CanOffset</td></tr>
+<tr><td>r.Mobile.DisablePredictMoveableStaticMesh</td><td>1</td><td><code>0x1f5ab7a0</code></td><td>可移动静态网格（引用未追到）</td></tr>
+</tbody></table>
+<h3>2.3 CheckCameraMoveDiff（0x10c047b4）</h3>
+<ul>
+<li>入口受 <code>r.Mobile.FramePredictEnableLimit</code> 门控（<code>0x1f2ed580</code>）。</li>
+<li><code>CamMovementValid = 旋转差 ≤ RotateLimit(1000.0) &amp;&amp; 位移差 ≤ YLimit(100.0) &amp;&amp; !bNearWater</code>；<code>bNearWater</code> 由水查询 <code>0x1071d388</code>（距离 ≤ NearWaterLimit 1500 判近水），受 <code>bCanQueryWater</code> 节流（0.3 s）。</li>
+<li><code>bCanQueryIgnoreFindEdge</code>（0.1 s 节流）时调用 <code>0x11e3e510</code> 更新 <code>bIgnoreFindEdge</code>（<code>this+0xc4</code>）。</li>
+<li><code>r.Mobile.FramePredictPrintInfo</code> 打开时打印 <code>[oricai] limit info water dis : %f</code>、<code>rotate diff : %f</code>、<code>pos diff : %s</code>。</li>
+</ul>
+<h3>2.4 CheckCanUseFramePredict（0x10c0526c）</h3>
+<p>最终谓词（全部成立才为真）：<code>t.maxFPS ≥ 90 &amp;&amp; !bIsZoom &amp;&amp; !bIsOpenGL &amp;&amp; !bIsOnJetVehicle &amp;&amp; !bIsSwimming &amp;&amp; FPSCount ≥ perfgear.frame_predict_fps_limit &amp;&amp; CamMovementValid &amp;&amp; !bIsInForbiddenMap &amp;&amp; !bParachuteOrGlide</code>。</p>
+<p><code>perfgear.enable_frame_predict_stat_upload</code> 为 1 时按否决原因写 <code>CurFramePredictStatus</code>（<code>this+0xc8</code>）并上报（<code>0x10cef864(1, [0x200f6bf0])</code>）：1 ok / 2 zoom / 3 opengl / 4 jet / 5 swim / 6 fps 不足 / 7 相机运动超限 / 8 禁图 / 9 跳伞滑翔。</p>
+<h3>2.5 SetEnableFramePredict（0x10c05b60）</h3>
+<ul>
+<li>先解析 <code>r.Mobile.FramePrediction</code> cvar 对象（静态缓存 <code>0x1fd73010</code>，once 锁 <code>0x1fd73018</code>）。</li>
+<li><code>LastFramePredict</code>（<code>this+0x40</code>）与期望值相同则跳过写 cvar（去重）。</li>
+<li><code>bSupport32AuxDepthResolve</code>（<code>this+0xc2</code>）为 1：用 <code>"%d"</code>（格式串 <code>0x3633798</code>）格式化 0/1 → <code>Set(str, ECVF flag 0x8000000)</code>。</li>
+<li><code>bSupport32AuxDepthResolve</code> 为 0 且开启：先解析 <code>r.MobileMSAA</code>（<code>0x1fd73020</code>）→ 走一个 <code>vtable[0xb0]</code> 调用，再 <code>Set("%d", 0xa000000)</code>；关闭时也先做同样 MSAA 调用再写 0。</li>
+<li>结束后写回 <code>LastFramePredict = v</code>。日志 helper 走 <code>0x10357bfc</code>。</li>
+</ul>
+<h3>2.6 状态来源与禁图</h3>
+<ul>
+<li>事件回调：<code>OnZoomStateChanged 0x11738c90</code>、<code>OnJetVehicleStateChanged 0x1581bae0</code>、<code>OnGlobalSwimmingStateChanged 0x12438524</code>、<code>OnGlobalParachuteOrGlideStateChanged 0x1581ba34</code>、<code>OnGameFlowStageLeave 0x1204fd90</code>、<code>OnGameFlowStageEnter 0x11fd8104</code>；单例获取 <code>0x1581b990</code>。</li>
+<li>禁图名单：<code>DataTable'/Game/DataTables/FramePredictBlackMapList.FramePredictBlackMapList'</code>（路径硬编码 <code>0x14a5cfd0</code>，结构 <code>FramePredictBlackListStructure</code>，日志 <code>[oricai] Load ForbiddenFramePredictMapPath</code>）；命中后 <code>bIsInForbiddenMap</code>（<code>this+0xc0</code>）=1。</li>
+</ul>
+<h3>2.7 Manager 字段布局（0xd0 字节）</h3>
+<table><thead><tr><th>偏移</th><th>字段</th><th>偏移</th><th>字段</th></tr></thead><tbody>
+<tr><td>0x38</td><td>bIsZoom（bool）</td><td>0x39</td><td>bIsOnJetVehicle</td></tr>
+<tr><td>0x3a</td><td>bIsSwimming</td><td>0x3b</td><td>bIsOpenGL</td></tr>
+<tr><td>0x3c</td><td>bNearWater</td><td>0x3d</td><td>bParachuteOrGlide</td></tr>
+<tr><td>0x40</td><td>LastFramePredict（int）</td><td>0x44</td><td>CurDeltaTime（float）</td></tr>
+<tr><td>0x48</td><td>CurWaterQueryDeltaTime</td><td>0x4c</td><td>CurCanIgnoreFindEdgeDeltaTime</td></tr>
+<tr><td>0x50</td><td>FPSCount</td><td>0x54</td><td>CurFPSCount</td></tr>
+<tr><td>0x58</td><td>CamMovementValid（bool）</td><td>0x60</td><td>BlackFramePredictListMap</td></tr>
+<tr><td>0xb0</td><td>LastForbiddenFramePredictMapName</td><td>0xc0</td><td>bIsInForbiddenMap</td></tr>
+<tr><td>0xc1</td><td>bCanQueryWater</td><td>0xc2</td><td>bSupport32AuxDepthResolve</td></tr>
+<tr><td>0xc3</td><td>bCanQueryIgnoreFindEdge</td><td>0xc4</td><td>bIgnoreFindEdge</td></tr>
+<tr><td>0xc8</td><td>CurFramePredictStatus（int）</td><td></td><td></td></tr>
+</tbody></table>
+<h2 id="s3">三、渲染资源与 Pass 挂接</h2>
+<p><strong>一句话结论</strong>：<code>r.Mobile.FramePrediction</code> 的取值被缓存到 <code>view+0x3000</code>，决定「分配哪些纹理」与「走哪条 SceneColor 实现」；真正把帧预测挂进渲染的是 <code>r.FramePredictionProcessBit</code>（默认 7）的三位，以及 passCtx+0x20e 这个 pass 名选择位。</p>
+<h3>3.1 r.Mobile.FramePrediction 的取值语义</h3>
+<ul>
+<li>值 0：关（<code>AllocateRenderTargets</code> 不分配预测纹理；SceneColor 走 <code>0x104f8738</code> 且内部各分支不进入）。</li>
+<li>值 1：分配 <code>FramePredictionSceneColorMobile</code>（+0x2d0）与 <code>FramePredictionSceneDepthMobile</code>（+0x2d8）；走 <code>0x104f8738</code>。</li>
+<li>值 2：再加 <code>FramePredictionSceneColorMobileReproj</code>（+0x2e0）；仍走 <code>0x104f8738</code>（内部对 <code>==2</code> 有专门分支）。</li>
+<li>值 3：走 <code>0x1a051770</code>（带 <code>FramePredictRendering</code> pass 名、PreZ+BasePass、Store 的顺序组合）；<code>AllocateRenderTargets</code> 对 3 不分配预测纹理，该路径对 <code>+0x2d0/+0x2d8/+0x2e0</code> 判空跳过。</li>
+<li>Manager 的 <code>SetEnableFramePredict</code> 只写 0/1；2/3 的写入者未在正式代码路径找到（§九）。</li>
+</ul>
+<p><code>AllocateRenderTargets</code>（<code>0x10880d70</code>）里的判定过程：<code>r.Mobile.FramePrediction</code> 的 cvar 对象缓存在 <code>0x2045bc48</code>（<code>0x108810e8</code> FindConsoleVariable）→ <code>0x108811d8</code> 调 <code>vtable[0x98]</code> 取 GetInt → <code>cmp #1</code> 走 <code>0x1088131c</code>（调 stub <code>0xfe60810</code>=<code>0x1a238988</code> 与 <code>0xfe6081c</code>=<code>0x1a23934c</code>）→ <code>cmp #2</code> 走 <code>0x10881208</code>（再调 <code>0xfe60828</code>=<code>0x1a238e9c</code>）。三条创建函数各自把 RDG 纹理句柄存进 <code>this+0x2d0/0x2d8/0x2e0</code> 并做尺寸/格式回收日志。</p>
+<h3>3.2 进程位：r.FramePredictionProcessBit</h3>
+<div class="stage"><svg style="width:100%;height:auto;display:block" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 360" width="1000" height="360" font-family="Segoe UI, sans-serif">
+<rect x="0" y="0" width="1000" height="360" fill="#0f1420"/>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#35d0a5"/></marker><marker id="ahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5aa7ff"/></marker><marker id="ahw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f0b95c"/></marker><marker id="ahr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f07c7c"/></marker><marker id="ahd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8b96b5"/></marker></defs>
+<text x="500" y="22" font-size="13" fill="#8b96b5" text-anchor="middle">图3  r.FramePredictionProcessBit（0x1f5abd8c，ldrb 读，默认 7）：bit0/1/2 控制三段子流程</text>
+<text x="40" y="58" font-size="11.5" fill="#8b96b5" text-anchor="start">容器宽度 8 bit（ldrb [0x1f5abd8c]）· MSB 在左</text>
+<rect x="40" y="74" width="575" height="54" rx="0" fill="#1c2540" stroke="#2a3552" stroke-width="1.4"/>
+<text x="327.5" y="96" font-size="11.5" fill="#8b96b5" text-anchor="middle" font-weight="600">bit[7:3] 未用（无引用，恒 0）</text>
+<text x="327.5" y="114" font-size="10.5" fill="#8b96b5" text-anchor="middle">[7:3]</text>
+<rect x="615" y="74" width="115" height="54" rx="0" fill="#1c2540" stroke="#5aa7ff" stroke-width="1.4"/>
+<text x="672.5" y="96" font-size="11.5" fill="#dbe4f5" text-anchor="middle" font-weight="600">bit2</text>
+<text x="672.5" y="114" font-size="10.5" fill="#8b96b5" text-anchor="middle">[2:2]</text>
+<rect x="730" y="74" width="115" height="54" rx="0" fill="#1c2540" stroke="#5aa7ff" stroke-width="1.4"/>
+<text x="787.5" y="96" font-size="11.5" fill="#dbe4f5" text-anchor="middle" font-weight="600">bit1</text>
+<text x="787.5" y="114" font-size="10.5" fill="#8b96b5" text-anchor="middle">[1:1]</text>
+<rect x="845" y="74" width="115" height="54" rx="0" fill="#1c2540" stroke="#f0b95c" stroke-width="1.4"/>
+<text x="902.5" y="96" font-size="11.5" fill="#dbe4f5" text-anchor="middle" font-weight="600">bit0</text>
+<text x="902.5" y="114" font-size="10.5" fill="#8b96b5" text-anchor="middle">[0:0]</text>
+<rect x="40" y="152" width="44" height="28" rx="4" fill="#1c2540" stroke="#5aa7ff" stroke-width="1"/>
+<text x="62" y="171" font-size="11.5" fill="#5aa7ff" text-anchor="middle" font-weight="600">bit2</text>
+<text x="96" y="171" font-size="11" fill="#dbe4f5" text-anchor="start">→ 0x19d22ef8（Store&lt;true|false&gt; 全屏）：subpass fetch 最终色/深，写回 FP 色/深纹理。调用点 0x1a052998 / 0x104f9b20</text>
+<rect x="40" y="188" width="44" height="28" rx="4" fill="#1c2540" stroke="#5aa7ff" stroke-width="1"/>
+<text x="62" y="207" font-size="11.5" fill="#5aa7ff" text-anchor="middle" font-weight="600">bit1</text>
+<text x="96" y="207" font-size="11" fill="#dbe4f5" text-anchor="start">→ 0x19d2085c（重投影网格 draw，FFramePredictVS/PS）：读 Prev 色/深，写 scene color + depth。调用点 0x1a051ff8 / 0x104f980c</text>
+<rect x="40" y="224" width="44" height="28" rx="4" fill="#1c2540" stroke="#f0b95c" stroke-width="1"/>
+<text x="62" y="243" font-size="11.5" fill="#f0b95c" text-anchor="middle" font-weight="600">bit0</text>
+<text x="96" y="243" font-size="11" fill="#dbe4f5" text-anchor="start">→ 0x19d1ba60（SSAM compute，FSSAMCS2×9）：读 SceneDepth 求深度梯度边，写 5-float 顶点缓冲。调用点 0x1a051f2c / 0x104f9768</text>
+<rect x="40" y="270" width="920" height="74" rx="8" fill="#161d2e" stroke="#2a3552" stroke-width="1.2"/>
+<text x="50" y="289" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">补充</text>
+<text x="50" y="306" font-size="10.5" fill="#8b96b5" text-anchor="start">另有 OutputSceneColorDiff 0x19d227a4（SceneColorDiff 调试）与 FFramePredictErrorRate（2494 compute）</text>
+<text x="50" y="321.5" font-size="10.5" fill="#8b96b5" text-anchor="start">两者独立 shader，不受这三位门控；bit3–7 在 .text 中无任何读取点，可视为恒 0</text>
+<text x="50" y="337.0" font-size="10.5" fill="#8b96b5" text-anchor="start">注册点 0x1a06af84（flags 0x60，默认 7 = 三位全开）</text>
+</svg></div>
+<div class="cap">图3  r.FramePredictionProcessBit（0x1f5abd8c，8-bit，默认 7）：bit0/1/2 三段子流程</div>
+<h3>3.3 两条 SceneColor 实现与 pass 名</h3>
+<ul>
+<li><code>0x10acb618</code>（83 KB 渲染器顶层）在 <code>0x10aceb58</code> 读 <code>[view+0x3000]</code>：<code>==3</code> 跳 <code>0x10ad66f8</code>→<code>0x10ad6740</code>（stub <code>0xfe62854</code>=<code>0x1a051770</code>）；否则 <code>0x10acebac</code> 直调 <code>0x104f8738</code>。另有 <code>0x10acecd4</code>、<code>0x10ad0f44</code> 两处同样的 <code>==3</code> 分支。</li>
+<li><code>0x1a051770</code> 用 <code>[0x201448d8]</code> 的 <code>vtable[0x400]</code>（BeginRenderPass 类接口）传名字串：<code>passCtx+0x20e != 0</code> → <code>FramePredictRendering</code>（<code>0x1a0521e0</code>、<code>0x1a05249c</code>），否则 <code>SceneColorRendering</code>（<code>0x1a05225c</code>、<code>0x1a0525b8</code>）。</li>
+<li><code>passCtx+0x20e</code> 的来源：<code>0x1053be60</code>（19 KB，含 <code>Slate.SplitSubpassEnable</code>）在 <code>0x1053f148</code> 调 <code>[[passCtx+0x20]]-&gt;vtable[0x420]() &amp; 1</code> 并缓存到静态字节 <code>0x20150b10</code>（once 锁 <code>0x20150b18</code>），<code>0x1053d8f4</code> 读该缓存置 <code>+0x20e=1</code>；独立小函数 <code>0x13408324</code> 做同样的事。</li>
+<li>0x1a051770 内的固定顺序：<code>0x1a051f2c</code> 无条件调 SSAM（<code>0x19d1ba60</code>）；<code>0x1a051ff8</code>（bit1）调 <code>0x19d2085c</code>；<code>0x1a052144</code> 调 OutputSceneColorDiff（<code>0x19d227a4</code>）；<code>0x1a052764</code>（<code>(值&amp;~1)==2</code> 分支）调 PreZ <code>0x19fbbf10</code> + <code>0x19fb96e0</code> + <code>0x1a052a98</code>（BasePass 几何）；<code>0x1a052998</code>（bit2）调 <code>0x19d22ef8</code>。</li>
+<li><code>0x104f8738</code> 内：<code>0x104f9768</code>（bit0）→<code>0x19d1ba60</code>；<code>0x104f980c</code>（bit1）→<code>0x19d2085c</code>；<code>0x104f9b20</code>（bit2）→<code>0x19d22ef8</code>；同样夹带 PreZ/BasePass 子函数调用。</li>
+</ul>
+<div class="stage"><svg style="width:100%;height:auto;display:block" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 500" width="1000" height="500" font-family="Segoe UI, sans-serif">
+<rect x="0" y="0" width="1000" height="500" fill="#0f1420"/>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#35d0a5"/></marker><marker id="ahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5aa7ff"/></marker><marker id="ahw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f0b95c"/></marker><marker id="ahr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f07c7c"/></marker><marker id="ahd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8b96b5"/></marker></defs>
+<text x="500" y="22" font-size="13" fill="#8b96b5" text-anchor="middle">图4  单帧渲染顺序与 RT/资源流（值 3 → 0x1a051770；值 1/2 → 0x104f8738，步骤一致）</text>
+<rect x="320" y="86" width="140" height="76" rx="8" fill="#161d2e" stroke="#35d0a5" stroke-width="1.2"/>
+<text x="330" y="105" font-size="12" fill="#dbe4f5" text-anchor="start" font-weight="600">① SSAM</text>
+<text x="330" y="122" font-size="10" fill="#8b96b5" text-anchor="start">0x19d1ba60</text>
+<text x="330" y="137.5" font-size="10" fill="#8b96b5" text-anchor="start">FSSAMCS2×9</text>
+<text x="330" y="153.0" font-size="10" fill="#8b96b5" text-anchor="start">读 SceneDepth → 写 VB</text>
+<rect x="495" y="86" width="140" height="76" rx="8" fill="#161d2e" stroke="#35d0a5" stroke-width="1.2"/>
+<text x="505" y="105" font-size="12" fill="#dbe4f5" text-anchor="start" font-weight="600">② 重投影 draw</text>
+<text x="505" y="122" font-size="10" fill="#8b96b5" text-anchor="start">0x19d2085c</text>
+<text x="505" y="137.5" font-size="10" fill="#8b96b5" text-anchor="start">FFramePredictVS/PS</text>
+<text x="505" y="153.0" font-size="10" fill="#8b96b5" text-anchor="start">读 Prev 色/深 → RT</text>
+<rect x="670" y="86" width="140" height="76" rx="8" fill="#161d2e" stroke="#8b96b5" stroke-width="1.2"/>
+<text x="680" y="105" font-size="12" fill="#dbe4f5" text-anchor="start" font-weight="600">③ BasePass</text>
+<text x="680" y="122" font-size="10" fill="#8b96b5" text-anchor="start">PreZ 0x19fbbf10 →</text>
+<text x="680" y="137.5" font-size="10" fill="#8b96b5" text-anchor="start">0x19fb96e0 / 0x1a052a98</text>
+<text x="680" y="153.0" font-size="10" fill="#8b96b5" text-anchor="start">深度测试覆盖底图</text>
+<rect x="845" y="86" width="140" height="76" rx="8" fill="#161d2e" stroke="#35d0a5" stroke-width="1.2"/>
+<text x="855" y="105" font-size="12" fill="#dbe4f5" text-anchor="start" font-weight="600">④ Store</text>
+<text x="855" y="122" font-size="10" fill="#8b96b5" text-anchor="start">0x19d22ef8</text>
+<text x="855" y="137.5" font-size="10" fill="#8b96b5" text-anchor="start">subpass fetch 最终帧</text>
+<text x="855" y="153.0" font-size="10" fill="#8b96b5" text-anchor="start">→ FP 色/深纹理</text>
+<line x1="460" y1="124" x2="495" y2="124" stroke="#35d0a5" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="477.5" y="80" font-size="10" fill="#35d0a5" text-anchor="middle">VB+IB</text>
+<line x1="635" y1="124" x2="670" y2="124" stroke="#35d0a5" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="652.5" y="80" font-size="10" fill="#35d0a5" text-anchor="middle">色+深</text>
+<line x1="810" y1="124" x2="845" y2="124" stroke="#35d0a5" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="827.5" y="80" font-size="10" fill="#35d0a5" text-anchor="middle">最终帧</text>
+<text x="40" y="186" font-size="11.5" fill="#8b96b5" text-anchor="start">纹理/缓冲生命周期（◆=本步读/写，—=无关）</text>
+<text x="44" y="215" font-size="10.5" fill="#dbe4f5" text-anchor="start">SSAM VB/IB (mgr+0x00 / +0x20)</text>
+<text x="390.0" y="216" font-size="12" fill="#35d0a5" text-anchor="middle">◆</text>
+<text x="565.0" y="216" font-size="12" fill="#35d0a5" text-anchor="middle">◆</text>
+<text x="740.0" y="216" font-size="12" fill="#2a3552" text-anchor="middle">—</text>
+<text x="915.0" y="216" font-size="12" fill="#2a3552" text-anchor="middle">—</text>
+<line x1="40" y1="224" x2="985" y2="224" stroke="#2a3552" stroke-width="0.8"/>
+<text x="44" y="245" font-size="10.5" fill="#dbe4f5" text-anchor="start">SceneDepth（当前帧）</text>
+<text x="390.0" y="246" font-size="12" fill="#35d0a5" text-anchor="middle">◆</text>
+<text x="565.0" y="246" font-size="12" fill="#2a3552" text-anchor="middle">—</text>
+<text x="740.0" y="246" font-size="12" fill="#35d0a5" text-anchor="middle">◆</text>
+<text x="915.0" y="246" font-size="12" fill="#2a3552" text-anchor="middle">—</text>
+<line x1="40" y1="254" x2="985" y2="254" stroke="#2a3552" stroke-width="0.8"/>
+<text x="44" y="275" font-size="10.5" fill="#dbe4f5" text-anchor="start">PrevSceneColor / PrevSceneDepth</text>
+<text x="390.0" y="276" font-size="12" fill="#2a3552" text-anchor="middle">—</text>
+<text x="565.0" y="276" font-size="12" fill="#35d0a5" text-anchor="middle">◆</text>
+<text x="740.0" y="276" font-size="12" fill="#2a3552" text-anchor="middle">—</text>
+<text x="915.0" y="276" font-size="12" fill="#2a3552" text-anchor="middle">—</text>
+<line x1="40" y1="284" x2="985" y2="284" stroke="#2a3552" stroke-width="0.8"/>
+<text x="44" y="305" font-size="10.5" fill="#dbe4f5" text-anchor="start">SceneColor RT（当前帧）</text>
+<text x="390.0" y="306" font-size="12" fill="#2a3552" text-anchor="middle">—</text>
+<text x="565.0" y="306" font-size="12" fill="#35d0a5" text-anchor="middle">◆</text>
+<text x="740.0" y="306" font-size="12" fill="#35d0a5" text-anchor="middle">◆</text>
+<text x="915.0" y="306" font-size="12" fill="#35d0a5" text-anchor="middle">◆</text>
+<line x1="40" y1="314" x2="985" y2="314" stroke="#2a3552" stroke-width="0.8"/>
+<text x="44" y="335" font-size="10.5" fill="#dbe4f5" text-anchor="start">Depth RT（当前帧，含 aux）</text>
+<text x="390.0" y="336" font-size="12" fill="#2a3552" text-anchor="middle">—</text>
+<text x="565.0" y="336" font-size="12" fill="#35d0a5" text-anchor="middle">◆</text>
+<text x="740.0" y="336" font-size="12" fill="#35d0a5" text-anchor="middle">◆</text>
+<text x="915.0" y="336" font-size="12" fill="#35d0a5" text-anchor="middle">◆</text>
+<line x1="40" y1="344" x2="985" y2="344" stroke="#2a3552" stroke-width="0.8"/>
+<text x="44" y="365" font-size="10.5" fill="#dbe4f5" text-anchor="start">FP 色/深纹理 (+0x2d0/+0x2d8)</text>
+<text x="390.0" y="366" font-size="12" fill="#2a3552" text-anchor="middle">—</text>
+<text x="565.0" y="366" font-size="12" fill="#2a3552" text-anchor="middle">—</text>
+<text x="740.0" y="366" font-size="12" fill="#2a3552" text-anchor="middle">—</text>
+<text x="915.0" y="366" font-size="12" fill="#35d0a5" text-anchor="middle">◆</text>
+<line x1="40" y1="374" x2="985" y2="374" stroke="#2a3552" stroke-width="0.8"/>
+<rect x="40" y="390" width="920" height="62" rx="8" fill="#161d2e" stroke="#2a3552" stroke-width="1.2"/>
+<text x="50" y="409" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">门控与依赖</text>
+<text x="50" y="426" font-size="10.5" fill="#8b96b5" text-anchor="start">bit0/bit1/bit2 = r.FramePredictionProcessBit（默认 7）；pass 名：passCtx+0x20e=1 → FramePredictRendering，否则 SceneColorRendering</text>
+<text x="50" y="441.5" font-size="10.5" fill="#8b96b5" text-anchor="start">② 在 0x1a051770 的 passCtx+0x20e 分支追加；④ 在 ③ 之后；④ 的输出正是下一帧 ② 采样的 Prev 纹理，形成闭环</text>
+</svg></div>
+<div class="cap">图4  单帧渲染顺序与 RT/资源生命周期（① SSAM → ② 重投影 → ③ BasePass → ④ Store）</div>
+<h3>3.4 预测纹理的尺寸与格式</h3>
+<ul>
+<li>尺寸取 view 视口 <code>[view+0x3040..0x304c]</code>（旋转时按 <code>[view+0x2b0]</code> 交换宽高）；<code>0x1a238988</code>/<code>0x1a238e9c</code> 的 desc 拷贝当前 scene color 的 clear/格式参数，flags 出现 <code>0x209</code>，并在某条件（格式==1 且 <code>[x21+0x3a8]≥3</code>）追加 <code>0x10000</code>；depth 创建函数 <code>0x1a23934c</code> 的 desc 里出现格式常量 <code>0x15</code>、mips/flags <code>0x10000</code>/<code>0x209</code> 等。</li>
+<li>精确的 <code>EPixelFormat</code> / <code>TexCreate_*</code> 枚举名没有逐位对齐（§九），复刻时按 S1Game 移动端 scene color / depth-in-color 的对应格式对齐即可。</li>
+</ul>
+<h2 id="s4">四、进入上一帧：重投影矩阵与重投影网格（SSAM + VS/PS）</h2>
+<p><strong>一句话结论</strong>：重投影矩阵就是「屏幕旋转后的 上一帧 ViewProjection × 当前帧 InvViewProjection 再转回屏幕」；顶点来自 SSAM compute 写的低分辨率网格（每 tile 一个 5-float 顶点），像素级再在 PS 里用当前深度精确重投影并做阈值判别。</p>
+<div class="stage"><svg style="width:100%;height:auto;display:block" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 520" width="1000" height="520" font-family="Segoe UI, sans-serif">
+<rect x="0" y="0" width="1000" height="520" fill="#0f1420"/>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#35d0a5"/></marker><marker id="ahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5aa7ff"/></marker><marker id="ahw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f0b95c"/></marker><marker id="ahr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f07c7c"/></marker><marker id="ahd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8b96b5"/></marker></defs>
+<text x="500" y="22" font-size="13" fill="#8b96b5" text-anchor="middle">图5  重投影矩阵 = R⁻¹·InvProj_curr·InvView_curr·View_prev·Proj_prev·R 与坐标流水线</text>
+<rect x="30" y="48" width="140" height="62" rx="8" fill="#161d2e" stroke="#f0b95c" stroke-width="1.2"/>
+<text x="40" y="67" font-size="12" fill="#dbe4f5" text-anchor="start" font-weight="600">R⁻¹</text>
+<text x="40" y="84" font-size="10.5" fill="#8b96b5" text-anchor="start">屏幕旋转逆</text>
+<text x="40" y="99.5" font-size="10.5" fill="#8b96b5" text-anchor="start">FMatrix::Inverse</text>
+<text x="174" y="86" font-size="15" fill="#8b96b5" text-anchor="start">×</text>
+<rect x="188" y="48" width="140" height="62" rx="8" fill="#161d2e" stroke="#5aa7ff" stroke-width="1.2"/>
+<text x="198" y="67" font-size="12" fill="#dbe4f5" text-anchor="start" font-weight="600">InvProj_curr</text>
+<text x="198" y="84" font-size="10.5" fill="#8b96b5" text-anchor="start">view+idx*64</text>
+<text x="198" y="99.5" font-size="10.5" fill="#8b96b5" text-anchor="start">+0x4b50</text>
+<text x="332" y="86" font-size="15" fill="#8b96b5" text-anchor="start">×</text>
+<rect x="346" y="48" width="140" height="62" rx="8" fill="#161d2e" stroke="#5aa7ff" stroke-width="1.2"/>
+<text x="356" y="67" font-size="12" fill="#dbe4f5" text-anchor="start" font-weight="600">InvView_curr</text>
+<text x="356" y="84" font-size="10.5" fill="#8b96b5" text-anchor="start">view+idx*64</text>
+<text x="356" y="99.5" font-size="10.5" fill="#8b96b5" text-anchor="start">+0x4bd0</text>
+<text x="490" y="86" font-size="15" fill="#8b96b5" text-anchor="start">×</text>
+<rect x="504" y="48" width="140" height="62" rx="8" fill="#161d2e" stroke="#35d0a5" stroke-width="1.2"/>
+<text x="514" y="67" font-size="12" fill="#dbe4f5" text-anchor="start" font-weight="600">View_prev</text>
+<text x="514" y="84" font-size="10.5" fill="#8b96b5" text-anchor="start">view+idx2*64</text>
+<text x="514" y="99.5" font-size="10.5" fill="#8b96b5" text-anchor="start">+0x3c0</text>
+<text x="648" y="86" font-size="15" fill="#8b96b5" text-anchor="start">×</text>
+<rect x="662" y="48" width="140" height="62" rx="8" fill="#161d2e" stroke="#35d0a5" stroke-width="1.2"/>
+<text x="672" y="67" font-size="12" fill="#dbe4f5" text-anchor="start" font-weight="600">Proj_prev</text>
+<text x="672" y="84" font-size="10.5" fill="#8b96b5" text-anchor="start">view+idx2*64</text>
+<text x="672" y="99.5" font-size="10.5" fill="#8b96b5" text-anchor="start">+0x300</text>
+<text x="806" y="86" font-size="15" fill="#8b96b5" text-anchor="start">×</text>
+<rect x="820" y="48" width="140" height="62" rx="8" fill="#161d2e" stroke="#f0b95c" stroke-width="1.2"/>
+<text x="830" y="67" font-size="12" fill="#dbe4f5" text-anchor="start" font-weight="600">R</text>
+<text x="830" y="84" font-size="10.5" fill="#8b96b5" text-anchor="start">屏幕旋转</text>
+<text x="830" y="99.5" font-size="10.5" fill="#8b96b5" text-anchor="start">0x200bf0a0 常量块</text>
+<text x="30" y="132" font-size="10.5" fill="#8b96b5" text-anchor="start">idx = [view+0x53d0]，idx2 = [view+0xc00]（当前 / 上一帧 FViewMatrices 索引）</text>
+<text x="30" y="150" font-size="10.5" fill="#8b96b5" text-anchor="start">R：0x200bf0a0 常量块按 view+0x2b0 旋转(0x5a=90° / 0x10e=270°)改两处符号；InverseReprojectionMatrix = FMatrix::Inverse(ReprojectionMatrix)</text>
+<text x="30" y="178" font-size="11.5" fill="#8b96b5" text-anchor="start">坐标流水线（VS 用顶点深度，PS 用当前像素深度，共用同一矩阵）</text>
+<rect x="30" y="186" width="172" height="84" rx="8" fill="#161d2e" stroke="#2a3552" stroke-width="1.2"/>
+<text x="40" y="205" font-size="11.5" fill="#dbe4f5" text-anchor="start" font-weight="600">当前像素/顶点</text>
+<text x="40" y="222" font-size="10.5" fill="#8b96b5" text-anchor="start">uv (0..1) + depth</text>
+<text x="40" y="237.5" font-size="10.5" fill="#8b96b5" text-anchor="start">uv.y 翻转: (x, 1-y)</text>
+<line x1="202" y1="228" x2="216" y2="228" stroke="#35d0a5" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="216" y="186" width="172" height="84" rx="8" fill="#161d2e" stroke="#2a3552" stroke-width="1.2"/>
+<text x="226" y="205" font-size="11.5" fill="#dbe4f5" text-anchor="start" font-weight="600">当前 NDC</text>
+<text x="226" y="222" font-size="10.5" fill="#8b96b5" text-anchor="start">(uv*2)-1 得 x,y</text>
+<text x="226" y="237.5" font-size="10.5" fill="#8b96b5" text-anchor="start">z = depth (0..1)</text>
+<line x1="388" y1="228" x2="402" y2="228" stroke="#35d0a5" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="402" y="186" width="172" height="84" rx="8" fill="#161d2e" stroke="#35d0a5" stroke-width="1.2"/>
+<text x="412" y="205" font-size="11.5" fill="#dbe4f5" text-anchor="start" font-weight="600">ReprojectionMatrix</text>
+<text x="412" y="222" font-size="10.5" fill="#8b96b5" text-anchor="start">vec4(ndc.x,ndc.y,z,1)</text>
+<text x="412" y="237.5" font-size="10.5" fill="#8b96b5" text-anchor="start">→ clip_prev</text>
+<line x1="574" y1="228" x2="588" y2="228" stroke="#35d0a5" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="588" y="186" width="172" height="84" rx="8" fill="#161d2e" stroke="#2a3552" stroke-width="1.2"/>
+<text x="598" y="205" font-size="11.5" fill="#dbe4f5" text-anchor="start" font-weight="600">上一帧 NDC</text>
+<text x="598" y="222" font-size="10.5" fill="#8b96b5" text-anchor="start">clip/w → (x,y,z)</text>
+<text x="598" y="237.5" font-size="10.5" fill="#8b96b5" text-anchor="start">越界(z∉[0,1]或|xy|&gt;1)</text>
+<text x="598" y="253.0" font-size="10.5" fill="#8b96b5" text-anchor="start">→ 无效 flag</text>
+<line x1="760" y1="228" x2="774" y2="228" stroke="#35d0a5" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="774" y="186" width="172" height="84" rx="8" fill="#161d2e" stroke="#35d0a5" stroke-width="1.2"/>
+<text x="784" y="205" font-size="11.5" fill="#dbe4f5" text-anchor="start" font-weight="600">上一帧 uv</text>
+<text x="784" y="222" font-size="10.5" fill="#8b96b5" text-anchor="start">uv=(ndc.xy+1)/2</text>
+<text x="784" y="237.5" font-size="10.5" fill="#8b96b5" text-anchor="start">uv.y 再翻转</text>
+<text x="784" y="253.0" font-size="10.5" fill="#8b96b5" text-anchor="start">× ViewToTextureUV</text>
+<rect x="30" y="300" width="460" height="172" rx="8" fill="#161d2e" stroke="#5aa7ff" stroke-width="1.2"/>
+<text x="40" y="319" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">FFramePredictPS 采样决策（0648_Pixel）</text>
+<text x="40" y="336" font-size="10.5" fill="#8b96b5" text-anchor="start">输入: TEXCOORD0=uv, TEXCOORD1=有效标志(0/1)</text>
+<text x="40" y="351.5" font-size="10.5" fill="#8b96b5" text-anchor="start">无效(flag&lt;0.99) → 直接采 Prev@uv</text>
+<text x="40" y="367.0" font-size="10.5" fill="#8b96b5" text-anchor="start">有效 → 用 gl_FragCoord/ViewSize 得 uv_curr，</text>
+<text x="40" y="382.5" font-size="10.5" fill="#8b96b5" text-anchor="start">  以 uv_curr+当前深度经 InverseReprojectionMatrix 求 uv_reproj</text>
+<text x="40" y="398.0" font-size="10.5" fill="#8b96b5" text-anchor="start">CanOffset(r.offset=1) 且 |d_cur-d_prev|/max &lt; DepthOffsetThreshold(0.1)</text>
+<text x="40" y="413.5" font-size="10.5" fill="#8b96b5" text-anchor="start">  且 length(uv_curr-uv_reproj) &gt; PixelOffsetThreshold → 采 uv_reproj</text>
+<text x="40" y="429.0" font-size="10.5" fill="#8b96b5" text-anchor="start">否则回退采 Prev@uv_curr</text>
+<rect x="510" y="300" width="460" height="172" rx="8" fill="#161d2e" stroke="#2a3552" stroke-width="1.2"/>
+<text x="520" y="319" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">阈值来源（C++ setter 0x19d2141c）</text>
+<text x="520" y="336" font-size="10.5" fill="#8b96b5" text-anchor="start">PixelOffsetThreshold = sqrt((v/W)² + (v/H)²)</text>
+<text x="520" y="351.5" font-size="10.5" fill="#8b96b5" text-anchor="start">  v = view+0x778（像素单位的偏移常量，符号未定）</text>
+<text x="520" y="367.0" font-size="10.5" fill="#8b96b5" text-anchor="start">  W,H = 旋转交换后的视口宽高</text>
+<text x="520" y="382.5" font-size="10.5" fill="#8b96b5" text-anchor="start">DepthOffsetThreshold = r.MobileFPDepthOffset (0.1)</text>
+<text x="520" y="398.0" font-size="10.5" fill="#8b96b5" text-anchor="start">CanOffset = r.offset (1) · OutputDebugColor = r.Mobile.FramePredictDebug</text>
+<text x="520" y="413.5" font-size="10.5" fill="#8b96b5" text-anchor="start">ViewSize = 视口尺寸 · ViewToTextureUV = 视口/纹理尺寸</text>
+<text x="30" y="500" font-size="11" fill="#f0b95c" text-anchor="start">数值示例：1080×2400 视口、v=2 → PixelOffsetThreshold = sqrt((2/1080)²+(2/2400)²) ≈ 0.00203（约 2 像素的 UV 对角长度）</text>
+</svg></div>
+<div class="cap">图5  重投影矩阵 R⁻¹·InvProj_curr·InvView_curr·View_prev·Proj_prev·R 与坐标流水线</div>
+<h3>4.1 重投影矩阵计算（0x19d2085c @ 0x19d208a4 起，0x19d1ba60 里同款）</h3>
+<ol>
+<li>从常量块 <code>0x200bf0a0</code> 取屏幕旋转基矩阵 R；读 <code>[view+0x2b0]</code>（屏幕旋转：<code>0x5a</code>=90°、<code>0x10e</code>=270°）时改写 R 的两处符号。</li>
+<li><code>R⁻¹ = FMatrix::Inverse(R)</code>（<code>0x10882ef8</code>）。</li>
+<li>按 <code>FViewMatrices</code> 数组（用 <code>[view+0x53d0]</code> 当前索引、<code>[view+0xc00]</code> 上一帧索引，元素 64 字节）取 4 个矩阵：<code>+0x4b50</code>（InvProj_curr）、<code>+0x4bd0</code>（InvView_curr）、<code>+0x3c0</code>（View_prev）、<code>+0x300</code>（Proj_prev）。</li>
+<li>行向量约定相乘：<code>ReprojectionMatrix = R⁻¹ · InvProj_curr · InvView_curr · View_prev · Proj_prev · R</code>。</li>
+<li><code>InverseReprojectionMatrix = FMatrix::Inverse(ReprojectionMatrix)</code>（第二次 <code>0x10882ef8</code>，<code>0x19d20e24</code>）。</li>
+<li>向 PS 参数结构写入：<code>ReprojectionMatrix</code>、<code>InverseReprojectionMatrix</code>、<code>PixelOffsetThreshold = sqrt(s10² + s11²)</code>（<code>s10 = [view+0x778]/W</code>、<code>s11 = [view+0x778]/H</code>，<code>0x19d20dc4</code>–<code>0x19d20f24</code> 的 <code>fmadd s0,s10,s10,s0</code> + <code>fsqrt</code>）、<code>DepthOffsetThreshold = [0x1f5ab77c]</code>（<code>r.MobileFPDepthOffset</code>）、<code>ViewSize = 视口</code>、<code>CanOffset = [0x1f5ab780]</code>（<code>r.offset</code>）、<code>OutputDebugColor = [0x1f5ab784]</code>、<code>ViewToTextureUV = (视口宽/纹理宽, 视口高/纹理高)</code>（<code>0x19d20b64</code>–<code>0x19d20b7c</code> 两次 <code>fdiv</code>，按旋转交换后的宽高）。</li>
+</ol>
+<div class="callout warn">把 4 个矩阵槽位命名为 InvProj_curr/InvView_curr/View_prev/Proj_prev 是与 UE5EA <code>SceneView.h</code> 的 FViewMatrices 布局对照得出的<strong>推断</strong>（离线反汇编没有符号）；公式结构 <code>R⁻¹·InvVP_curr·VP_prev·R</code> 与之自洽。复刻时直接用 UE 的 <code>FViewInfo::ViewMatrices</code> 对应成员验证即可。</div>
+<p>数值示例：1080×2400 视口、<code>view+0x778 = 2</code> → <code>PixelOffsetThreshold = sqrt((2/1080)² + (2/2400)²) ≈ 0.00203</code>（约 2 像素的 UV 对角长度）。</p>
+<h3>4.2 SSAM 顶点/索引缓冲（AllocateSSAMBuffer 0x19d1b504）</h3>
+<div class="stage"><svg style="width:100%;height:auto;display:block" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 600" width="1000" height="600" font-family="Segoe UI, sans-serif">
+<rect x="0" y="0" width="1000" height="600" fill="#0f1420"/>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#35d0a5"/></marker><marker id="ahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5aa7ff"/></marker><marker id="ahw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f0b95c"/></marker><marker id="ahr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f07c7c"/></marker><marker id="ahd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8b96b5"/></marker></defs>
+<text x="500" y="22" font-size="13" fill="#8b96b5" text-anchor="middle">图6  SSAM 缓冲区：5 float 顶点 + 网格索引（AllocateSSAMBuffer 0x19d1b504）</text>
+<text x="30" y="54" font-size="12" fill="#dbe4f5" text-anchor="start" font-weight="600">顶点布局（20 字节 / 顶点，5×float）</text>
+<rect x="30" y="64" width="92" height="42" rx="0" fill="#1c2540" stroke="#5aa7ff" stroke-width="1.2"/>
+<text x="76" y="82" font-size="11.5" fill="#dbe4f5" text-anchor="middle">u</text>
+<text x="76" y="98" font-size="10" fill="#8b96b5" text-anchor="middle">float[0]</text>
+<rect x="122" y="64" width="92" height="42" rx="0" fill="#1c2540" stroke="#5aa7ff" stroke-width="1.2"/>
+<text x="168" y="82" font-size="11.5" fill="#dbe4f5" text-anchor="middle">v</text>
+<text x="168" y="98" font-size="10" fill="#8b96b5" text-anchor="middle">float[1]</text>
+<rect x="214" y="64" width="92" height="42" rx="0" fill="#1c2540" stroke="#5aa7ff" stroke-width="1.2"/>
+<text x="260" y="82" font-size="11.5" fill="#dbe4f5" text-anchor="middle">depth</text>
+<text x="260" y="98" font-size="10" fill="#8b96b5" text-anchor="middle">float[2]</text>
+<rect x="306" y="64" width="92" height="42" rx="0" fill="#1c2540" stroke="#5aa7ff" stroke-width="1.2"/>
+<text x="352" y="82" font-size="11.5" fill="#dbe4f5" text-anchor="middle">u</text>
+<text x="352" y="98" font-size="10" fill="#8b96b5" text-anchor="middle">float[3]</text>
+<rect x="398" y="64" width="92" height="42" rx="0" fill="#1c2540" stroke="#5aa7ff" stroke-width="1.2"/>
+<text x="444" y="82" font-size="11.5" fill="#dbe4f5" text-anchor="middle">v</text>
+<text x="444" y="98" font-size="10" fill="#8b96b5" text-anchor="middle">float[4]</text>
+<text x="30" y="126" font-size="11" fill="#35d0a5" text-anchor="start">ATTRIBUTE0 (loc0) = float3(u,v,depth)   ATTRIBUTE1 (loc1) = float2(u,v)</text>
+<text x="30" y="144" font-size="10.5" fill="#8b96b5" text-anchor="start">初始内容：规则屏幕网格角点 uv∈[0,1]，depth=0；随后 SSAM compute 用 imageBuffer r32f 覆盖写</text>
+<text x="30" y="178" font-size="12" fill="#dbe4f5" text-anchor="start" font-weight="600">网格：顶点 (Tx+1)×(Ty+1)，tile 数 Tx×Ty（TileSize=8）</text>
+<rect x="30" y="186" width="78" height="48" rx="0" fill="#161d2e" stroke="#2a3552" stroke-width="0.8"/>
+<rect x="108" y="186" width="78" height="48" rx="0" fill="#161d2e" stroke="#2a3552" stroke-width="0.8"/>
+<rect x="186" y="186" width="78" height="48" rx="0" fill="#161d2e" stroke="#2a3552" stroke-width="0.8"/>
+<rect x="264" y="186" width="78" height="48" rx="0" fill="#161d2e" stroke="#2a3552" stroke-width="0.8"/>
+<rect x="342" y="186" width="78" height="48" rx="0" fill="#161d2e" stroke="#2a3552" stroke-width="0.8"/>
+<rect x="30" y="234" width="78" height="48" rx="0" fill="#161d2e" stroke="#2a3552" stroke-width="0.8"/>
+<rect x="108" y="234" width="78" height="48" rx="0" fill="#161d2e" stroke="#2a3552" stroke-width="0.8"/>
+<rect x="186" y="234" width="78" height="48" rx="0" fill="#161d2e" stroke="#2a3552" stroke-width="0.8"/>
+<rect x="264" y="234" width="78" height="48" rx="0" fill="#161d2e" stroke="#2a3552" stroke-width="0.8"/>
+<rect x="342" y="234" width="78" height="48" rx="0" fill="#161d2e" stroke="#2a3552" stroke-width="0.8"/>
+<rect x="30" y="282" width="78" height="48" rx="0" fill="#161d2e" stroke="#2a3552" stroke-width="0.8"/>
+<rect x="108" y="282" width="78" height="48" rx="0" fill="#161d2e" stroke="#2a3552" stroke-width="0.8"/>
+<rect x="186" y="282" width="78" height="48" rx="0" fill="#161d2e" stroke="#2a3552" stroke-width="0.8"/>
+<rect x="264" y="282" width="78" height="48" rx="0" fill="#161d2e" stroke="#2a3552" stroke-width="0.8"/>
+<rect x="342" y="282" width="78" height="48" rx="0" fill="#161d2e" stroke="#2a3552" stroke-width="0.8"/>
+<rect x="30" y="330" width="78" height="48" rx="0" fill="#161d2e" stroke="#2a3552" stroke-width="0.8"/>
+<rect x="108" y="330" width="78" height="48" rx="0" fill="#161d2e" stroke="#2a3552" stroke-width="0.8"/>
+<rect x="186" y="330" width="78" height="48" rx="0" fill="#161d2e" stroke="#2a3552" stroke-width="0.8"/>
+<rect x="264" y="330" width="78" height="48" rx="0" fill="#161d2e" stroke="#2a3552" stroke-width="0.8"/>
+<rect x="342" y="330" width="78" height="48" rx="0" fill="#161d2e" stroke="#2a3552" stroke-width="0.8"/>
+<rect x="108" y="234" width="78" height="48" rx="0" fill="#1c2540" stroke="#35d0a5" stroke-width="2"/>
+<text x="112" y="250" font-size="10" fill="#35d0a5" text-anchor="start">a=(x,y)</text>
+<text x="182" y="250" font-size="10" fill="#35d0a5" text-anchor="end">a+1</text>
+<text x="112" y="277" font-size="10" fill="#35d0a5" text-anchor="start">b=(x,y+1)</text>
+<text x="182" y="277" font-size="10" fill="#35d0a5" text-anchor="end">b+1</text>
+<text x="30" y="398" font-size="10.5" fill="#8b96b5" text-anchor="start">vertexIndex = x·(Ty+1)+y（按 TileCount.y+1 的网格角点排布，v=0 行/列留 padding）</text>
+<text x="30" y="416" font-size="10.5" fill="#8b96b5" text-anchor="start">每 tile 两三角形索引： (a, b, a+1) 与 (a+1, b, b+1)，uint32，共 6·Tx·Ty 个</text>
+<text x="30" y="434" font-size="10.5" fill="#8b96b5" text-anchor="start">SSAM 的 workgroup (gx+1, gy+1) 负责 tile 起始像素 (8·(gx+1), 8·(gy+1))</text>
+<text x="560" y="54" font-size="12" fill="#dbe4f5" text-anchor="start" font-weight="600">每 tile 写出 5 float（edge / 非 edge 二选一）</text>
+<rect x="560" y="64" width="410" height="96" rx="8" fill="#161d2e" stroke="#f07c7c" stroke-width="1.2"/>
+<text x="570" y="83" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">edge tile：重投影后分离 &gt; 4× 原距离</text>
+<text x="570" y="100" font-size="10.5" fill="#8b96b5" text-anchor="start">取最大深度梯度像素 P 与邻点 N</text>
+<text x="570" y="115.5" font-size="10.5" fill="#8b96b5" text-anchor="start">length(reproj(P)-reproj(N)) &gt; 4·length(P-N)</text>
+<text x="570" y="131.0" font-size="10.5" fill="#8b96b5" text-anchor="start">写: [uP, vP, depthP, uN, vN]（顶点落在 P，采样 uv 取 N）</text>
+<rect x="560" y="172" width="410" height="96" rx="8" fill="#161d2e" stroke="#35d0a5" stroke-width="1.2"/>
+<text x="570" y="191" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">非 edge tile（无深度断裂）</text>
+<text x="570" y="208" font-size="10.5" fill="#8b96b5" text-anchor="start">取 tile 内某采样点 (uv, depth)</text>
+<text x="570" y="223.5" font-size="10.5" fill="#8b96b5" text-anchor="start">写: [u, v, depth, u, v]（顶点与采样同点）</text>
+<text x="570" y="239.0" font-size="10.5" fill="#8b96b5" text-anchor="start">1346 变体用 textureGatherOffset+5×5 邻域做同样判定</text>
+<rect x="560" y="280" width="410" height="130" rx="8" fill="#161d2e" stroke="#5aa7ff" stroke-width="1.2"/>
+<text x="570" y="299" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">尺寸与缓存（0x19d1b504）</text>
+<text x="570" y="316" font-size="10.5" fill="#8b96b5" text-anchor="start">Tx=ceil(W/Tile), Ty=ceil(H/Tile)，旋转时交换 W/H</text>
+<text x="570" y="331.5" font-size="10.5" fill="#8b96b5" text-anchor="start">NumVerts = (Tx+1)·(Ty+1) → SSAM+0x30</text>
+<text x="570" y="347.0" font-size="10.5" fill="#8b96b5" text-anchor="start">NumIndices = 6·Tx·Ty → SSAM+0x34</text>
+<text x="570" y="362.5" font-size="10.5" fill="#8b96b5" text-anchor="start">TileSize = r.Mobile.SSAMTileSize (8)</text>
+<text x="570" y="378.0" font-size="10.5" fill="#8b96b5" text-anchor="start">缓存键 (W,H,TileSize,r.Mobile.FindEdge)；变化才重建 VB/IB</text>
+<rect x="560" y="422" width="410" height="112" rx="8" fill="#161d2e" stroke="#2a3552" stroke-width="1.2"/>
+<text x="570" y="441" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">Draw 参数（0x19d2085c → RHI vtable[0x3b8]）</text>
+<text x="570" y="458" font-size="10.5" fill="#8b96b5" text-anchor="start">IndexBuffer = SSAM+0x20（RHI 索引缓冲）</text>
+<text x="570" y="473.5" font-size="10.5" fill="#8b96b5" text-anchor="start">NumVertices = SSAM+0x30；NumPrimitives = SSAM+0x34 / 3</text>
+<text x="570" y="489.0" font-size="10.5" fill="#8b96b5" text-anchor="start">顶点缓冲绑定：[SSAM+0x40]/[SSAM+0x70] → vtable[0x100]</text>
+<text x="570" y="504.5" font-size="10.5" fill="#8b96b5" text-anchor="start">索引绑定：SSAM+0x78 → vtable[0x110]</text>
+<rect x="30" y="440" width="490" height="142" rx="8" fill="#161d2e" stroke="#2a3552" stroke-width="1.2"/>
+<text x="40" y="459" font-size="12" fill="#dbe4f5" text-anchor="start" font-weight="600">FSSAMCS2 排列与开关</text>
+<text x="40" y="476" font-size="10.5" fill="#8b96b5" text-anchor="start">PER_GROUP_TILE_COUNT{1,2,4,8} × TILESIZE{8,16}</text>
+<text x="40" y="491.5" font-size="10.5" fill="#8b96b5" text-anchor="start">× THREADSIZE{8,16} → 已见 9 组:</text>
+<text x="40" y="507.0" font-size="10.5" fill="#8b96b5" text-anchor="start">(1,8,8) (1,8,16) (2,8,8) (2,8,16) (2,16,8)</text>
+<text x="40" y="522.5" font-size="10.5" fill="#8b96b5" text-anchor="start">(4,8,8) (4,8,16) (8,8,8) (8,8,16)</text>
+<text x="40" y="538.0" font-size="10.5" fill="#8b96b5" text-anchor="start">另有 FSSAMCS（SSAM.usf · LocateMaxGradientDepthPos）</text>
+<text x="40" y="553.5" font-size="10.5" fill="#8b96b5" text-anchor="start">开关: r.Mobile.SSAMTileSize / SSAMInitType(2) / SSAMMode(1) /</text>
+<text x="40" y="569.0" font-size="10.5" fill="#8b96b5" text-anchor="start">SSAMThreadSize(8) / GroupTileCount(2, PerfGear 4) / FindEdge</text>
+</svg></div>
+<div class="cap">图6  SSAM 缓冲：20 字节 5-float 顶点 + 网格索引（AllocateSSAMBuffer 0x19d1b504）</div>
+<ol>
+<li>入口 <code>0x19d1ba60</code> 先调 <code>0x19d1b504(SSAMMgr, view)</code>（SSAMMgr 单例由 <code>0x19d1b4f8</code> 返回，全局 <code>0x20300730</code>）。</li>
+<li>取 <code>[view+0x3048]-[view+0x3040]</code> 得到视口宽高；<code>[view+0x2b0] != 0</code>（旋转）时交换宽高 → 记为 W/H。</li>
+<li><code>TileSize = r.Mobile.SSAMTileSize</code>（<code>0x1f5ab770</code>，默认 8）；<code>Tx = ceil(W/TileSize)</code>、<code>Ty = ceil(H/TileSize)</code>（<code>fcvtps</code> 于 <code>0x19d1b69c/0x19d1b6a4</code>）。</li>
+<li><code>NumVerts = (Tx+1)·(Ty+1)</code> → <code>SSAM+0x30</code>；字节数 <code>= 20·NumVerts</code>；调用 <code>0x134eeb3c</code> 创建动态 VB（flags 0xd 等）。</li>
+<li>CPU 初值：对每个网格角点写 <code>{u = col/Tx 截 1, v = row/Ty 截 1, 0, u, v}</code>（<code>0x19d1b6e0</code>–<code>0x19d1b754</code>，stride 0x14）；上传后作为默认网格。</li>
+<li><code>NumIndices = 6·Tx·Ty</code> → <code>SSAM+0x34</code>（uint32，字节 24·Tx·Ty）；对每 tile 顺序写 6 个索引 <code>(a, b, a+1, a+1, b, b+1)</code>，<code>a = y·(Tx+1)+x</code>、<code>b = a + (Tx+1)</code>（<code>0x19d1b874</code>–<code>0x19d1b9a4</code>）。</li>
+<li>缓存键：<code>(W, H, TileSize, r.Mobile.FindEdge)</code> 存在 <code>SSAM+0x28/0x2c/0x38/0x3c</code>，完全一致直接 return（<code>0x19d1b5e0</code>–<code>0x19d1b618</code>）。</li>
+<li>字段：<code>+0x00</code> VB、<code>+0x20</code> IB、<code>+0x30</code> NumVerts、<code>+0x34</code> NumIndices、<code>+0x40..+0x78</code> 每帧 RDG 包装（<code>0x19d1ba60</code> 里填）。</li>
+</ol>
+<h3>4.3 SSAM compute（FSSAMCS2 ×9 + FSSAMCS）</h3>
+<ul>
+<li>排列：<code>PER_GROUP_TILE_COUNT{1,2,4,8} × TILESIZE{8,16} × THREADSIZE{8,16}</code>，二进制字符串里能看到 9 组：<code>(1,8,8) (1,8,16) (2,8,8) (2,8,16) (2,16,8) (4,8,8) (4,8,16) (8,8,8) (8,8,16)</code>；另有 <code>FSSAMCS</code>（<code>/Engine/Private/SSAM.usf</code>，入口 <code>LocateMaxGradientDepthPos</code>），<code>FSSAMCS2</code> 的 usf 是 <code>/Engine/Private/SSAM2.usf</code>，入口 <code>LocateSSAMVertex</code>。</li>
+<li>算法（以 <code>glsl_global/0369_Compute_1ac7fbe2b733.glsl</code> 为例，16×16 线程组）：<code>gl_WorkGroupID.xy+1</code> 对应顶点网格角点，tile 起始像素 <code>8·(gx+1, gy+1)</code>（<code>glsl_global/0369_Compute_1ac7fbe2b733.glsl:25</code>）；在 tile 内反复求深度梯度并记录最大值位置 <code>SharedDepthGradientInfo[16][16]</code> 与 <code>SharedDepth[9][9]</code>；取最大梯度像素 P 与邻点 N（按梯度方向选 x+1 或 y+1），对两者用 <code>ReprojectionMatrix</code> 重投影；若 <code>length(reproj(P)−reproj(N)) &gt; 4·length(P−N)</code>（<code>glsl_global/0369_Compute_1ac7fbe2b733.glsl:111</code>），写 5 个 float <code>(P.uv, P.depth, N.uv)</code>（<code>glsl_global/0369_Compute_1ac7fbe2b733.glsl:114-118</code>），否则写 <code>(θ点 uv, depth, 同 uv)</code>（<code>glsl_global/0369_Compute_1ac7fbe2b733.glsl:124-129</code>，point 取 tile 内最大梯度像素位置的邻域）。顶点索引 <code>x·(TileCount.y+1)+y</code>（<code>glsl_global/0369_Compute_1ac7fbe2b733.glsl:74</code>）。</li>
+<li><code>1346_Compute_6614f76c6e11.glsl</code> 是另一变体（16×16，入口同名参数不同）：用 <code>textureGatherOffset</code>（<code>glsl_global/1346_Compute_6614f76c6e11.glsl:62</code>）做深度梯度、5×5 邻域求 min/max；边缘判据是 <code>length(reproj(P)−reproj(N)) &gt; PixelOffsetThreshold</code>（<code>glsl_global/1346_Compute_6614f76c6e11.glsl:334</code>），写 5 float 于 <code>imageStore(ci0, 5·idx …)</code>（<code>glsl_global/1346_Compute_6614f76c6e11.glsl:337-341</code>）。</li>
+<li>uniform：<code>cu_h[5]</code> = ReprojectionMatrix(4 vec4) + <code>cu_h[4].xy=Input_ExtentInverse</code>；<code>cu_u[2]</code> = (TileCount, TextureSize)；<code>SceneDepthTexture</code>；<code>layout(r32f) imageBuffer OutReprojClipPosAndUV</code>（写目标就是 SSAM VB）。1346 变体多 <code>cu_u[2].xy=ViewSize</code>、<code>cu_h[5].x=PixelOffsetThreshold</code>、<code>cu_u[1].x=TileSize</code>。</li>
+<li>开关与 dispatch：<code>0x19d1ba60</code> 读 <code>[0x202fed20]</code>（<code>r.Mobile.FindEdge</code>）选分支；按 <code>SSAMTileSize/GroupTileCount/SSAMThreadSize</code> 选 9 个变体之一，dispatch 尺寸随变体计算；日志 <code>[oricai] view size : %s || texture size : %s</code>。</li>
+</ul>
+<h3>4.4 顶点着色器：FFramePredictVS / FFramePredictWithoutFindEdgeVS</h3>
+<table><thead><tr><th>项</th><th>FFramePredictVS（<code>glsl_global/0268_Vertex_13e38459d3f8.glsl</code>）</th><th>WithoutFindEdgeVS（<code>glsl_global/2641_Vertex_c845657cd4ac.glsl</code>）</th></tr></thead><tbody>
+<tr><td>选的时机</td><td><code>r.Mobile.FindEdge != 0</code></td><td><code>r.Mobile.FindEdge == 0</code></td></tr>
+<tr><td>输入</td><td><code>ATTRIBUTE0 vec3(u,v,depth)</code>（<code>glsl_global/0268_Vertex_13e38459d3f8.glsl:9</code>）、<code>ATTRIBUTE1 vec2(u,v)</code>（<code>glsl_global/0268_Vertex_13e38459d3f8.glsl:10</code>）</td><td>同左（<code>glsl_global/2641_Vertex_c845657cd4ac.glsl:14-15</code>）</td></tr>
+<tr><td>uniform</td><td><code>vu_h[4]</code> = ReprojectionMatrix（<code>glsl_global/0268_Vertex_13e38459d3f8.glsl:5</code>）</td><td>多 <code>vu_u[0].xy = TextureSize</code>（<code>glsl_global/2641_Vertex_c845657cd4ac.glsl:5</code>）+ <code>PrevSceneDepth</code> sampler</td></tr>
+<tr><td>深度来源</td><td>直接用 <code>ATTRIBUTE0.z</code>（<code>glsl_global/0268_Vertex_13e38459d3f8.glsl:30</code>）</td><td><code>texelFetch(PrevSceneDepth, ivec3(uv.xy*TextureSize,0))</code>（<code>glsl_global/2641_Vertex_c845657cd4ac.glsl:37</code>）</td></tr>
+<tr><td>投影与越界</td><td><code>ndc = (uv.y 翻转为 1-v)*2-1</code>；<code>ReprojectionMatrix·vec4(ndc.x,ndc.y,z,1)</code>；w 归一化后 <code>z∈[0,1] &amp;&amp; |x|≤1 &amp;&amp; |y|≤1</code> 才有效（<code>glsl_global/0268_Vertex_13e38459d3f8.glsl:35</code>）</td><td>同结构（<code>glsl_global/2641_Vertex_c845657cd4ac.glsl:37</code> 起）</td></tr>
+<tr><td>无效时</td><td>gl_Position=(ndc.x,ndc.y,1,1)；<code>TEXCOORD1=(0,0,0,0)</code>；有效时 TEXCOORD1=(1,0,0,0)（<code>glsl_global/0268_Vertex_13e38459d3f8.glsl:46</code>）</td><td>同左</td></tr>
+<tr><td>输出</td><td><code>TEXCOORD0=ATTRIBUTE1</code>、<code>TEXCOORD1=有效标志</code>；<code>gl_Position.z = 2z-w</code>、<code>.y = -y</code>（<code>glsl_global/0268_Vertex_13e38459d3f8.glsl:51-52</code>）</td><td>同左（<code>glsl_global/2641_Vertex_c845657cd4ac.glsl:58-59</code>）</td></tr>
+</tbody></table>
+<h3>4.5 像素着色器：FFramePredictPS（glsl_global/0648_Pixel_301695974157.glsl）</h3>
+<ul>
+<li>输入：<code>TEXCOORD0=uv(0..1)</code>、<code>TEXCOORD1=有效标志</code>；<code>pu_h[11]</code> = ReprojectionMatrix(4) + InverseReprojectionMatrix(4) + PixelOffsetThreshold + DepthOffsetThreshold + ViewSize + ViewToTextureUV（<code>glsl_global/0648_Pixel_301695974157.glsl:7-14</code>）；<code>pu_i[2]</code> = (CanOffset, OutputDebugColor)；<code>pu_u[0]=ViewSize</code>；sampler <code>PrevSceneColor</code>、<code>PrevSceneDepth</code>（<code>glsl_global/0648_Pixel_301695974157.glsl:7-14</code>）。</li>
+<li>无效（<code>TEXCOORD1.x &lt; 0.99</code>，<code>glsl_global/0648_Pixel_301695974157.glsl:35</code>）：直接 <code>texture(PrevSceneColor, uv*ViewToTextureUV)</code>。</li>
+<li>有效：用 <code>uv*ViewToTextureUV</code> 采 Prev 深度得 <code>d_prev</code>；把当前像素 <code>gl_FragCoord.xy/ViewSize</code>（y 翻转）与 <code>d_prev</code> 重投影经 <code>ReprojectionMatrix</code> 得上一帧 NDC → 再用 <code>InverseReprojectionMatrix</code> 与当前像素的 NDC+depth 反投影回本帧 uv <code>uv_reproj</code>（GLSL 中 <code>_99/_105/_116/_122</code> 段）。</li>
+<li>偏移判定（<code>glsl_global/0648_Pixel_301695974157.glsl:59-62</code>）：<code>CanOffset ≥ 0.999</code> 且 <code>|d_cur − d_prev| / max(d_cur, d_prev) &lt; DepthOffsetThreshold</code> 且 <code>length(uv_cur − uv_reproj) &gt; PixelOffsetThreshold</code> → 采 <code>PrevSceneColor@uv_reproj</code>（<code>OutputDebugColor==1</code> 采重投影、<code>==2</code> 叠红）；否则回退 <code>PrevSceneColor@uv_cur</code>。</li>
+<li>输出：<code>gl_FragDepth = d_prev</code>（或 <code>d_cur</code>）；<code>SV_Target0 = color</code>；<code>SV_Target1 = depth</code>（<code>glsl_global/0648_Pixel_301695974157.glsl:88-90</code>）。</li>
+</ul>
+<p>C++ 侧参数结构体（离线偏移）：<code>FFramePredictVS::FParameters</code> 0x120 字节、ReprojectionMatrix@0x118（setter <code>0x19d2138c</code>）；<code>WithoutFindEdgeVS</code> 0x128 字节、ReprojectionMatrix@0x118 / PrevSceneDepth@0x11e / TextureSize@0x122（setter <code>0x19d21854</code>）；<code>FFramePredictPS</code> 0x158 字节、PrevSceneColor@0x118 / PrevSceneDepth@0x11c / TheSampler@0x120 / ReprojectionMatrix@0x124 / InverseReprojectionMatrix@0x12a / PixelOffsetThreshold@0x130 / DepthOffsetThreshold@0x136 / ViewSize@0x13c / CanOffset@0x142 / OutputDebugColor@0x148 / ViewToTextureUV@0x14e（setter <code>0x19d2141c</code>）。</p>
+<h3>4.6 重投影 draw 的绘制参数（0x19d2085c）</h3>
+<ul>
+<li>画法：<code>vtable[0x3b8]</code>（DrawIndexedPrimitive）：<code>IndexBuffer = SSAM+0x20</code>（<code>0x19d211f4</code>）、<code>NumVertices = SSAM+0x30</code>（<code>0x19d211fc</code>）、<code>NumPrimitives = SSAM+0x34 / 3</code>（<code>0x19d211ec</code> 的魔数除法 <code>/3</code>）。</li>
+<li>顶点流：<code>vtable[0x100]</code>（SetStreamSource 类）参数来自 <code>SSAM+0x40</code> / <code>SSAM+0x70</code>（<code>0x19d22058</code>–<code>0x19d22098</code>）；索引绑定 <code>SSAM+0x78</code> → <code>vtable[0x110]</code>（<code>0x19d22130</code>–<code>0x19d22158</code>）。</li>
+<li>VS/PS 选择：<code>r.Mobile.FindEdge</code>（<code>0x202fed20</code>）非 0 → shader 对象 <code>FFramePredictVS</code>（<code>0x202fedb0</code>），0 → <code>FFramePredictWithoutFindEdgeVS</code>（<code>0x202fef30</code>）；PS 固定 <code>FFramePredictPS</code>（<code>0x202ff0b0</code>）。</li>
+<li>字符串 <code>"Tried to call DrawIndexedPrimitive with null IndexBuffer!"</code>（<code>0x19d21340</code> 附近）是 IndexBuffer 判空的防御日志。</li>
+<li>两次 <code>0x19d1b4f8</code>（取 SSAM 单例）夹在调用前，参数 <code>(x0=SSAM, x1=passCtx, x2=view)</code>。</li>
+</ul>
+<h2 id="s5">五、回写与下一帧消费：Store 的 subpass fetch</h2>
+<p><strong>一句话结论</strong>：Store 是一个全屏 pass，用 subpass fetch 读同一个 render pass 已经算好的最终色/深，写到 FP 色/深纹理；两个变体分别对应「深度在真深度附件」和「深度在 color 附件（AuxDepth）」。</p>
+<div class="stage"><svg style="width:100%;height:auto;display:block" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 500" width="1000" height="500" font-family="Segoe UI, sans-serif">
+<rect x="0" y="0" width="1000" height="500" fill="#0f1420"/>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#35d0a5"/></marker><marker id="ahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5aa7ff"/></marker><marker id="ahw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f0b95c"/></marker><marker id="ahr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f07c7c"/></marker><marker id="ahd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8b96b5"/></marker></defs>
+<text x="500" y="22" font-size="13" fill="#8b96b5" text-anchor="middle">图7  Store 全屏 pass：subpass fetch 读最终色/深 → 写 FP 纹理（view+0xf35 选变体）</text>
+<rect x="30" y="44" width="460" height="320" rx="8" fill="#161d2e" stroke="#5aa7ff" stroke-width="1.2"/>
+<text x="40" y="63" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">Store&lt;false&gt;（view+0xf35 = 0）· 0491_Pixel</text>
+<text x="46" y="92" font-size="11.5" fill="#8b96b5" text-anchor="start" font-weight="600">附件 (attachment)</text>
+<rect x="46" y="104" width="190" height="44" rx="6" fill="#1c2540" stroke="#f07c7c" stroke-width="1.2"/>
+<text x="56" y="122" font-size="11" fill="#dbe4f5" text-anchor="start">Depth attachment</text>
+<text x="56" y="139" font-size="10" fill="#8b96b5" text-anchor="start">idx 0</text>
+<line x1="236" y1="126" x2="296" y2="126" stroke="#f07c7c" stroke-width="1.6" marker-end="url(#ahr)"/>
+<text x="302" y="120" font-size="10.5" fill="#f07c7c" text-anchor="start">subpassLoad(depth).x</text>
+<rect x="46" y="164" width="190" height="44" rx="6" fill="#1c2540" stroke="#35d0a5" stroke-width="1.2"/>
+<text x="56" y="182" font-size="11" fill="#dbe4f5" text-anchor="start">Color attachment</text>
+<text x="56" y="199" font-size="10" fill="#8b96b5" text-anchor="start">idx 1</text>
+<line x1="236" y1="186" x2="296" y2="186" stroke="#35d0a5" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="302" y="180" font-size="10.5" fill="#35d0a5" text-anchor="start">subpassLoad(color)</text>
+<text x="46" y="236" font-size="11.5" fill="#8b96b5" text-anchor="start" font-weight="600">输出 (location)</text>
+<rect x="46" y="246" width="200" height="46" rx="8" fill="#161d2e" stroke="#35d0a5" stroke-width="1.2"/>
+<text x="56" y="265" font-size="11" fill="#dbe4f5" text-anchor="start" font-weight="600">out_Target1 (loc1) vec4</text>
+<text x="56" y="282" font-size="10.5" fill="#8b96b5" text-anchor="start">= subpassLoad(color)</text>
+<rect x="260" y="246" width="210" height="46" rx="8" fill="#161d2e" stroke="#f07c7c" stroke-width="1.2"/>
+<text x="270" y="265" font-size="11" fill="#dbe4f5" text-anchor="start" font-weight="600">out_Target2 (loc2) float</text>
+<text x="270" y="282" font-size="10.5" fill="#8b96b5" text-anchor="start">= subpassLoad(depth).x</text>
+<text x="46" y="312" font-size="11" fill="#8b96b5" text-anchor="start">→ 写回帧预测色纹理（loc1）/ 深纹理（loc2）</text>
+<text x="46" y="334" font-size="10.5" fill="#8b96b5" text-anchor="start">条件：设备支持 subpass depth fetch（真深度附件）</text>
+<rect x="510" y="44" width="460" height="320" rx="8" fill="#161d2e" stroke="#f0b95c" stroke-width="1.2"/>
+<text x="520" y="63" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">Store&lt;true&gt;（view+0xf35 = 1）· 2907_Pixel</text>
+<text x="526" y="92" font-size="11.5" fill="#8b96b5" text-anchor="start" font-weight="600">附件 (attachment)</text>
+<rect x="526" y="104" width="190" height="44" rx="6" fill="#1c2540" stroke="#35d0a5" stroke-width="1.2"/>
+<text x="536" y="122" font-size="11" fill="#dbe4f5" text-anchor="start">Color attachment</text>
+<text x="536" y="139" font-size="10" fill="#8b96b5" text-anchor="start">idx 1</text>
+<line x1="716" y1="126" x2="776" y2="126" stroke="#35d0a5" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="782" y="120" font-size="10.5" fill="#35d0a5" text-anchor="start">subpassLoad(input0) → loc2</text>
+<rect x="526" y="164" width="190" height="44" rx="6" fill="#1c2540" stroke="#f07c7c" stroke-width="1.2"/>
+<text x="536" y="182" font-size="11" fill="#dbe4f5" text-anchor="start">Depth-in-color attach</text>
+<text x="536" y="199" font-size="10" fill="#8b96b5" text-anchor="start">idx 2</text>
+<line x1="716" y1="186" x2="776" y2="186" stroke="#f07c7c" stroke-width="1.6" marker-end="url(#ahr)"/>
+<text x="782" y="180" font-size="10.5" fill="#f07c7c" text-anchor="start">subpassLoad(input1).x → loc3</text>
+<text x="526" y="236" font-size="11.5" fill="#8b96b5" text-anchor="start" font-weight="600">输出 (location)</text>
+<rect x="526" y="246" width="200" height="46" rx="8" fill="#161d2e" stroke="#35d0a5" stroke-width="1.2"/>
+<text x="536" y="265" font-size="11" fill="#dbe4f5" text-anchor="start" font-weight="600">out_Target2 (loc2) vec4</text>
+<text x="536" y="282" font-size="10.5" fill="#8b96b5" text-anchor="start">= subpassLoad(input0)</text>
+<rect x="740" y="246" width="216" height="46" rx="8" fill="#161d2e" stroke="#f07c7c" stroke-width="1.2"/>
+<text x="750" y="265" font-size="11" fill="#dbe4f5" text-anchor="start" font-weight="600">out_Target3 (loc3) float</text>
+<text x="750" y="282" font-size="10.5" fill="#8b96b5" text-anchor="start">= subpassLoad(input1).x</text>
+<text x="526" y="312" font-size="11" fill="#8b96b5" text-anchor="start">→ 同样写回 FP 色/深纹理，但深度以 color 通道采样</text>
+<text x="526" y="334" font-size="10.5" fill="#8b96b5" text-anchor="start">条件：AuxDepth 路径（深度放 color 附件）</text>
+<rect x="30" y="376" width="940" height="104" rx="8" fill="#161d2e" stroke="#2a3552" stroke-width="1.2"/>
+<text x="40" y="395" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">view+0xf35 的来历（0x108865e8 @ 0x10888640）</text>
+<text x="40" y="412" font-size="10.5" fill="#8b96b5" text-anchor="start">+0xf35 = 0x10f6f754(view+0x754, 1, 1, 1) &amp; 1 —— 平台特性表(0x20143df4)按平台对匹配 + CVar 覆盖的查询</text>
+<text x="40" y="427.5" font-size="10.5" fill="#8b96b5" text-anchor="start">读取的 CVar：r.Mobile.ForceEnableAuxDepth / ForceDisableAuxDepth / ForceAuxDepthResolve /</text>
+<text x="40" y="443.0" font-size="10.5" fill="#8b96b5" text-anchor="start">  r.Mobile.FramePrediction / r.Mobile.FastTrans / r.MobileHDR / r.MobileShadingPath</text>
+<text x="40" y="458.5" font-size="10.5" fill="#8b96b5" text-anchor="start">同一标志还在 0x1a051c00 选 0x400 / 0xc00（RT 绑定标志）→ store 变体与 RT 格式必须配套</text>
+</svg></div>
+<div class="cap">图7  Store 全屏 pass：subpass fetch 读最终色/深 → 写 FP 纹理（view+0xf35 选变体）</div>
+<table><thead><tr><th>变体</th><th>条件</th><th>输入附件</th><th>输出 location</th><th>证据</th></tr></thead><tbody>
+<tr><td>Store&lt;false&gt;</td><td>view+0xf35 = 0</td><td>idx0 = depth（<code>subpassLoad().x</code>）、idx1 = color</td><td>loc1 vec4 = color、loc2 float = depth</td><td><code>vulkan_global_glsl/0491_Pixel_FFramePredictionStoreStaticColorAndDepth_false_2669248389.glsl:5-28</code></td></tr>
+<tr><td>Store&lt;true&gt;</td><td>view+0xf35 = 1</td><td>idx1 = color（input0）、idx2 = depth-in-color（input1.x）</td><td>loc2 vec4 = color、loc3 float = depth</td><td><code>vulkan_global_glsl/2907_Pixel_FFramePredictionStoreStaticColorAndDepth_true_e2cf1b660f.glsl:5-28</code></td></tr>
+</tbody></table>
+<h3>5.1 view+0xf35 的来历</h3>
+<ul>
+<li>在 <code>0x108865e8</code>（37 KB 的 view 初始化函数）<code>0x10888640</code> 处：<code>w1 = view+0x754</code>（feature id），<code>w2 = 1</code>，<code>w3 = 1</code> → <code>bl 0x10f6f754</code> → 返回值 <code>&amp; 1</code> 存 <code>view+0xf35</code>（<code>0x1088864c</code>）。</li>
+<li><code>0x10f6f754</code> 是「平台特性表（<code>0x20143df4</code>，每条 0x30 字节，按平台对 u32×2 匹配）+ CVar 覆盖」的查询函数；它缓存的 CVar 有 <code>r.Mobile.ForceEnableAuxDepth</code>、<code>r.Mobile.ForceDisableAuxDepth</code>、<code>r.Mobile.ForceAuxDepthResolve</code>、<code>r.Mobile.FramePrediction</code>、<code>r.Mobile.FastTrans</code>、<code>r.MobileHDR</code>、<code>r.MobileShadingPath</code>。</li>
+<li><code>view+0xf35</code> 另在 <code>0x1a051c00</code> 决定 RT 绑定标志选 <code>0x400</code> 还是 <code>0xc00</code>（<code>0x1a051c04</code>–<code>0x1a051c1c</code>），所以 Store 变体必须与 RT 布局配套。</li>
+</ul>
+<h3>5.2 下一帧的消费与关闭路径</h3>
+<ul>
+<li>下一帧 <code>FFramePredictPS</code> 把 FP 色/深纹理当 <code>PrevSceneColor/PrevSceneDepth</code> 采样；<code>FFramePredictWithoutFindEdgeVS</code> 对 <code>PrevSceneDepth</code> 做 texelFetch。</li>
+<li><code>FramePredictionSceneColorMobileReproj</code>（+0x2e0）只在值 ==2 时分配并在 <code>0x104f8738</code> 的 ==2 分支与 <code>0x1a051770</code> 的 <code>(值&amp;~1)==2</code> 分支中被引用（<code>0x1a051c98</code>/<code>0x1a051cf0</code> 读字段）。</li>
+<li>关闭时（值 0）：预测纹理不分配（字段为 null），<code>0x1a051770</code>/<code>0x104f8738</code> 对字段判空跳过 ②④ 步，pass 名回退 <code>SceneColorRendering</code>。</li>
+</ul>
+<div class="stage"><svg style="width:100%;height:auto;display:block" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 440" width="1000" height="440" font-family="Segoe UI, sans-serif">
+<rect x="0" y="0" width="1000" height="440" fill="#0f1420"/>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#35d0a5"/></marker><marker id="ahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5aa7ff"/></marker><marker id="ahw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f0b95c"/></marker><marker id="ahr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f07c7c"/></marker><marker id="ahd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8b96b5"/></marker></defs>
+<text x="500" y="22" font-size="13" fill="#8b96b5" text-anchor="middle">图8  一个像素的一生：帧 N−1 被存 → 帧 N 被重投影采样 → 新几何覆盖 → 再存</text>
+<rect x="30" y="86" width="150" height="78" rx="8" fill="#161d2e" stroke="#35d0a5" stroke-width="1.2"/>
+<text x="40" y="105" font-size="11.5" fill="#dbe4f5" text-anchor="start" font-weight="600">帧 N−1 · Store</text>
+<text x="40" y="122" font-size="10" fill="#8b96b5" text-anchor="start">最终 scene color/depth</text>
+<text x="40" y="137.5" font-size="10" fill="#8b96b5" text-anchor="start">subpass fetch → 写 FP 纹理</text>
+<line x1="180" y1="125" x2="230" y2="125" stroke="#35d0a5" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="230" y="86" width="150" height="78" rx="8" fill="#161d2e" stroke="#35d0a5" stroke-width="1.2"/>
+<text x="240" y="105" font-size="11.5" fill="#dbe4f5" text-anchor="start" font-weight="600">帧 N · SSAM</text>
+<text x="240" y="122" font-size="10" fill="#8b96b5" text-anchor="start">读 SceneDepth</text>
+<text x="240" y="137.5" font-size="10" fill="#8b96b5" text-anchor="start">每 8×8 tile 定顶点(5f)</text>
+<line x1="380" y1="125" x2="430" y2="125" stroke="#35d0a5" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="430" y="86" width="150" height="78" rx="8" fill="#161d2e" stroke="#35d0a5" stroke-width="1.2"/>
+<text x="440" y="105" font-size="11.5" fill="#dbe4f5" text-anchor="start" font-weight="600">帧 N · 重投影</text>
+<text x="440" y="122" font-size="10" fill="#8b96b5" text-anchor="start">VS: 顶点 reproj 到上一帧</text>
+<text x="440" y="137.5" font-size="10" fill="#8b96b5" text-anchor="start">PS: 逐像素采样 Prev</text>
+<line x1="580" y1="125" x2="630" y2="125" stroke="#35d0a5" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="630" y="86" width="150" height="78" rx="8" fill="#161d2e" stroke="#8b96b5" stroke-width="1.2"/>
+<text x="640" y="105" font-size="11.5" fill="#dbe4f5" text-anchor="start" font-weight="600">帧 N · BasePass</text>
+<text x="640" y="122" font-size="10" fill="#8b96b5" text-anchor="start">新几何深度测试</text>
+<text x="640" y="137.5" font-size="10" fill="#8b96b5" text-anchor="start">盖在重投影底图上</text>
+<line x1="780" y1="125" x2="830" y2="125" stroke="#35d0a5" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="830" y="86" width="150" height="78" rx="8" fill="#161d2e" stroke="#35d0a5" stroke-width="1.2"/>
+<text x="840" y="105" font-size="11.5" fill="#dbe4f5" text-anchor="start" font-weight="600">帧 N · Store</text>
+<text x="840" y="122" font-size="10" fill="#8b96b5" text-anchor="start">写回 FP 纹理</text>
+<text x="840" y="137.5" font-size="10" fill="#8b96b5" text-anchor="start">供 N+1 帧使用</text>
+<text x="30" y="190" font-size="11" fill="#35d0a5" text-anchor="start">纹理携带：FP Color(rgb) + FP Depth(float) → PrevSceneColor/PrevSceneDepth (SRV) → scene color+aux depth → FP Color/Depth</text>
+<rect x="30" y="226" width="460" height="92" rx="8" fill="#161d2e" stroke="#35d0a5" stroke-width="1.2"/>
+<text x="40" y="245" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">静态区域（无深度断裂、相机位移小）</text>
+<text x="40" y="262" font-size="10.5" fill="#8b96b5" text-anchor="start">SSAM 非 edge tile → 顶点保持规则网格</text>
+<text x="40" y="277.5" font-size="10.5" fill="#8b96b5" text-anchor="start">PS 条件满足 → 采样 Prev 的重投影位置 → 复用上一帧像素</text>
+<text x="40" y="293.0" font-size="10.5" fill="#8b96b5" text-anchor="start">BasePass 若没有新几何写该像素，最终色=重投影结果</text>
+<rect x="510" y="226" width="460" height="92" rx="8" fill="#161d2e" stroke="#f0b95c" stroke-width="1.2"/>
+<text x="520" y="245" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">前景/新物体（深度断裂或新几何）</text>
+<text x="520" y="262" font-size="10.5" fill="#8b96b5" text-anchor="start">SSAM edge tile → 顶点吸附到深度跳变点 P，UV 写邻点 N</text>
+<text x="520" y="277.5" font-size="10.5" fill="#8b96b5" text-anchor="start">PS 在深度比/像素偏移超阈值处回退到当前 uv 采样</text>
+<text x="520" y="293.0" font-size="10.5" fill="#8b96b5" text-anchor="start">BasePass 新几何以深度测试覆盖（重投影已写 gl_FragDepth）</text>
+<rect x="30" y="334" width="940" height="84" rx="8" fill="#161d2e" stroke="#2a3552" stroke-width="1.2"/>
+<text x="40" y="353" font-size="12.5" fill="#dbe4f5" text-anchor="start" font-weight="600">关闭条件：Manager 写 r.Mobile.FramePrediction=0 时</text>
+<text x="40" y="370" font-size="10.5" fill="#8b96b5" text-anchor="start">AllocateRenderTargets 不分配 FP 色/深纹理（字段为 null）→ 0x1a051770/0x104f8738 判空跳过 ②④ 步，pass 名不再是 FramePredictRendering</text>
+<text x="40" y="385.5" font-size="10.5" fill="#8b96b5" text-anchor="start">触发：t.maxFPS&lt;90、缩放/载具/游泳/跳伞、FPS 不足、相机旋转&gt;1000°/位移&gt;100、近水≤1500、禁图、perfgear.use_frame_predict=0</text>
+</svg></div>
+<div class="cap">图8  一个像素的一生：帧 N−1 被存 → 帧 N 被重投影采样 → 新几何覆盖 → 再存</div>
+<h2 id="s6">六、Shader 逐个拆：文件、入口、复用与调试</h2>
+<table><thead><tr><th>Shader（类型对象地址）</th><th>源文件 / 入口</th><th>GLES 文件</th><th>作用与要点</th></tr></thead><tbody>
+<tr><td>FFramePredictVS <code>0x202fedb0</code></td><td><code>/Engine/Private/FramePrediction.usf</code> · <code>FramePredictionVS</code></td><td><code>glsl_global/0268_Vertex_13e38459d3f8.glsl</code></td><td>FindEdge 开：ATTRIBUTE0.z 作 depth；<code>ReprojectionMatrix</code> 投；越界退化 + TEXCOORD1 flag</td></tr>
+<tr><td>FFramePredictWithoutFindEdgeVS <code>0x202fef30</code></td><td><code>/Engine/Private/FramePredictionDebug.usf</code> · <code>FramePredictionWithoutFindEdgeVS</code></td><td><code>glsl_global/2641_Vertex_c845657cd4ac.glsl</code></td><td>从 PrevSceneDepth texelFetch 取 depth</td></tr>
+<tr><td>FFramePredictPS <code>0x202ff0b0</code></td><td><code>/Engine/Private/FramePrediction.usf</code> · <code>FramePredictionPS</code></td><td><code>glsl_global/0648_Pixel_301695974157.glsl</code></td><td>逐像素重投影 + 阈值；写 <code>gl_FragDepth</code>、<code>SV_Target0</code> 色、<code>SV_Target1</code> 深</td></tr>
+<tr><td>FFramePredictionStoreStaticColorAndDepth&lt;false/true&gt; <code>0x202ff230/0x202ff3b0</code></td><td><code>/Engine/Private/FramePredictionStoreColorAndDepth.usf</code> · <code>StoreStaticColorAndDepthPS</code></td><td>GLES 体为空（<code>0615</code>/<code>1654</code>）；Vulkan 反编译 <code>0491</code>/<code>2907</code></td><td>subpass fetch 读色/深 → 写 FP 纹理</td></tr>
+<tr><td>FFramePredictionOutputSceneColorDiff <code>0x202ff530</code></td><td><code>/Engine/Private/OutputFramePredictSceneColorDiff.usf</code> · <code>OutputSceneColorDiff</code></td><td><code>glsl_global/2315_Pixel_ae51920bd3ce.glsl</code></td><td><code>mix(vec4(1), vec4(0,0,0,1), abs(0.1B+0.3R+0.6G)&lt;0.02)</code>（<code>glsl_global/2315_Pixel_ae51920bd3ce.glsl:18</code>）；参数 PredictSceneColor/TheSampler/ViewSize</td></tr>
+<tr><td>FFramePredictErrorRate <code>0x202ff6b0</code></td><td><code>/Engine/Private/FramePredictErrorRateCalculate.usf</code> · <code>CalculateMain</code></td><td><code>glsl_global/2494_Compute_bbcdadb3a4d5.glsl</code></td><td>8×8 线程组数 <code>R&gt;0.9</code> 像素（<code>glsl_global/2494_Compute_bbcdadb3a4d5.glsl:21</code>）→ <code>uimageBuffer ErrorRateInfoUAV</code>（<code>glsl_global/2494_Compute_bbcdadb3a4d5.glsl:52</code>）；参数 SceneColorTexture/TextureSize/GroupCount</td></tr>
+<tr><td>FSSAMCS2 ×9 <code>0x202ff9b0…0x203005b0</code></td><td><code>/Engine/Private/SSAM2.usf</code> · <code>LocateSSAMVertex</code></td><td><code>0369</code>、<code>0399</code>、<code>0923</code>、<code>0933</code>、<code>0984</code>、<code>1346</code>、<code>1614</code>、<code>1620</code>、<code>2132</code>、<code>2363</code></td><td>9 个排列；每 tile 5 float 顶点；1346 为 gather+5×5 变体</td></tr>
+<tr><td>FSSAMCS <code>0x202ff830</code></td><td><code>/Engine/Private/SSAM.usf</code> · <code>LocateMaxGradientDepthPos</code></td><td>（无独立 GLES 导出，位对象 0x19d6beb0 注册）</td><td>非 FindEdge 的简化变体</td></tr>
+</tbody></table>
+<p>补充要点（复刻时需要对齐的参数）：</p>
+<ul>
+<li><code>FFramePredictPS</code> 的结构体偏移见 §4.5；<code>FFramePredictErrorRate</code> 的 FParameters：SceneColorTexture、TheSampler、ErrorRateInfoUAV、TextureSize、GroupCount（构造 <code>0x19d3557c</code>）。</li>
+<li><code>FFramePredictionOutputSceneColorDiff</code> 的 FParameters：PredictSceneColor、TheSampler、ViewSize（构造 <code>0x19d354d4</code>）。</li>
+<li>SSAM2 的 FParameters（构造 <code>0x19d35654</code>）：SceneDepthTexture、TheSampler、OutReprojClipPosAndUV、TileCount、TileSize、TextureSize、ReprojectionMatrix、Input_ExtentInverse、PixelOffsetThreshold、ViewSize、ViewToTextureUV、TextureToViewUV。</li>
+<li>Store 变体对应的 PS 参数只需 subpass input（无额外 uniform）；两个变体在 <code>0x19d22ef8</code> 里按 <code>[x20+0xf35] &amp; 1</code> 选 shader 对象（<code>0x202ff230</code> / <code>0x202ff3b0</code>）。</li>
+<li><code>gl_Position.z = 2z-w; gl_Position.y = -y</code> 与 PS 里 <code>uv.y = 1-uv.y</code> 是 DFM 在 GLES/Vulkan 下的 API 约定补偿，移植到 UE5 时要按 UE 的裁剪空间/UV 原点改。</li>
+</ul>
+<h2 id="s7">七、CVar 与 PerfGear 配置总表</h2>
+<p>Manager 侧与渲染侧分为两组注册：Manager 组注册函数 <code>0x14a5b104</code>（<code>perfgear.*</code> 与 <code>r.Mobile.FramePredict*</code>）；渲染/CVar 组注册函数 <code>0x19d6beb0</code>（SSAM/PS/ProcessBit 等）。完整默认值/地址见 §2.2 表。PerfGear 侧（<code>F:/dfm_perfgear_tools/perfgear_settings.txt</code>）：</p>
+<table><thead><tr><th>PerfGear 行名 / ConsoleName</th><th>设置值</th><th>来源行</th></tr></thead><tbody>
+<tr><td>perfgear.use_frame_predict</td><td>各档 0；模式覆盖 InGame/InBlastingGame/InMPGame = 1，OutGame/Lobby = 0</td><td>perfgear_settings.txt:189</td></tr>
+<tr><td>perfgear.frame_predict_fps_limit</td><td>70（6 档同值）</td><td>perfgear_settings.txt:198</td></tr>
+<tr><td>r.Mobile.FramePredictLoadBalancing</td><td>0</td><td>perfgear_settings.txt:195</td></tr>
+<tr><td>r.Mobile.FindEdge</td><td>1</td><td>perfgear_settings.txt:196</td></tr>
+<tr><td>r.Mobile.GroupTileCount</td><td>4</td><td>perfgear_settings.txt:197</td></tr>
+<tr><td>r.Mobile.FramePredictFindEdgeCheck</td><td>1</td><td>perfgear_settings.txt:199</td></tr>
+</tbody></table>
+<p>注意：<code>DefaultEngine.ini</code> 里没有 <code>r.Mobile.FramePrediction</code> 相关条目，开关完全由 Manager 运行期写入（或控制台手动）。</p>
+<h2 id="s8">八、复刻到 S1Game（UE5.5）的落地映射</h2>
+<p><strong>一句话结论</strong>：DFM 这套是「4.26 魔改 RHI + 自定义 RDG 包装 + 自定义 subpass/AuxDepth」，S1Game 是 UE5.5 原生 RDG；逻辑（算法、阈值、shader 公式、矩阵）可以 1:1 搬，管线挂接处用 UE5.5 RDG 原生 API 重写，subpass fetch 视 S1Game 移动端能力用原生 Subpass 或两次全屏拷贝替代。</p>
+<table><thead><tr><th>DFM 组件</th><th>UE5.5 / S1Game 落点</th><th>注意事项</th></tr></thead><tbody>
+<tr><td>UGPFramePredictManager（GameInstanceSubsystem）</td><td>S1Game 侧新建 <code>UGameInstanceSubsystem</code>（或挂到现有 manager）</td><td>状态源换成 S1Game 自己的缩放/载具/游泳/跳伞/近水/禁图表；没有的项常量 false</td></tr>
+<tr><td>r.Mobile.FramePrediction（0/1/2/3）</td><td>同名或改名 CVar + 静态缓存（tick 写入全局，view 拷贝）</td><td>值 1/2/3 的分支可保留但先只实现 1</td></tr>
+<tr><td>FSceneRenderTargets 字段 +0x2d0/+0x2d8/+0x2e0</td><td>S1Game 的 scene targets 管理或自建 RDG 纹理池</td><td>格式对齐 S1Game mobile scene color / aux depth；尺寸=视口</td></tr>
+<tr><td>SceneColor pass 内的 4 步（0x1a051770 / 0x104f8738）</td><td>在 S1Game 的 mobile base pass / scene color RDG pass 中 <code>AddPass</code> 或同 pass 内 draw</td><td>顺序：SSAM → 重投影 draw → BasePass → Store；bit0/1/2 可映射成 3 个 CVar 或一个位掩码</td></tr>
+<tr><td>SSAM VB/IB（AllocateSSAMBuffer 0x19d1b504）</td><td>RDG buffer（VB 作 vertex buffer + RW buffer 双用）</td><td>顶点 5 float、索引 uint32、缓存键 (W,H,Tile,FindEdge)；SSAM compute 写 VB</td></tr>
+<tr><td>FFramePredictVS/PS（0268/2641/0648）</td><td>新建 FGlobalShader / FGlobalShaderPS 类 + .usf</td><td>去掉 DFM 的 GLES/Vulkan NDC 补偿（z=2z-w, y=-y），深度约定对齐 UE5 reversed-Z</td></tr>
+<tr><td>Store&lt;false/true&gt;（0491/2907）</td><td>优先用 S1Game 移动端已有的 subpass fetch 能力；没有则拆两个全屏 PS（读 scene color + depth resolve）</td><td>view+0xf35 换成 S1Game 的 AuxDepth 判定</td></tr>
+<tr><td>ReprojectionMatrix</td><td><code>FViewInfo::ViewMatrices</code>（当前）+ PrevViewInfo（上一帧）+ 屏幕旋转 R</td><td><code>R⁻¹ · InvVP_curr · VP_prev · R</code>；<code>InverseReprojectionMatrix = Inverse(.)</code></td></tr>
+<tr><td>SSAM 9 变体</td><td>1~2 个变体即可（如 tile 8/thread 16×16 + gather 变体）</td><td>SSAMTileSize/GroupTileCount/SSAMThreadSize/SSAMMode/SSAMInitType 可裁剪</td></tr>
+</tbody></table>
+<ol>
+<li><strong>Manager</strong>：照 §二 状态机实现，CVar 沿用同名（注册 flags 尽量对齐，<code>r.FramePredictionProcessBit</code> 默认 7）；先在 S1Game 里把开关跑通（日志打印 Enable/Disable）。</li>
+<li><strong>纹理</strong>：在 S1Game 的 scene render target 申请逻辑里按 <code>r.Mobile.FramePrediction</code> 建 <code>FramePredictionSceneColorMobile</code> / <code>FramePredictionSceneDepthMobile</code>（值 2 再加 Reproj 色），尺寸=视口，格式对齐 scene color / depth-in-color。</li>
+<li><strong>SSAM 缓冲</strong>：按 §4.2 实现 CPU 侧 VB/IB 生成 + 缓存；在 RDG 里作为 vertex buffer 与 RW buffer（UAV）双绑。</li>
+<li><strong>Shader 移植</strong>：把 0268/2641/0648/SSAM2/Store/Diff/ErrorRate 移植成 .usf，uniform 名/顺序照 §4/§六 参数表；注意去掉 <code>gl_Position.z = 2z-w</code>、<code>y=-y</code>、<code>uv.y=1-uv.y</code> 这类 GLES/Vulkan 约定补偿，改成 UE5 的裁剪空间与 UV 约定（UE5 深度 reverse-Z）。</li>
+<li><strong>挂接</strong>：在 S1Game 的 mobile scene color / base pass RDG pass 内按 bit0/1/2 插入三步，重投影 draw 与 BasePass 同 pass 且严格在 BasePass 之前；Store 在 BasePass 之后。若 S1Game 没有 subpass fetch，Store 用两个全屏 PS（读 scene color、depth resolve）等价替代。</li>
+<li><strong>闭环</strong>：下一帧把 FP 色/深纹理作为 PrevSceneColor/PrevSceneDepth 传给 PS/VS；验证方式：<code>r.Mobile.FramePrediction=1</code> 时抓 RenderDoc 确认 <code>FramePredictRendering</code> pass 名、SSAM dispatch、重投影 draw、Store draw 存在且顺序正确。</li>
+</ol>
+<div class="callout warn">移植时最容易踩的两个约定差异：(1) DFM 的 depth 是 [0,1] 正向（<code>z=depth</code> 直接进 <code>ReprojectionMatrix</code>，<code>gl_FragDepth=d_prev</code>），UE5.5 是 reverse-Z，重投影时 z 要先用当前视图矩阵反算到世界/上一帧再用上一帧矩阵重算，不能直接把 0..1 的 z 当 NDC z；(2) DFM 的 <code>UV</code> 是左上原点，<code>uv.y=1-y</code> 出现两处，UE5 的 UV 原点也在左上但 NDC y 向上，改 shader 时保证「屏幕 uv ↔ NDC ↔ 上一帧 uv」三条互逆变换一致即可。</div>
+<h2 id="s9">九、边界与未确认项</h2>
+<ul>
+<li><code>passCtx+0x20</code> 的对象类名与 <code>vtable[0x420]</code> 符号未定；已知它返回「本帧是否走帧预测渲染」，结果缓存到 <code>0x20150b10</code>，决定 <code>passCtx+0x20e</code>（pass 名 + 是否发行重投影 draw）。</li>
+<li><code>r.Mobile.FramePrediction</code> 取值 2/3 的写入者未找到：Manager <code>SetEnableFramePredict</code>（<code>0x10c05b60</code>）只写 <code>"%d"</code> 的 0/1；PerfGear/ini 里也没有该 cvar 的配置项；2/3 是渲染端预留/调试分支。</li>
+<li>三张预测纹理的精确 <code>EPixelFormat</code> 与 <code>TexCreate_*</code> 位名没对到名字：desc 里看到 flags <code>0x209</code>（条件追加 <code>0x10000</code>）、depth 侧格式常量 <code>0x15</code>、以及 <code>0x400/0xc00</code>（view+0xf35 选）等常量，但没有 EPixelFormat 枚举名映射。</li>
+<li>OutputSceneColorDiff（<code>0x19d227a4</code>）与 ErrorRate（<code>0x2494</code>）的最终消费端未找到（未见回读，倾向纯调试/统计）。</li>
+<li>全局 <code>[0x201448d8]</code> 对象类名未定：按调用形态判断为 RHI 即时命令列表包装（<code>vtable[0x400]</code>≈BeginRenderPass、<code>[0x3b8]</code>=DrawIndexedPrimitive、<code>[0x100]</code>=SetStreamSource、<code>[0x110]</code>=SetIndexBuffer、<code>[0x230]</code>≈SetShaderTexture）。</li>
+<li><code>r.Mobile.FramePredictFindEdgeCheck</code>（<code>0x1f2ed58c</code>）、<code>r.Mobile.FramePredictFindEdgeLimit</code>（<code>0x1f2ed590</code>）、<code>r.Mobile.SSAMMode/SSAMInitType</code>、<code>r.MobileFPComputeOffset/FPPixelOffset</code>、<code>r.Mobile.FramePredictLoadBalancing</code>、<code>r.Mobile.EnableTranslucentFramePredict</code>、<code>r.Mobile.DisablePredictMoveableStaticMesh</code> 的引用点在本次静态追踪里没有定位到（注册地址已知），推测在 SSAM 变体选择/Shading 或半透路径。</li>
+<li><code>[view+0x754]</code>（0x10f6f754 的 feature id）、<code>[view+0x778]</code>（像素单位的偏移常量，进 PixelOffsetThreshold）的符号名未定。</li>
+<li>BasePass 是否针对预测结果做了额外的几何裁剪/跳过，本次未验证（只确认了顺序：重投影 draw 在 PreZ/BasePass 之前）。</li>
+<li>FViewMatrices 的 4 个槽位命名（InvProj_curr / InvView_curr / View_prev / Proj_prev）是与 UE5EA SceneView.h 对照的推断；公式本身（乘法顺序、R 的构造、Inverse）是反汇编逐指令确认的。</li>
+</ul>
+<p>未确认项的收口方式：在真机把 <code>r.Mobile.FramePrediction 1</code>（或 2）打开跑一帧，用 RenderDoc/Perfetto 抓一次 <code>FramePredictRendering</code> pass，即可实测 RT 布局、格式、SSAM dispatch 与 Store 变体；<code>passCtx+0x20</code> 与 <code>[0x201448d8]</code> 的类名可在有符号/带调试信息的版本或通过 RTTI 交叉验证。</p>
+<h2 id="s10">参考资料</h2>
+<ul>
+<li>离线逆向工具箱：<code>F:/dfm-re-kit.tar/dfm-re-kit</code>（<code>artifacts/pak_parsed/glsl_global/</code>、<code>vulkan_global_glsl/</code>、<code>artifacts/symbols/libUE4.names.json</code>、<code>binaries/1.201.37119.49/libUE4.fix.so</code> / <code>libUE4.mem.bin</code>）。</li>
+<li>PerfGear 配置：<code>F:/dfm_perfgear_tools/perfgear_settings.txt</code>、<code>json/AndroidDFMPerfGearSettings.json</code>。</li>
+<li>GLSL 文件：<code>glsl_global/0268_Vertex_13e38459d3f8.glsl</code>、<code>2641_Vertex_c845657cd4ac.glsl</code>、<code>0648_Pixel_301695974157.glsl</code>、<code>0615_*</code>、<code>1654_*</code>、<code>2315_Pixel_ae51920bd3ce.glsl</code>、<code>2494_Compute_bbcdadb3a4d5.glsl</code>、<code>0369/0399/0923/0933/0984/1346/1614/1620/2132/2363_Compute_*.glsl</code>。</li>
+<li>Vulkan 反编译：<code>vulkan_global_glsl/0491_Pixel_FFramePredictionStoreStaticColorAndDepth_false_2669248389.glsl</code>、<code>2907_Pixel_FFramePredictionStoreStaticColorAndDepth_true_e2cf1b660f.glsl</code>。</li>
+<li>关键函数地址（libUE4.fix.so）：Manager <code>0x10c05b60/0x10c0526c/0x10c047b4/0x14a0ecd8/0x10c059e8/0x10c054fc</code>；渲染 <code>0x10acb618</code>、<code>0x1a051770</code>、<code>0x104f8738</code>、<code>0x19d1b504</code>、<code>0x19d1ba60</code>、<code>0x19d2085c</code>、<code>0x19d22ef8</code>、<code>0x19d227a4</code>、<code>0x10f6f754</code>、<code>0x1053be60</code>、<code>0x13408324</code>、<code>0x1a238988</code>、<code>0x1a23934c</code>、<code>0x1a238e9c</code>；全局：<code>0x200e0830</code>（FramePrediction 缓存）、<code>0x20300730</code>（SSAM 单例）、<code>0x1f5abd8c</code>（ProcessBit）、<code>0x1f5ab770~0x1f5ab7a0</code>（渲染 CVar）、<code>0x1f2ed574~0x1f2ed59c</code>（Manager CVar）。</li>
+<li>配套记忆：<code>C:/Users/djangozhang/.tclaude/projects/D--GR-DevTest/memory/dfm-frame-prediction-analysis.md</code>。</li>
+</ul>
+</div></body></html>
