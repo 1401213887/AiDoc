@@ -153,3 +153,9 @@ S1 可以先在同一 AA 模式中，按屏幕覆盖、叠层和材质成本分�
 | arch740_instructions | 仅填已有同架构 AOC 记录的两帧，其余留空 |
 
 要复算首表，DFM 取 dump 以 dfm_ 开头、ref 和 pcf 均大于零。S1 取 dump 为 s1game_845_real_basepass、ref 大于零、lights 等于零，再按 vt 是否大于零分组。对 mat 求中位数与均值，按 ps_sha256_12 去重可看是否受高频实例影响。静态读取按 SPIR-V 操作码 87–98 追图像操作数，未展开循环，也未按像素覆盖加权。
+
+延伸阅读见[三角洲手游 GI、实时光照与 Android 分档](DFM-GI-Light-Tiers.md)，含设备默认画质、内存门槛、六档阴影与灯光预算、PRT 和光图的像素程序复核。
+
+## 2026-12-28　与整款游戏的排期关系
+
+上文排序只比较 Forward 内部的优化机会。跨整款游戏的工作顺序见 [S1Game 移动端渲染与性能工作优先级](S1Game-Mobile-Priorities.md)。低端渲染先验证内联视口、固定曝光与最终呈现 AA，再评估多人角色、场景材质与植被。MI 8 的同包对照中，内联后画面偏移且有效宽度减少，需在画面一致时重测。对应[实测记录](file:///C:/Users/djangozhang/Documents/Unreal%20Projects/BulletTest/Saved/NeoVfx/MI8_NoAA536.md#L43)和[视口代码](file:///D:/GR_DevTest/UE5EA/Engine/Source/Runtime/Renderer/Private/PostProcess/PostProcessTonemap.cpp#L1291)。
