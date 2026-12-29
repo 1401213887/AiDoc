@@ -1,0 +1,9 @@
+Build ID 8cbb29a1d7283485daf2afc5f257fefb76e96b13
+Offline only. Original arithmetic and branch instructions, synthetic objects and scene, no device, game or service.
+OK constructor stores config SOC=2 GPU=60 near=50 FOV=100, profiler N=2 state=0 index=0 counter=-1
+OK 2 x 15 event arguments -1, 0..13. Only -1 increments Flow.CurrentProfileMap and requests both continuations. No sample advance. Continuation calls recorded only.
+example [('submit', 'test.png', 'fake', 4, 0, 0), ('start', 'test.png'), ('query', 1), ('file-cb', 1, 500), ('image-cb', 1), ('dispatch', 0), ('metadata', 1), ('query', 0), ('state', -1, 10), ('world', 1, 10)]
+failure trace [('submit', 'test.png', 'fake', 4, 0, 0), ('start', 'test.png'), ('query', 1), ('file-cb', 1, 500), ('image-cb', 1), ('dispatch', 0), ('metadata', 1), ('query', 0), ('state', -1, 10), ('world', 1, 10), ('meta-cb', 0), ('dispatch', 1), ('metadata', 2), ('meta-cb', 0), ('dispatch', 2), ('metadata', 3), ('meta-cb', 0)]
+OK unmatched synthetic completion ignored
+OK 896 matching synthetic image cases, first callback bit AND object presence, 8 status codes, 7 initial counters and 4 response sequences. Depth 1/2/3. Terminal state observed before simulated metadata callback when deferred.
+Offline objects only. Module, path, response, copied callback storage, clock and request factory provided. File transport, metadata creation and transport skipped. No runtime, user secrets or network.

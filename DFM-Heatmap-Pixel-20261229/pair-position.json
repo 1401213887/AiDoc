@@ -1,0 +1,368 @@
+{
+  "metric": "MeshMemorySize",
+  "quality": 2,
+  "palette": "mobile",
+  "references": [
+    9,
+    9,
+    9,
+    9,
+    9
+  ],
+  "points": [
+    {
+      "xy": [
+        0,
+        0
+      ],
+      "z": 0,
+      "position": {
+        "raw": {
+          "mesh_snapshot": {
+            "before208": 0,
+            "other": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "skeletal_tails": [],
+            "platform": "mobile",
+            "world": "W",
+            "persistent_level": "P",
+            "streaming_levels": [],
+            "assets": {},
+            "components": [
+              {
+                "id": 0,
+                "world": "W",
+                "level": "Q",
+                "mesh": "A",
+                "flags662": 1
+              },
+              {
+                "id": 1,
+                "world": "X",
+                "level": "P",
+                "mesh": "A",
+                "flags662": 2
+              },
+              {
+                "id": 2,
+                "world": "W",
+                "level": "P",
+                "mesh": "A",
+                "flags662": 4
+              },
+              {
+                "id": 3,
+                "world": "W",
+                "level": "P",
+                "mesh": null,
+                "flags662": 3
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "xy": [
+        512,
+        512
+      ],
+      "z": 0,
+      "position": {
+        "raw": {
+          "mesh_snapshot": {
+            "before208": 0,
+            "other": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "skeletal_tails": [],
+            "platform": "mobile",
+            "world": "W",
+            "persistent_level": "P",
+            "streaming_levels": [],
+            "assets": {},
+            "components": [
+              {
+                "id": 0,
+                "world": "W",
+                "level": "Q",
+                "mesh": "A",
+                "flags662": 1
+              },
+              {
+                "id": 1,
+                "world": "X",
+                "level": "P",
+                "mesh": "A",
+                "flags662": 2
+              },
+              {
+                "id": 2,
+                "world": "W",
+                "level": "P",
+                "mesh": "A",
+                "flags662": 4
+              },
+              {
+                "id": 3,
+                "world": "W",
+                "level": "P",
+                "mesh": null,
+                "flags662": 3
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "xy": [
+        100,
+        100
+      ],
+      "z": 0,
+      "position": {
+        "raw": {
+          "mesh_snapshot": {
+            "before208": 0,
+            "other": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "skeletal_tails": [],
+            "platform": "mobile",
+            "world": "W",
+            "persistent_level": "P",
+            "streaming_levels": [],
+            "assets": {},
+            "components": [
+              {
+                "id": 0,
+                "world": "W",
+                "level": "Q",
+                "mesh": "A",
+                "flags662": 1
+              },
+              {
+                "id": 1,
+                "world": "X",
+                "level": "P",
+                "mesh": "A",
+                "flags662": 2
+              },
+              {
+                "id": 2,
+                "world": "W",
+                "level": "P",
+                "mesh": "A",
+                "flags662": 4
+              },
+              {
+                "id": 3,
+                "world": "W",
+                "level": "P",
+                "mesh": null,
+                "flags662": 3
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "xy": [
+        104,
+        100
+      ],
+      "z": 30,
+      "position": {
+        "raw": {
+          "mesh_snapshot": {
+            "before208": 0,
+            "other": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "skeletal_tails": [],
+            "platform": "mobile",
+            "world": "W",
+            "persistent_level": "P",
+            "streaming_levels": [],
+            "assets": {
+              "A": {
+                "lods": [
+                  {
+                    "gpu": 8192,
+                    "streams": [
+                      4,
+                      8,
+                      1,
+                      100,
+                      4,
+                      100,
+                      4,
+                      100
+                    ],
+                    "indices": [
+                      [
+                        100,
+                        0,
+                        false
+                      ],
+                      [
+                        40,
+                        0,
+                        false
+                      ]
+                    ],
+                    "cap412": 0,
+                    "screen": 1.0
+                  },
+                  {
+                    "gpu": 2048,
+                    "streams": [
+                      4,
+                      8,
+                      1,
+                      100,
+                      4,
+                      100,
+                      4,
+                      100
+                    ],
+                    "indices": [
+                      [
+                        100,
+                        0,
+                        false
+                      ],
+                      [
+                        40,
+                        0,
+                        false
+                      ]
+                    ],
+                    "cap412": 0,
+                    "screen": 0.25
+                  }
+                ],
+                "flags": 0,
+                "body": [
+                  1000000,
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "name": "SM_GeneBatch01",
+                "stream": {
+                  "flags62": 8,
+                  "min199": 1,
+                  "first200": 1
+                },
+                "resource": {
+                  "base": [
+                    0,
+                    0,
+                    0,
+                    0,
+                    0
+                  ],
+                  "capacity": 2,
+                  "first200": 1,
+                  "extra12": 0,
+                  "extra2": 0,
+                  "include248": true
+                },
+                "demand": {
+                  "lo": 1,
+                  "hi": 2,
+                  "floor": 0,
+                  "previous61": 0,
+                  "s0": 0.125,
+                  "s11": 0.25,
+                  "scale": 1.0,
+                  "mult": 1.0,
+                  "unscaled": false
+                }
+              }
+            },
+            "components": [
+              {
+                "id": 0,
+                "world": "W",
+                "level": "Q",
+                "mesh": "A",
+                "flags662": 1
+              },
+              {
+                "id": 1,
+                "world": "X",
+                "level": "P",
+                "mesh": "A",
+                "flags662": 2
+              },
+              {
+                "id": 2,
+                "world": "W",
+                "level": "P",
+                "mesh": "A",
+                "flags662": 4
+              },
+              {
+                "id": 3,
+                "world": "W",
+                "level": "P",
+                "mesh": null,
+                "flags662": 3
+              },
+              {
+                "id": 4,
+                "world": "W",
+                "level": "P",
+                "mesh": "A",
+                "flags662": 1
+              },
+              {
+                "id": 5,
+                "world": "W",
+                "level": "P",
+                "mesh": "A",
+                "flags662": 2
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "inspect": [
+    [
+      208,
+      200
+    ],
+    [
+      204,
+      200
+    ],
+    [
+      228,
+      220
+    ],
+    [
+      229,
+      220
+    ]
+  ]
+}

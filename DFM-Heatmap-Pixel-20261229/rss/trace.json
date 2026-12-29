@@ -1,0 +1,132 @@
+{
+  "metric": "Memory",
+  "palette": "mobile",
+  "quality": 2,
+  "reference": 2147483648.0,
+  "minimum": [
+    0.0,
+    0.0
+  ],
+  "maximum": [
+    512.0,
+    512.0
+  ],
+  "k": 2,
+  "size": [
+    1024,
+    1024
+  ],
+  "source_pixels": 2,
+  "filled": 2007,
+  "blank": 1046567,
+  "events": [
+    {
+      "point": 0,
+      "excluded": true
+    },
+    {
+      "point": 1,
+      "excluded": true
+    },
+    {
+      "point": 2,
+      "pixel": [
+        200,
+        200
+      ],
+      "index": 205000,
+      "reading": 2415919104.0,
+      "merged": 2415919104.0
+    },
+    {
+      "point": 3,
+      "pixel": [
+        200,
+        200
+      ],
+      "index": 205000,
+      "reading": 2147483648.0,
+      "merged": 2415919104.0
+    },
+    {
+      "point": 4,
+      "pixel": [
+        208,
+        200
+      ],
+      "index": 205008,
+      "reading": 2684354560.0,
+      "merged": 2684354560.0
+    }
+  ],
+  "pixels": [
+    {
+      "pixel": [
+        200,
+        200
+      ],
+      "index": 205000,
+      "ring": 0,
+      "value": 2415919104.0,
+      "ratio": 1.125,
+      "RGBA": "#FF0000FF",
+      "matching_points": [
+        2
+      ]
+    },
+    {
+      "pixel": [
+        201,
+        200
+      ],
+      "index": 205001,
+      "ring": 1,
+      "value": 2415919104.0,
+      "ratio": 1.125,
+      "RGBA": "#FF0000FF",
+      "matching_points": [
+        2
+      ]
+    },
+    {
+      "pixel": [
+        204,
+        200
+      ],
+      "index": 205004,
+      "ring": 4,
+      "value": 2684354560.0,
+      "ratio": 1.25,
+      "RGBA": "#9500DAFF",
+      "matching_points": [
+        4
+      ]
+    },
+    {
+      "pixel": [
+        228,
+        220
+      ],
+      "index": 225508,
+      "ring": 20,
+      "value": 2684354560.0,
+      "ratio": 1.25,
+      "RGBA": "#9500DAFF",
+      "matching_points": [
+        4
+      ]
+    },
+    {
+      "pixel": [
+        229,
+        220
+      ],
+      "index": 225509,
+      "ring": -1,
+      "value": null,
+      "ratio": null,
+      "RGBA": "#00000000",
+      "matching_points": []
+    }
+  ]
+}

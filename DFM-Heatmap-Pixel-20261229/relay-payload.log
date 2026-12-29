@@ -1,0 +1,18 @@
+Build ID 8cbb29a1d7283485daf2afc5f257fefb76e96b13
+Offline only. Original arithmetic and branch instructions, synthetic objects and scene, no device, game or service.
+OK constructor stores config SOC=2 GPU=60 near=50 FOV=100, profiler N=2 state=0 index=0 counter=-1
+OK 2 x 15 event arguments -1, 0..13. Only -1 increments Flow.CurrentProfileMap and requests both continuations. No sample advance. Continuation calls recorded only.
+OK 6 calendar cases including leap years, 2100 March and year rollover
+OK redacted synthetic business fields {'example': 'synthetic', 'tag': 'test-run', 'data': {'platform': 'Android', 'version': '20261229012345', 'pics': [{'camera': 'Memory', 'worldname': 'Profile_2_Lab', 'pic_name': 'Lab-TEST-20261229012345-MemoryQuality_2.png'}]}}
+OK 20 synthetic SaveProfileImage post-write payloads, 152-byte allocation includes 16-byte header, zero initial counter, +56 file alias, four picture slots and nested image fields.
+OK picture array 0 insertion order, fourth slot ignored
+OK picture array 1 insertion order, fourth slot ignored
+OK picture array 2 insertion order, fourth slot ignored
+OK picture array 4 insertion order, fourth slot ignored
+OK picture array 8 insertion order, fourth slot ignored
+Input ticks, version ID, base dir, area, metric, grade and tag supplied. String formatting, allocation and containers adapted. Test stops before any external operation.
+file task +16 Profile_2_Lab/Memory/Lab-TEST-20261229012345-MemoryQuality_2.png
+OK synthetic Memory object, one payload reused for fields, copied file task, callbacks and state 10 -> 13 [('submit', 'LabSaved/ProfileImages/Lab-TEST-20261229012345-MemoryQuality_2.png', 'fake', 4, 0, 0), ('start', 'LabSaved/ProfileImages/Lab-TEST-20261229012345-MemoryQuality_2.png'), ('query', 1), ('file-cb', 1, 200), ('image-cb', 1), ('dispatch', 0), ('metadata', 1), ('query', 0), ('state', -1, 10), ('world', 1, 10), ('meta-cb', 1)]
+OK alias + buffer transfer before transport, open/close True True bytes 40068 block copies 3 simulation only
+OK alias + buffer transfer before transport, open/close True False bytes 40068 block copies 3 simulation only
+OK alias + buffer transfer before transport, open/close False False bytes 0 block copies 0 simulation only

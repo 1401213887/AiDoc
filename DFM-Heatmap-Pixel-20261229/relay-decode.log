@@ -1,0 +1,7 @@
+Memory decoded: 1024 1024 nonempty 2009 source 2 chunks [b'IHDR', b'IDAT', b'IDAT', b'IDAT', b'IDAT', b'IDAT', b'IEND']
+(200, 200) 2415919104.0 0 #FF0000FF (255, 0, 0, 255)
+(201, 200) 2415919104.0 1 #FF0000FF (255, 0, 0, 255)
+(204, 200) 2684354560.0 4 #9500DAFF (149, 0, 218, 255)
+(228, 220) 2684354560.0 20 #9500DAFF (149, 0, 218, 255)
+(229, 220) None -1 #00000000 (0, 0, 0, 0)
+OK PNG 14 1108552 pixels, CRC, exact four channels, integer rows and columns. No hardware or network.

@@ -1,0 +1,397 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>三角洲手游 DRS · 主场景与局部动态分辨率</title>
+<style>
+:root{--ink:#162933;--teal:#006d63;--slate:#526573;--line:#cddbd9;--paper:#fafbf9;--light:#edf5f2;--amber:#96531e}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);font:16px/1.86 "Microsoft YaHei UI","Microsoft YaHei",sans-serif;color:var(--ink);overflow-wrap:anywhere}
+header{background:#122d36;color:#f0f8f5;padding:47px 6% 36px;border-top:5px solid #42c4a7}
+.wrap,article,nav>div{max-width:1070px;margin:auto}
+.strap,.tag,.num{font:600 12px/1.5 Consolas,monospace;letter-spacing:.09em;color:#93d8c8}
+h1{font-size:clamp(28px,3.25vw,43px);letter-spacing:-.025em;line-height:1.34;margin:15px 0 17px}header p{margin:0;max-width:941px;font-size:17px;color:#dceae7}header strong{display:none}
+nav{background:#fff;border-bottom:1px solid var(--line);padding:0 5%;position:sticky;top:0;z-index:2}
+nav>div{display:flex;gap:21px;white-space:nowrap;overflow:auto}nav a{font-size:14px;line-height:3.4;font-weight:600;text-decoration:none;color:#244550}nav a:hover{color:var(--teal)}
+article{padding:12px 0 60px;width:90%}h2{scroll-margin-top:66px;margin:42px 0 17px;line-height:1.36;font-size:25px;padding-top:23px;border-top:1px solid var(--line);letter-spacing:-.03em}
+h2:first-of-type{margin-top:26px}h3{font-size:20px;margin:1.65em 0 .6em;color:#164c4b}p,li{margin:13px 0}li::marker{color:var(--teal);font-weight:bold}ol,ul{padding-left:24px}
+.num,.tag{color:var(--teal)}.num{font-size:18px;padding-right:15px}a{color:var(--teal);text-underline-offset:3px}code{font: .93em/1.55 Consolas,"Microsoft YaHei",monospace;letter-spacing:0;background:#e6eeec;color:#154a4a;border-radius:4px;padding:2px 4px;word-break:break-word}header code{background:#254650;color:#c3eee4}
+blockquote{color:var(--slate);margin:20px 0;padding:1px 18px;border-left:3px solid #409382;background:#f0f5f3;font-size:15px}
+.tw{overflow:auto;border:1px solid var(--line);border-radius:9px;margin:20px 0}table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.7;background:white}th{text-align:left;font-weight:700;background:#e8f0ee;color:#214a4a}td,th{padding:12px 14px;vertical-align:top;border-bottom:1px solid #e6edeb}tr:last-child td{border-bottom:none}tr:hover td{background:#f3f7f6}tr td:first-child{font-weight:600;min-width:110px}pre{overflow:auto;background:#e5efec;border-radius:6px;padding:18px 22px}pre code{padding:0;color:#164344;background:transparent;word-break:normal}
+#lab{scroll-margin-top:68px;padding:24px;background:#fff;border:1px solid #bfcfca;border-radius:13px;margin:27px 0 18px;box-shadow:0 4px 12px #16384106}
+.head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.head h3{margin:0;font-size:21px;color:var(--ink)}button,select{font:inherit;font-size:14px;color:var(--ink);cursor:pointer;border:1px solid #becfcd;background:white;padding:6px 10px;border-radius:6px;max-width:100%}button:hover{color:#04695c;background:#e6f4f0}
+small,.small{font-size:13px;color:var(--slate);line-height:1.65}.controls,.diagram{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+.controls{margin:20px 0 16px}.controls label{font-size:13px;color:#435764;display:flex;flex-direction:column;gap:4px;font-weight:600}.controls select{width:100%;height:39px;text-overflow:ellipsis}
+.switches{display:flex;flex-wrap:wrap;gap:4px 22px;font-size:14px;align-items:center;border-bottom:1px solid #e3ece9;padding-bottom:14px}.switches label{cursor:pointer}
+input{accent-color:var(--teal);vertical-align:middle;width:16px;height:16px;margin-right:6px}
+.route{display:grid;grid-template-columns:1fr 23px 1fr 23px 1fr;align-items:center;margin-top:21px;gap:7px}.node{background:#f1f5f4;padding:15px 17px;border-radius:8px;color:#425660;min-height:134px;display:flex;flex-direction:column;justify-content:center;border:1px solid transparent}.node b{font-size:24px;line-height:1.5;color:var(--ink)}.node span{font-size:13px}#result{background:#e3f4ed;border-color:#a3d6c6}#result b{color:#00665a;font-size:28px}.arrow{color:#62968d;text-align:center;font-size:20px}
+#decision{padding:12px 16px;color:#11483f;background:#edf7f3;border-radius:6px;font-size:15px;margin:14px 0}
+#decision.blocked{background:#fbf1e6;color:#804315}.pill{font-weight:600; font-size:13px;color:#295769}
+.meter{margin:15px 0;display:grid;grid-template-columns:135px 1fr 75px;align-items:center;gap:10px;font-size:14px}.track{background:#e9eeee;border-radius:3px;height:12px;overflow:hidden}.track i{display:block;height:100%;background:#50708a}.track i.dyn{background:#008776}.meter strong{text-align:right;font-family:Consolas,monospace}
+.down{display:flex;align-items:center;gap:12px;font-size:14px;color:#426362;justify-content:center;margin:6px}.down:before,.down:after{content:"";height:1px;flex:1;background:var(--line)}.diagram{margin-top:20px}.diagram .node{align-self:stretch;justify-content:start}.diagram .node b{font-size:18px;margin:4px 0}.diagram .node:last-child{background:#f6f1e9}.diagram small{font-size:14px}.diagram .tag{font-size:12px}
+footer{font-size:13px;color:var(--slate);padding:25px 0;border-top:1px solid var(--line)}#s7~ul{font-size:14px}
+@media(max-width:740px){header{padding-top:28px}header p{font-size:15px}nav>div{gap:16px}#lab{padding:15px}.controls{grid-template-columns:1fr 1fr;gap:10px}.controls label:nth-last-child(-n+2){grid-column:1/-1}nav{position:static}.controls label{min-width:0}.route,.diagram{grid-template-columns:1fr;gap:6px}.node{min-height:0;padding:12px}.node b{font-size:21px}.arrow{line-height:1;transform:rotate(90deg)}.meter{grid-template-columns:98px 1fr 62px;font-size:12px}table{min-width:670px}h2{font-size:21px}body{font-size:15px}ol,ul{padding-left:19px}.pill{font-size:12px}h1{font-size:28px}}
+@media print{nav,button{display:none}article{width:100%}header{background:white;color:var(--ink);padding:8px 0}header p,header code,.strap{color:var(--ink)}body{font-size:10pt}.tw,pre{overflow:visible}table{min-width:0;font-size:9pt}tr,.node,#lab{break-inside:avoid}h2,h3{break-after:avoid}a{text-decoration:none}*{print-color-adjust:exact}}
+</style></head>
+<body><header><div class="wrap"><div class="strap">DFM　/　ANDROID　·　VULKAN　　1.201.37119.49　　/　离线分析</div><h1>三角洲手游的 DRS 如何决定主场景分辨率</h1>
+<p>这版最有证据支持的手游主路径是 PerfGear 按设备、画质和场景选像素目标，再由普通视口驱动换成主场景绘制比例。引擎内有完整的逐帧动态分辨率算法，但 Vulkan 初始化分支把默认动态驱动依赖的支持位清零。仅把 <code>OperationMode</code> 设为 2，仍过不了这一关。</p>
+</div></header>
+<nav><div><a href="#lab">路径推演</a><a href="#s1">系统分工</a><a href="#s2">设备分档</a><a href="#s3">启用条件</a><a href="#s4">反馈算法</a><a href="#s5">局部 Pass</a><a href="#s6">落地方案</a><a href="#s7">证据</a></div></nav>
+<article><section id="lab"><div class="head"><h3>这一帧由谁决定绘制比例？</h3><button id="reset" type="button">恢复初始条件</button></div>
+<div class="small">默认选 L4 High。可以先选“强制请求”，再勾选“假设平台支持”，观察哪个驱动接管视口。</div>
+<div class="controls">
+<label>设备等级<select id="level"></select></label><label>局内画质<select id="quality"></select></label>
+<label>OperationMode<select id="mode"><option value="0">0　关闭</option><option value="1">1　遵循用户偏好</option><option value="2">2　强制请求</option></select></label>
+<label>帧率上限（FPS）<select id="cap"><option>20</option><option>30</option><option>60</option><option>90</option><option>120</option></select></label>
+<label>反馈算例<select id="situ"><option value="g">单条 GPU 40 ms</option><option value="c">GPU 与 RT 均为 40 ms</option><option value="w">GPU 32 ms，计数 7</option><option value="n">GPU 32 ms，计数 8</option><option value="m">28 / 40 / 40 / 20 ms</option><option value="u">70% 起步，GPU 25 ms</option></select></label>
+<label>计时样本标志<select id="flag"><option value="1">标志 H = 1</option><option value="0">标志 H = 0</option></select></label>
+</div>
+<div class="switches"><label><input id="pref" type="checkbox">用户偏好开启</label><label><input id="paused" type="checkbox">暂停</label><label><input id="support" type="checkbox">假设平台支持 DRS</label></div>
+<div aria-live="polite">
+<div class="route"><div class="node"><span>PerfGear · 场景 / 输出目标</span><b id="pixels"></b><small id="static"></small></div><div class="arrow">→</div><div class="node"><span>状态检查 · 请求 / 平台支持</span><b id="gate"></b><small id="status"></small></div><div class="arrow">→</div><div class="node" id="result"><span id="driver"></span><b id="used"></b><small id="render"></small></div></div>
+<div id="decision"></div>
+<div class="head"><b class="pill">同一组输入下两条路径的线性比例</b><div class="small" id="time"></div></div>
+<div class="meter"><span>普通驱动</span><div class="track"><i id="a"></i></div><strong id="av"></strong></div>
+<div class="meter"><span>假设动态驱动</span><div class="track"><i class="dyn" id="b"></i></div><strong id="bv"></strong></div>
+<div class="small" id="model"></div></div>
+<p class="small" style="margin-bottom:0">离线算例，每次选择独立复算。默认视图族允许缩放，无替换驱动，FSR 与逐视图比例为 100%，排除设备特例及窗口限制。合成 GPU 样本均已返回，未指定的 CPU 时间取 0。画质组合仅用于查表，未模拟 UI 可选性。</p>
+</section>
+<blockquote>
+<p>这里的 DRS 指动态分辨率缩放（Dynamic Resolution Scaling）。判定它是否工作，要看谁接管了本帧的 <code>ScreenPercentageInterface</code>，以及主场景视口是否随有效计时变化。单帧 66%、GPU 忙碌或帧率下降都无法单独回答这个问题。</p>
+</blockquote>
+<h2 id="s1"><span class="num">01</span>先分清谁控制哪些像素</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>控制对象</th>
+<th>何时决策</th>
+<th>实际写到哪里</th>
+<th>本版 Android 证据</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>输出与固定场景目标</td>
+<td>设备初始化、画质或模式切换</td>
+<td>PerfGear 给出背缓冲短边和场景短边，普通驱动输出主比例</td>
+<td>能从配置追到原生命令、回调和视图写入</td>
+</tr>
+<tr>
+<td>逐帧主场景 DRS</td>
+<td>状态允许时，按帧事件提交历史计时</td>
+<td>动态驱动写同一个主比例接口，所有视图共用本次结果</td>
+<td>功能存在，初始请求关闭，默认 Vulkan 支持检查也不通过</td>
+</tr>
+<tr>
+<td>局部 Pass 降采样</td>
+<td>粒子重要性系统分别检查各自的时间窗口</td>
+<td>分离半透明、CustomDepth、Distortion 各有独立 CVar</td>
+<td>三条定时检查都需要 <code>GIsHD</code>，项目默认配置为关</td>
+</tr>
+</tbody></table></div>
+<div class="diagram"><div class="node"><span class="tag">01　/　事件驱动</span><b>PerfGear 分档</b><small>设备、画质、模式<br>→ 背缓冲与场景短边<br>→ 普通驱动</small></div><div class="node"><span class="tag">02　/　帧反馈</span><b>主场景动态驱动</b><small>平台支持且已启用<br>→ 计时代理与历史样本<br>→ 当前比例与上界</small></div><div class="node"><span class="tag" style="color:#895120">03　/　独立检查</span><b>HD 局部 Pass</b><small>半透明、CustomDepth、Distortion<br>→ 局部百分比或 VRS</small></div></div><div class="down">前两条路径共用视图族主比例接口，第三条单独处理</div>
+<p>在已核对的视口逻辑中，动态驱动有机会先安装。检查失败且接口为空时才构造普通驱动。如果其他代码已经安装接口，这段也会跳过普通构造。背缓冲仍然提供尺寸基准。Secondary 在视图族的另一个字段上处理。</p>
+<h2 id="s2"><span class="num">02</span>PerfGear 如何从设备落到分辨率</h2>
+<p><strong>先定档，再选列。</strong> Android 的 <code>ApmUtil.lua</code> 第 76–82、143 行读取 QCC 的 <code>level6</code>，结果为 0 时再查 <code>level6_regex</code>，把等级传给 <code>SetDeviceLevel</code>。<code>AndroidGPMLevelFeature.json</code> 按 <code>DeviceLevel</code> 找行。行内 <code>BackBufferResolution</code> 决定输出短边目标，<code>SceneColorResolutionItem</code> 按有效画质列取场景短边。帧率档还会限制可选画质。单独处理帧率的路径可跳过这次设备表分发。</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>设备</th>
+<th>公共默认画质</th>
+<th align="right">背缓冲短边 B</th>
+<th align="right">默认场景短边 S</th>
+<th align="right">普通比例 P</th>
+<th>同档六列 S，按 VeryLow 到 Super</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>L5</td>
+<td>High</td>
+<td align="right">1080</td>
+<td align="right">900</td>
+<td align="right">83%</td>
+<td>720、720、720、900、1080、1080</td>
+</tr>
+<tr>
+<td>L4</td>
+<td>High</td>
+<td align="right">1080</td>
+<td align="right">720</td>
+<td align="right">66%</td>
+<td>720、720、720、720、1080、1080</td>
+</tr>
+<tr>
+<td>L3</td>
+<td>Medium</td>
+<td align="right">900</td>
+<td align="right">720</td>
+<td align="right">80%</td>
+<td>720、720、720、720、900、900</td>
+</tr>
+<tr>
+<td>L2</td>
+<td>Low</td>
+<td align="right">720</td>
+<td align="right">720</td>
+<td align="right">100%</td>
+<td>六列均为 720</td>
+</tr>
+<tr>
+<td>L1</td>
+<td>VeryLow</td>
+<td align="right">600</td>
+<td align="right">600</td>
+<td align="right">100%</td>
+<td>六列均为 600</td>
+</tr>
+<tr>
+<td>L0</td>
+<td>VeryLow</td>
+<td align="right">480</td>
+<td align="right">480</td>
+<td align="right">100%</td>
+<td>六列均为 480</td>
+</tr>
+</tbody></table></div>
+<p>按普通手机局内分支复算，假设有效 Surface 足够大，未命中设备、GPU、平板、LiteHDR 或其他临时覆盖。公共表的 100% 可能只有 480 像素。两个 720 目标，也可能因为输出尺寸不同而分别显示 66% 和 80%。</p>
+<ol>
+<li><strong>合并和过滤。</strong> <code>0x11F9A938</code>、<code>0x11F9CE08</code> 处理设备与特征，特征值 −1 保留已有值。<code>0x11C476B0</code> 处理模式下限。<code>0x11F99394</code> 至 <code>0x11F99B44</code> 先比有效画质字节，再比合并后的同键字符串。L5 从 Low 切 Medium 同为 720，可能没有新命令。同一 Low 从局内进入满足下限的 <code>LobbyDisplay</code> 则可升至 900。两种变化都能由模式和表解释。</li>
+<li><strong>分别更新输出与场景。</strong> <code>r.ResolutionByPixel</code> 通过委托进入 <code>0x11F9C110</code>。手机表的背缓冲同步开关六列均为 0。普通分支用背缓冲目标并考虑 Surface 上限，<code>0x11F9C648</code> 将像素目标写给 <code>r.OverrideMobileContentScaleFactor</code>。另算 <code>p = 100 × S / B</code>，严格大于 99 取 100，否则向零截断，尝试写入 <code>r.ScreenPercentage</code>。<code>AndroidEngine.ini</code> 第 22 行的 80 是原配置值，不再额外乘一次。</li>
+<li><strong>写入视图。</strong> 普通驱动按 <code>K = (P / 100) × (r.FSRScreenPercentage / 100)</code> 计算，乘积非正回到 1。视图条件允许时再乘逐视图百分比并限制在 0.01–4。<code>r.SecondaryScreenPercentage.GameViewport</code> 单独写 <code>ViewFamily +140</code>。FSR 比例字段本身无法证明超分 Pass 已执行。</li>
+</ol>
+<p>以 L4 High 为例，<code>720 / 1080</code> 经整数化得到 66%。若 FSR、逐视图均为 100%，理论绘制短边是 <code>1080 × 0.66 = 712.8</code>，实际取整还要看视口。场景目标、窗口、交换链、颜色附件的分配尺寸以及有效视口分别记录。</p>
+<h2 id="s3"><span class="num">03</span>为什么请求打开，视口仍走普通路径</h2>
+<p><strong>第一关是请求。</strong> <code>DefaultGameUserSettings.ini</code> 第 4 行为 <code>bUseDynamicResolution=False</code>。<code>r.DynamicRes.OperationMode</code> 注册值为 0。默认状态下可以把请求条件写成下面的式子。</p>
+<pre><code class="language-text">request = !paused &amp;&amp; (mode == 2 || (mode == 1 &amp;&amp; userPreference))
+</code></pre>
+<p><code>PauseDynamicResolution</code> 会在已启用时调用关闭接口并把引擎 <code>+3320</code> 置 1。<code>ResumeDynamicResolution</code> 清掉这个字节，再调用 <code>0x113BCD00</code> 重算。<code>+3321</code> 才是用户偏好。暂停期间即使 Mode 2 也不会请求启用。恢复会重新读取条件。</p>
+<p><strong>第二关是平台支持。</strong> 这是本次对旧结论的补充。以下地址仅对应本版 Android ELF，偏移均为十进制字节。</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>证据</th>
+<th>可复核的动作</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>识别 Vulkan 对象</td>
+<td><code>0x1957F470</code> 装入虚表 <code>0x1E8E3748</code>。重定位的 +40 指向 <code>0x1957F4F0</code>，返回字符串 Vulkan。+16 指向 <code>0x12161CC8</code>，其中 <code>0x12161D60</code> 直接调用 <code>0x12162DA8</code></td>
+</tr>
+<tr>
+<td>核对支持位写入</td>
+<td>该函数检查对象 +88。为空时进入初始化流程，<code>0x12162E50</code> 把 <code>0x20144809</code> 写为 0，<code>0x12162E58</code> 也把另一计时条件 <code>0x2014480E</code> 写为 0。已初始化的分支会跳过这段</td>
+</tr>
+<tr>
+<td>核对读取和跳转</td>
+<td>默认状态 +24 的 <code>0x1AC68E20</code> 会检查附加对象和 <code>0x20144809</code>。视口针对这个实现内联了同一判断。<code>0x107A1E34</code> 读零会落入回退，另一分支的 <code>0x107A530C</code> 读零也跳回接口检查</td>
+</tr>
+<tr>
+<td>识别真正的输出</td>
+<td>动态路径经 <code>0x107A5320</code> 检查启用值，<code>0x107A5378</code> 调 +32。<code>0x1AC68EA0</code> 安装到视图族 +152。<code>0x107A1E48</code> 发现已有接口便跳过普通构造，否则 <code>0x107A1F0C</code> 写同一槽。<code>Get/SetScreenPercentageInterface</code> 在 <code>0x1B3F96B8/C0</code> 直接读写 +152</td>
+</tr>
+</tbody></table></div>
+<p><strong>结论范围。</strong> 默认状态、上述初始化生效且没有后写时，Mode 2 也不能让默认动态驱动接管视口。<code>0x107A52E4</code> 保留不同支持回调的虚调用。对这一版可见静态路径的结论不能覆盖运行时替换、自定义控制器、其他图形后端或其他版本。也不能由视口回退推断所有计时事件都停止。</p>
+<p><code>GetDynamicResolutionCurrentStateInfos</code>（<code>0x1B2D5B90</code>）提供了独立的诊断线索。状态值 0 对应无对象或不支持，1 对应支持但关闭且未暂停，2 对应支持且关闭并暂停，3 对应支持且启用。前面三种情况下，两个比例字段保持 −1。状态 3 仍需验证本帧的驱动与视口。</p>
+<h2 id="s4"><span class="num">04</span>如果平台支持，反馈算法怎样运转</h2>
+<p><strong>对象分工。</strong> 引擎持有状态对象。状态负责启停、帧事件和装入驱动，状态 <code>+8</code> 指向共享代理。渲染线程代理持有计时结果、环形历史和当前比例。临时驱动只引用代理与本次 ViewFamily。<code>0x1AC68E68</code> 创建 24 字节驱动，<code>0x1AC6A458</code> 可为另一个视图族复制驱动并沿用代理。<code>0x1AC6A3F0</code> 查上界，<code>0x1AC6A494</code> 给各视图写 <code>min(当前比例, MaxScreenPercentage / 100)</code>。这条路径没有再乘普通驱动的 P 和 FSR 比例。</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>帧内阶段</th>
+<th>发生的事</th>
+<th>本版原生定位</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>0 帧开始</td>
+<td>将启用位 +16 复制到本帧记录位 +17。捕获游戏线程耗时，直接或排队交给渲染侧，补上渲染线程耗时</td>
+<td><code>0x1AC68FD4</code>、<code>0x1AC6AD9C</code>、<code>0x1AC6A7A4</code></td>
+</tr>
+<tr>
+<td>1 动态绘制开始</td>
+<td>视口发出事件，尝试安装驱动。查询模式记录区域开始</td>
+<td><code>0x107A5358</code>、<code>0x1AC6B240</code></td>
+</tr>
+<tr>
+<td>2 动态绘制结束</td>
+<td>记录区域结束。中间两点只包围动态绘制范围</td>
+<td><code>0x107A3F6C</code>、<code>0x1AC6B250</code></td>
+</tr>
+<tr>
+<td>3 帧结束</td>
+<td>记录帧末并结束本帧记账，清除当前查询索引和标志</td>
+<td><code>0x108F4D84</code>、<code>0x1AC690CC</code>、<code>0x1AC6B388</code></td>
+</tr>
+</tbody></table></div>
+<p>事件数值与名称按调用位置和查询用途标注。<code>EmitDynamicResolutionEvent</code> 通过 <code>0x1B2D5D20 → 0x13AD5748 → 0x107A739C</code> 分发。该函数比较上一个事件值，能过滤重复事件，并在部分跳号时递归补齐。不同派发入口不能累计为多次独立采样。</p>
+<p><strong>两种 GPU 数据来源。</strong> 初始 <code>GPUTimingMeasureMethod=0</code>，从 RHI +1216 取得帧计时，换算后将同一数值写入历史 +12 与 +16。只有另一能力条件成立且方法为 1，才走四个查询点。每组占 72 字节，四个查询位于 0、16、32、48，历史 ID 在 +64。收齐四个结果、ID 仍在窗口内才回填。全帧时间 <code>D = (t3−t0)/1000</code>，动态绘制区间 <code>d = (t2−t1)/1000</code>。这版默认估算公式用 <strong>D</strong>，没有将 d 再计一次，也没有看到据此先扣掉固定开销。见 <code>0x1AC6A804–0x1AC6A980</code>、<code>0x1AC6B210–0x1AC6B274</code>、<code>0x1AC697C0–0x1AC6993C</code> 和 <code>0x1AC6332C</code>。</p>
+<p><strong>每条历史占 24 字节。</strong> <code>+0</code> 是产生样本时的线性比例 R，<code>+4/+8</code> 是 GT/RT 毫秒，<code>+12/+16</code> 是上述 D 与 d，<code>+20</code> 是标志 H。两条计时路径分别从两个能力字节取反得到 H。下文只使用已确认的条件，不给标志强加设备语义。</p>
+<ul>
+<li>本次通过 <code>DFMLuaSupport.hpp</code> 第 96–103、180–184 行与 <code>0x15F1E8B0 → 0x15E97B90</code> 对齐返回结构。<code>0x20154588</code> 和 <code>0x2015458C</code> 分别对应 <code>GameThreadTime</code> 和 <code>RenderThreadTime</code>，与 <code>0x1AC68FF4</code> 和 <code>0x1AC6A7E8</code> 的来源相同。<code>RHIThreadTime</code> 是独立字段。</li>
+<li>重置路径 <code>0x1AC68C8C → 0x1AC6A060</code> 让当前比例回到 1，清有效计数与更新间隔，并使在途查询 ID 失效。接下来第一次建样返回无效 ID。暂停、恢复与重置有不同入口，不能假定每次暂停都会清历史。</li>
+</ul>
+<h3>比例怎样计算和提交</h3>
+<p>以下按注册初值、正计时和 <code>OutlierThreshold=0</code> 复算。15 项注册见 <code>0x1AC73E94–0x1AC74354</code> 与 <code>0x1B1D80FC</code>，反馈主体在 <code>0x1AC6316C</code>。</p>
+<ol>
+<li><strong>算两个预算。</strong> F 来自 <code>t.MaxFPS</code>。基础预算 B 为 <code>max(33.3, F &gt; 0 ? 1000/F : 0)</code> 毫秒，目标 T 为 <code>0.9 × B</code>。用 B 判断超预算，用 T 提议比例。F 为 60、90、120 时都得到 B≈33.3、T≈29.97 ms。这里的帧预算与前面背缓冲短边分别属于两段计算。</li>
+<li><strong>判 CPU 限制。</strong> 从新到旧看最多 16 条，跳过 D 小于 0 的样本。<code>cpuBound = GT &gt; D || RT + (H ? 1 : 0) &gt; D</code>。如果 H 置位且受 CPU 限制，则候选为 <code>min(R, 1.0)</code>。其他情况使用 <code>R × sqrt(T / D)</code>。H 为 0 时仍要做 CPU 判断，它影响快速路径。</li>
+<li><strong>加权和快速降档。</strong> 有效样本的候选按 <code>1, 0.9, 0.9², …</code> 加权平均。无 CPU 限制且 <code>D &gt; B</code> 时连续数递增，否则清零。连续数到 2 停止回看。只有已采用数大于 0 且等于连续数才清有效历史并跳过常规等待。一条有效超预算记录也可能满足。</li>
+<li><strong>控制振荡。</strong> 普通路径上调小于相对 2% 时忽略，否则取 <code>当前 + 0.9 × (候选 − 当前)</code>。下调不做这两步。最终夹在 50%–100% 之间。常规变化要求旧间隔计数至少为 8，提交后计数清零。8 是更新函数检查的计数，不能换算为固定的屏幕刷新次数。</li>
+</ol>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>合成输入，时间按新到旧</th>
+<th>结果</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>90 FPS，R=1，GPU 40 ms，CPU 很轻，只有一条有效记录</td>
+<td>立即到 86.56%</td>
+<td><code>sqrt(29.97/40)</code>，约保留 74.93% 像素面积</td>
+</tr>
+<tr>
+<td>同上，RT 也为 40 ms，H=1</td>
+<td>保持 100%</td>
+<td>RT 加 1 ms 后超过 GPU，触发 CPU 保护</td>
+</tr>
+<tr>
+<td>GPU 32 ms，R=1，旧计数 7 或 8</td>
+<td>分别为 100% 和 96.78%</td>
+<td>在目标与超预算线之间，只走常规等待</td>
+</tr>
+<tr>
+<td>GPU 依次 28、40、40、20 ms，R=1，旧计数 0</td>
+<td>候选 92.80%，保持 100%</td>
+<td>只采纳前三条，连续数 2 小于采纳数 3</td>
+</tr>
+<tr>
+<td>GPU 25 ms，R=0.7，旧计数 8</td>
+<td>上调至 75.98%</td>
+<td>原建议 76.64%，回升时混合差值</td>
+</tr>
+</tbody></table></div>
+<p>以上是反馈模型的合成算例。拿 L4 的普通 66% 乘 86.56% 会得到错误结论。即便动态路径能运行，本版也没有证据表明它会自动用 L4 的 66% 当上界。</p>
+<h2 id="s5"><span class="num">05</span>HD 路径怎样单独调整三个 Pass</h2>
+<p>在 <code>FParticleSignificanceEvaluateSystem</code> 中，<code>0x14A32A58</code> 按时间间隔调度，<code>0x14A32B6C/78/84</code> 分别调用三个检查函数。<code>g.Significance.ParticleSignificanceTickInterval</code> 的初值为 0.05。三个函数各自检查 <code>GIsHD</code>、自己的 <code>GPUTimeCheck</code>、对象与计时接口。三个 <code>GPUTimeCheck</code> 的数据初值都为 1，但前面的 HD 条件仍然有效。</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>控制对象</th>
+<th>高 / 低阈值初值</th>
+<th>百分比动作</th>
+<th>消费的 CVar</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>分离半透明</td>
+<td>2.0 / 1.0</td>
+<td>百分比分支直接降到 50，回升加 25，另有 VRS 分支</td>
+<td><code>r.SeparateTranslucencyScreenPercentage</code> 或 <code>r.VRS.Significance.Translucency</code></td>
+</tr>
+<tr>
+<td>CustomDepth</td>
+<td>1.0 / 0.5</td>
+<td>降到配置下限，回升加 25 并夹上限，初始 50–100</td>
+<td><code>r.CustomDepth.ScreenPercentage</code></td>
+</tr>
+<tr>
+<td>Distortion</td>
+<td>0.6 / 0.3</td>
+<td>独立判断，同样有 50、75、100 的初始调节范围</td>
+<td><code>r.Distortion.DownsampleScreenPercentage</code></td>
+</tr>
+</tbody></table></div>
+<p><strong>局部策略有自己的历史窗口。</strong> <code>Recent5</code> 与 <code>Recent10</code> 分开存储。滚动平均超过高阈值时可请求降档，低于低阈值且满足时间间隔时可请求回升。数组刚填满时不保证立即计算。半透明在 <code>g.Significance.SeparateTranslucencyScheduleMode=0</code> 分支允许单次高值触发。<code>g.Significance.ScheduleMode</code> 为 1 且两个能力条件成立时，半透明可改走 VRS。三项 <code>ScreenPercentageTimeThreshold</code> 数据初值均为 10。这里报告比较使用的原始数值，实际时间单位、采样质量和最终覆盖值未做同机测量。</p>
+<p><strong>为什么不能把这套策略直接套给手机。</strong> <code>Engine/Config/BaseEngine.ini</code> 第 2616–2617 行写 <code>bIsHD=True</code>，而项目 <code>DeltaForce/Config/DefaultEngine.ini</code> 第 298–306 行写 <code>bIsHD=False</code>。<code>0x12202A74–2AF4</code> 读取该节到 <code>0x1F5A8214</code>，还存在 <code>ISHD</code> 的命令行覆盖。三个定时检查在 <code>0x14A32C88</code>、<code>0x14A3318C</code>、<code>0x14A33664</code> 读取的正是这个字节。它们的 HD 条件与全场景 Vulkan 支持位彼此独立。半透明写入器还有 <code>0x14A34B80</code> 的另一调用点，以上判断限定这三条定时路径。</p>
+<p>阈值出自 <code>0x14A5DF44</code> 和 <code>0x14A5E82C–EDD0</code> 注册引用的 .data 初值。三组历史字段在重定位表 <code>0x1D6F92B8–93A8</code>，对应对象偏移 592/608、640/656、680/696。检查函数分别为 <code>0x14A32BF8</code>、<code>0x14A330FC</code>、<code>0x14A335D4</code>，写入器分别为 <code>0x14A35400</code>、<code>0x14A35B10</code>、<code>0x14A35DE8</code>。例外覆盖可对照 <code>HDDFMPerfGearSettings.json</code> 第 6399–6405 行和 <code>ConsoleHDDFMPerfGearSettings.json</code> 第 11559–11565 行。</p>
+<h2 id="s6"><span class="num">06</span>建议的移动端组织方案</h2>
+<p>以下是可移植的设计建议。<strong>让配置层给出画质边界，让一个主比例驱动拥有写入权，局部 Pass 使用自己的预算。</strong> 这套建议主动连接了设备档和动态上界，DFM 默认动态路径中尚未证实这层连接。</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>模块</th>
+<th>谁在何时运行</th>
+<th>输入与输出</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1　档位策略</td>
+<td>游戏线程，设备识别、模式或画质变化时</td>
+<td>解析背缓冲、静态比例、最小可接受短边、目标渲染 FPS、超分允许范围。输出带版本号的只读策略</td>
+</tr>
+<tr>
+<td>2　状态与回退</td>
+<td>游戏线程，每帧开始和组装视图族时</td>
+<td>分开记录请求、支持、暂停原因、计时健康和最终驱动。能力不符、计时持续异常或范围为空时，回到本档固定比例</td>
+</tr>
+<tr>
+<td>3　计时采集</td>
+<td>游戏线程提交，渲染线程与 RHI 异步回填</td>
+<td>按帧 ID 关联当时比例、GT、RT、GPU 全帧、可缩放区段及策略版本。延迟、无效、重复、跨策略样本分别计数</td>
+</tr>
+<tr>
+<td>4　比例求解</td>
+<td>渲染线程，有新样本时</td>
+<td>在已校准预算下分离 CPU、GPU 和固定开销，短时过载优先降，恢复留滞后。输出绝对主比例、上界与原因</td>
+</tr>
+<tr>
+<td>5　主视图与超分</td>
+<td>建立 ViewFamily 并渲染时</td>
+<td>每个视图族只选一个主比例驱动。上界给资源规划，当前值给有效 ViewRect。UI、Secondary、背缓冲和重建输出各自保留自身尺寸</td>
+</tr>
+<tr>
+<td>6　局部 Pass</td>
+<td>仅对有可靠独立计时的 Pass 启用</td>
+<td>先确认某个 Pass 超支，再调该 Pass 的采样率或 VRS。为每次动作记录归因，避免同一时刻又降低主比例又降低同一效果</td>
+</tr>
+</tbody></table></div>
+<h3>两个落地时必须明确的量</h3>
+<p><strong>上界用绝对比例。</strong> 例如 L4 High 的普通结果为 66%，若要求开启 DRS 后画质成本不高于原档位，可把最高绝对比例设为 0.66，再取设备清晰度下限和超分最小输入的较大者作为下限。若团队要求严格的 720 像素，则应明确以 720/1080 的浮点比例和最终整数 ViewRect 为准。两种口径会差几个像素。假如求解器输出 0.60，提交的是 60%，不要再乘 0.66。切换档位时刷新策略版本，使旧样本失效，重置值取本档上限。</p>
+<p><strong>预算用真实渲染节奏。</strong> 若目标是 60 或 90 个真实渲染帧每秒，帧时分别约 16.67 和 11.11 ms。假设试验保留 10% 余量，GPU 目标分别约 15 和 10 ms。临时限帧、显示刷新率、帧预测以及真实渲染 FPS 分开记录。若已测得在当前场景近似固定的 GPU 开销 C，可试验 <code>R × sqrt((目标−C)/(D−C))</code>。仅在两项差值均为正、没有 CPU 瓶颈且改变像素量确实能改变耗时时使用。固定开销已超预算时，应先定位固定负载。</p>
+<h3>如何验收</h3>
+<ol>
+<li><strong>先查是否接管。</strong> 同一帧记录 <code>Mode / 用户偏好 / 暂停 / 平台支持 / 状态值 / 视图族驱动类型</code>。查看 <code>+152</code> 的实现是普通表 <code>0x1EB72980</code>、动态表 <code>0x1EB49B88</code> 或其他实现。地址为本版 ELF VA，不能直接当作运行时绝对地址。</li>
+<li><strong>再查是否响应。</strong> 固定设备档、画质、地图、视角与输出目标，分段制造 GPU 像素负载、CPU 负载、恢复期。记录历史 ID、GT、RT、D、d、候选、采用值和触发原因。对比启用与普通路径的主场景 Viewport、Scissor、颜色和深度附件、交换链尺寸。单次抓帧只能确认当帧的绘制区域。</li>
+<li><strong>最后判断收益。</strong> 将稳定段的 GPU 工作时间、呈现间隔 P95、有效绘制像素、最低比例停留时间和画质波动放在一起比较。若比例降了而 GPU 时间没有下降，先复查计时来源、CPU 等待与固定开销。旧版本抓帧和其他机型设置不纳入同版运行证据。</li>
+</ol>
+<h2 id="s7"><span class="num">07</span>依据与复查</h2>
+<p>本机快照 <code>1.201.37119.49</code>，Android arm64 <code>libUE4.fix.so</code>，ELF Build ID <code>8cbb29a1d7283485daf2afc5f257fefb76e96b13</code>。仅用离线资料，未改包、未运行游戏。文中的建议值和合成输入不代表线上配置。旧报告对 CPU 两个字段、暂停字节、Vulkan 支持条件留有疑问，本次按同版返回结构、名称绑定和虚表补齐。</p>
+<ul>
+<li><strong>分档与普通驱动</strong>　<a href="file:///F:/dfm-re-kit.tar/dfm-re-kit/artifacts/lua/DFM/YxFramework/Util/ApmUtil.lua">ApmUtil.lua</a> L76–82、143，<a href="file:///F:/dfm-re-kit.tar/dfm-re-kit/artifacts/pak/DeltaForce/Config/DefaultGame.ini">DefaultGame.ini</a> L299、1305–1311，<a href="file:///F:/dfm_perfgear_tools/json/AndroidGPMLevelFeature.json">AndroidGPMLevelFeature.json</a> L11、165、319、491、681、1006 起，<a href="file:///F:/dfm_perfgear_tools/json/AndroidDFMPerfGearSettings.json">AndroidDFMPerfGearSettings.json</a> L110–118。另见<a href="file:///F:/dfm-workspace/reports/Resolution-Dispatch-20261226.md">原生分发路径</a>、<a href="file:///F:/dfm-workspace/reports/Resolution-Policy-20261226.md">普通比例公式及例外</a>和<a href="file:///F:/dfm-workspace/reports/Resolution-Tiers-20261227.md">窗口与视口</a>。</li>
+<li><strong>开关与诊断</strong>　<a href="file:///F:/dfm-re-kit.tar/dfm-re-kit/artifacts/pak/DeltaForce/Config/DefaultGameUserSettings.ini">用户设置</a> L4，<a href="file:///F:/dfm-re-kit.tar/dfm-re-kit/artifacts/pak/DeltaForce/Config/DefaultEngine.ini">项目 HD 配置</a> L298–306，<a href="file:///F:/dfm-re-kit.tar/dfm-re-kit/artifacts/pak/Engine/Config/BaseEngine.ini">引擎基础配置</a> L2616–2617，<a href="file:///F:/dfm-re-kit.tar/dfm-re-kit/resources/andueprober/dfm-1.201.37119.49/SDK/Packages/DFMLuaSupport.hpp">DFMLuaSupport.hpp</a> L96–103、180–184。<a href="file:///F:/dfm-re-kit.tar/dfm-re-kit/artifacts/lua/DFM/Business/Module/ImGuiPanelModule/Panel/ConsolePerfDebugPanel.lua">调试面板</a> L21–26 在非主机平台返回，L57–60、85 的参数与 DynRes 文本不能证明 Android 正在调节。</li>
+<li><strong>名称和执行点</strong>　重定位记录 <code>0x1EC4B2A8–B3D0</code> 对齐状态查询、暂停、恢复、事件和偏好。<code>0x1EC4A618</code> 的 <code>CreateNewPreviousFrameTimings_RenderThread</code> 经 <code>0x1B2D437C</code> 到 <code>0x1AC62F44</code>。<code>0x1EC4A678</code> 的 <code>RefreshCurentFrameResolutionFraction_RenderThread</code> 经 <code>0x1B2D4794</code> 到 <code>0x1AC6316C</code>。<code>Curent</code> 沿用样本拼写。当前比例和上界另见 <code>0x1EC4A6A8–A708</code>。</li>
+<li><strong>验证范围</strong>　<a href="file:///F:/dfm-workspace/reports/Dynamic-Resolution-20261226.md">动态反馈旧报告</a>和<a href="file:///F:/dfm-workspace/tools/dynamic_resolution.py">复算模型</a>本次复跑了 15 项注册、22 个回调槽和 10 个合成测试。<a href="file:///D:/GR_DevTest/.planning/2026-12-29-dfm-drs/verify.py">本次增量核验</a>独立核对 13 个槽位、15 组名称绑定、55 处指令、6 个窗口字段和 18 项局部参数。静态结果仍缺同版同机连续帧的最终驱动、有效视口与 GPU 计时，无法量化实战启用比例或节省的毫秒数。</li>
+</ul>
+
+<footer>DFM · 1.201.37119.49　/　Android arm64　·　本文算例可离线运行，证据链接指向本机快照。</footer></article>
+<script>
+const $=id=>document.getElementById(id), put=(id,v)=>$(id).textContent=v;
+const rows=[[480,480,480,480,480,480,480],[600,600,600,600,600,600,600],[720,720,720,720,720,720,720],[900,720,720,720,720,900,900],[1080,720,720,720,720,1080,1080],[1080,720,720,720,900,1080,1080]], labels=['VeryLow','Low','Medium','High','VeryHigh','Super'], defaults=[0,0,1,2,3,3];
+for(let l=5;l>=0;l--)$('level').add(new Option('L'+l+'　·　输出 '+rows[l][0],l));
+labels.forEach((v,i)=>$('quality').add(new Option(v,i)));
+const pct=x=>(x*100).toFixed(2).replace(/\.00$/,'')+'%';
+function decide(){
+ const [B,...vals]=rows[+$('level').value],S=vals[+$('quality').value],p=100*S/B,base=(p>99?100:Math.trunc(p))/100;
+ const supported=$('support').checked, paused=$('paused').checked, mode=+$('mode').value,request=!paused&&(mode===2||(mode===1&&$('pref').checked)), active=request&&supported;
+ const cap=+$('cap').value, fb=Math.max(33.3,1000/cap),target=.9*fb;
+ const key=$('situ').value,H=+$('flag').value,R=key==='u'?.7:1,rt=key==='c'?40:0,age=({c:8,n:8,u:8,w:7})[key]||0;
+ const times=({g:[40],c:[40],w:[32],n:[32],m:[28,40,40,20],u:[25]})[key];
+ let run=0,sum=0,w=0,n=0,cpu=false;
+ for(const dt of times){ cpu=rt+H>dt;run=dt>fb&&!cpu?run+1:0;const weight=.9**n;sum+=weight*(cpu&&H?Math.min(R,1):R*Math.sqrt(target/dt));w+=weight;n++;if(run===2)break }
+ const raw=sum/w, fast=n===run&&n>0;
+ let v=fast||raw<=R?raw:raw<R*1.02?R:R+.9*(raw-R);
+ const action=fast?'快速调整':cpu&&H?'CPU 保护':v===R?'保持':age<8?'等待更新间隔':v>R?'平滑回升':'正常下调';
+ const dyn=(fast||age>=8)?Math.min(1,Math.max(.5,v)):R;
+ const final=active?dyn:base;
+ put('pixels',S+' / '+B+' px'); put('static','普通比例 '+pct(base));put('gate',(request?'开':'关')+' / '+(supported?'支持':'不支持'));
+ put('status','状态 '+(!supported?0:active?3:paused?2:1)+' · '+(!supported?'默认能力位为 0':paused?'已暂停':active?'启用':'已关闭'));
+ put('driver',active?'动态驱动 · 假设路径':'普通驱动 · 主比例');put('used',pct(final));put('render','理论短边 '+(final*B).toFixed(1)+' px，未取整');
+ $('decision').className=request&&!supported?'blocked':'';
+ put('decision',active?'假设支持检查通过，动态驱动独立给出主比例。普通比例不会再参与乘法。':paused?'暂停优先，当前无动态请求。恢复后重新检查模式和偏好。':request?'已请求动态分辨率，但本版 Vulkan 初始化清除了支持位，视口回到普通驱动。':mode===1?'用户偏好关闭，本帧使用普通驱动。':'模式为 0，当前使用普通驱动。');
+ for(const [k,x] of [['a',base],['b',dyn]]){$(k).style.width=pct(x);put(k+'v',pct(x))}
+ put('time','预算 '+fb.toFixed(2)+' ms　·　目标 '+target.toFixed(2)+' ms');
+ put('model','假设动态计算生效，采纳 '+n+' 条记录，连续超预算 '+run+' 条，原始建议 '+pct(raw)+'。'+action+'，从 '+pct(R)+' 到 '+pct(dyn)+'。'+(active?'':'当前视口没有采用这条动态结果。'));
+ return {S,B,base,active,request,final,dyn,raw,run,n}
+}
+function resetLab(){for(const [k,v] of Object.entries({level:4,quality:3,cap:90,mode:0,situ:'g',flag:1}))$(k).value=v;for(const k of ['support','pref','paused'])$(k).checked=false;decide()}
+$('lab').addEventListener('change',e=>{if(e.target.id==='level')$('quality').value=defaults[+$('level').value];decide()});
+$('reset').onclick=resetLab;resetLab();
+</script></body></html>
+

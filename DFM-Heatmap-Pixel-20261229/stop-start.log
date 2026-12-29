@@ -1,0 +1,21 @@
+Build ID 8cbb29a1d7283485daf2afc5f257fefb76e96b13
+External stop vs admission of next Tick. Offline ARM64 sections. Synthetic table, scene, config lookup, file and command sinks. No game or network.
+['ProfileType=0'] ((0, 0), ['1'], [0], 0)
+['DWorldUpload'] ((0, 1), ['1'], [1], 1)
+['DWorldUpload=0'] ((0, 1), ['1'], [1], 1)
+['DWorldUpload=false'] ((0, 1), ['1'], [1], 1)
+['CaptureGpuMetrics'] ((1, 0), [], [0], 0)
+['CaptureGpuMetrics', 'ProfileType=3'] ((1, 0), ['3'], [0], 0)
+['CaptureGpuMetrics=0', 'ProfileType=4'] ((1, 0), ['4'], [0], 0)
+['ProfileType=5'] ((0, 0), ['1'], [0], 0)
+['xDWorldUpload'] ((0, 0), ['1'], [0], 0)
+['DWorldUploadTail'] ((0, 1), ['1'], [1], 1)
+['dworldupload'] ((0, 1), ['1'], [1], 1)
+['DWorldUpload', 'CaptureGpuMetrics', 'ProfileType=5'] ((1, 1), ['5'], [1], 1)
+The tested command sinks collect the strings only. Numeric conversion and allocation adapted. World and region provided, unrelated initialization and options skipped.
+OK 324 option sets including flags with literal =0, =false, lower case and x-prefixed controls. Capture flag missing -> 1. Present + ProfileType in 3/4/5 -> matching string. Others no ProfileState command observed in this section.
+OK four two-registration controls. With both registrations still present, last appended invoked first. Oldest writes last. No live persistence claim.
+['CaptureGpuMetrics', 'ProfileType=3', 'ProfileType=4'] ((1, 0), ['4'], [0], 0)
+['ProfileType=4', 'ProfileType=5', 'CaptureGpuMetrics'] ((1, 0), ['5'], [0], 0)
+['ProfileType=3', 'DWorldUpload=0', 'CaptureGpuMetrics=0'] ((1, 1), ['3'], [1], 1)
+OK 8 route controls. Recorded 1,3,4,5 -> profiler type 0,2,3,4; parsed flag reached OnStart via delegate. Simulated allocation. Constructor prefix only performed default field initialization.

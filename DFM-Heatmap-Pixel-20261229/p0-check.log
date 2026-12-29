@@ -1,0 +1,77 @@
+Build ID 8cbb29a1d7283485daf2afc5f257fefb76e96b13
+Offline only. Original arithmetic and branch instructions, synthetic objects and scene, no device, game or service.
+OK constructor stores config SOC=2 GPU=60 near=50 FOV=100, profiler N=2 state=0 index=0 counter=-1
+OK 4 SOC x 3 GPU waits x 2 state-5 transition tails x 96 full OnTick calls = 2304 updates, including PIX receipts at steps 2/3/61. No state, cursor, detail or GPU tick change. Clock/config lookup supplied. Native change-state function with preallocated timing maps confirmed both entries and elapsed time.
+OK 256 control boundaries including signed wrap, pause, step, positive CaptureFrame index override. Step unchanged by update.
+Seconds/tick 9.999999974752427e-07
+RT raw 0 14000 17000 (100, 200, 700) -> 13000
+RT raw 0 4000 9000 (2000, 2000, 0) -> 9000
+RT raw 0 3900 9000 (2000, 2000, 0) -> 9000
+RT raw 4294963296 4000 8000 (2, 3, 4) -> 7991
+OK 204 RT arithmetic tests from 0x135549E8 to store 0x13554A88. Three extra counter inputs supplied.
+OK collector vtable Tick and 3 method entries return directly
+OK two Vulkan store sites write zero, no assertion that all possible writes are zero.
+OK 7 supplied OpenGL positive-frequency timer conversions, no graphics queries executed.
+OK 44 collector records via vtable 0x1e8e3748 +1216 -> 0x195596f4 outer timed fields correct, inner +24 and +196 both zero
+OK 44 collector records via vtable 0x1ef248e8 +1216 -> 0x1b72db30 outer timed fields correct, inner +24 and +196 both zero
+Collector native through 0x93BD684. Preallocated arrays, empty dynamic map adapters, fixed copies and both RHI accessors executed, stop before cleanup.
+OK 0x19627D74..0x19627E44 initialized both prediction defaults over a nonzero sentinel.
+OK map modes 0 0 actual argument reads [8550, 0, 17100, 0, 0] calls 190 18 copied vectors per call; result (0,0).
+OK map modes 0 2 actual argument reads [8550, 0, 17100, 0, 0] calls 190 18 copied vectors per call; result (0,0).
+OK map modes 1 0 actual argument reads [8550, 0, 17100, 0, 0] calls 190 18 copied vectors per call; result (0,0).
+OK map modes 2 1 actual argument reads [8550, 0, 17100, 0, 0] calls 190 18 copied vectors per call; result (0,0).
+Map modes 0=INI XYZ, 1=zero, 2=stress. Counts are source header GPU/RT, source entry GPU/RT, feature region. Two overloads x five grades x (zero + 18 isolated features) x four map modes = 760.
+Allocation, byte copy, destruction and hash metadata adapted. Native 0x92F74FC and 0x92F7584. Default vector from static initialization.
+OK INI 293-294 == both sets of 18 names and 54 components in CSV. Overload object types verified.
+OK property offsets and collector layout
+OK 20 collector Tick calls through resolved +1120: StatsOutputs.Num remained 0.
+OK manual input 0x1e8e3748 13.0 12.0 reusing collector inner view, no bridge implied 0.0 #00FF00FF
+OK positive control: explicitly injected inner +196=12 12.0 #9500DAFF
+OK manual input 0x1ef248e8 13.0 12.0 reusing collector inner view, no bridge implied 0.0 #00FF00FF
+OK positive control: explicitly injected inner +196=12 12.0 #9500DAFF
+OK ScenePerformanceGPU mobile 5 grades x 4096 pixels, inner views with 18 non-zero counts each + supplied GPU/RT predictions, one predictor call, sampled scalar 0 and RGBA #00FF00FF
+OK ScenePerformanceGPU hd 5 grades x 4096 pixels, inner views with 18 non-zero counts each + supplied GPU/RT predictions, one predictor call, sampled scalar 0 and RGBA #00FF00FF
+OK ScenePerformanceRT mobile 5 grades x 4096 pixels, inner views with 18 non-zero counts each + supplied GPU/RT predictions, one predictor call, sampled scalar 0 and RGBA #00FF00FF
+OK ScenePerformanceRT hd 5 grades x 4096 pixels, inner views with 18 non-zero counts each + supplied GPU/RT predictions, one predictor call, sampled scalar 0 and RGBA #00FF00FF
+OK 24 x 64x64 images; all 98304 scalar + RGBA comparisons match. Manual inner view, supplied bounds, references, names, memory and library adapters. No file encoder.
+0 Static: StaticMeshComponent|GPStaticMeshComponent 1.496000051498413 1.784999966621399 0 0
+1 BatchStatic H0: GeneBatchHLODStaticMeshComponent_H0|GeneBatchHLODInstancedStaticMeshComponent_H0 1.496000051498413 1.784999966621399 0 0
+2 BatchStatic H1: GeneBatchHLODStaticMeshComponent_H1|GeneBatchHLODInstancedStaticMeshComponent_H1 1.496000051498413 1.784999966621399 0 0
+3 BatchStatic H2: GeneBatchHLODStaticMeshComponent_H2|GeneBatchHLODInstancedStaticMeshComponent_H2 1.496000051498413 1.784999966621399 0 0
+4 BatchStatic H3: GeneBatchHLODStaticMeshComponent_H3|GeneBatchHLODInstancedStaticMeshComponent_H3 1.496000051498413 1.784999966621399 0 0
+5 Instanced: InstancedStaticMeshComponent|GeneBatchHLODInstancedStaticMeshComponent 1.496000051498413 1.784999966621399 0 0
+6 Hierarchical (Tree): OpenWorldTreeMeshComponent 4.811999797821045 3.687999963760376 1 1
+7 Hierarchical (Bush): OpenWorldBushMeshComponent 4.811999797821045 3.687999963760376 1 1
+8 Hierarchical (Grass): OpenWorldGrassMeshComponent 7.355000019073486 4.0 1 1
+9 Hierarchical (Others): HierarchicalInstancedStaticMeshComponent 1.496000051498413 1.784999966621399 1 1
+10 Skeletal: SkeletalMeshComponent 1.496000051498413 1.784999966621399 1 1
+11 Static(Des): StaticMeshComponent_Des 1.496000051498413 1.784999966621399 0 0
+12 Rocks: StaticMeshComponent_Rocks|InstancedStaticMeshComponent_Rocks|GeneBatchHLODStaticMeshComponent_Rocks|GeneBatchHLODStaticMeshComponent_H0_Rocks|GeneBatchHLODStaticMeshComponent_H1_Rocks|GeneBatchHLODStaticMeshComponent_H2_Rocks|GeneBatchHLODInstancedStaticMeshComponent_Rocks|GeneBatchHLODInstancedStaticMeshComponent_H0_Rocks|GeneBatchHLODInstancedStaticMeshComponent_H1_Rocks|GeneBatchHLODInstancedStaticMeshComponent_H2_Rocks 1.496000051498413 1.784999966621399 0 0
+13 Landscape: CDLODComponent 1.496000051498413 1.784999966621399 0 1
+14 ProxyMesh: StaticMeshComponent_ProxyMesh 1.496000051498413 1.784999966621399 0 0
+OK 15 rules captured, name IDs supplied from seven UClass initialization names, native construction and append, allocation and name conversion adapted.
+overlap [19, 5, 0, 0, 0, 5, 11, 0, 0, 0, 8, 0, 12, 0, 2]
+OK 15 overlapping-rule outputs, 11 boundary calls and 750 stat calls w/ paired altered factors & dynamic flag. Exact last hit, prefix ASCII case folding once per key, int64 wrap.
+OK 294 reference / ratio / exceeded / reached quartets, 5 grades + 2 invalid, zero divisor and adjacent floats. V/R - 1 differed from (V-R)/R in 93 finite cases.
+OK 3 empty paths and false LoadAnalyseDataOutput on default branch. No disk I/O.
+OK fixed image vs captured file. Same Build ID, 315 relocation destinations on one consistent base, 112 unique string prefixes, 25 code ranges. BSS runtime flags and live samples unavailable.
+OK 216 synthetic dispatch configurations through OnTick. No-op external returns. IDs 700/667/662/663/669/707. Entry 662 mode 2 skips decrement and 663. Never progressed to a new state.
+OK 32 synthetic predictor boundary combinations. Early mode 2 wins, else late mode 2 wins, else zero. Supplied distinct pairs, no real model exercised.
+pair control mobile ScenePerformanceGPU [(18.0, 14.0), (9.0, 11.0)] -> 9.0 #FEFF00FF
+pair control mobile ScenePerformanceGPU [(9.0, 11.0), (18.0, 14.0)] -> 18.0 #FE0001FF
+pair control mobile ScenePerformanceRT [(18.0, 14.0), (9.0, 11.0)] -> 11.0 #FF0000FF
+pair control mobile ScenePerformanceRT [(9.0, 11.0), (18.0, 14.0)] -> 14.0 #FE0000FF
+pair control hd ScenePerformanceGPU [(18.0, 14.0), (9.0, 11.0)] -> 9.0 #00FF00FF
+pair control hd ScenePerformanceGPU [(9.0, 11.0), (18.0, 14.0)] -> 18.0 #FF00FDFF
+pair control hd ScenePerformanceRT [(18.0, 14.0), (9.0, 11.0)] -> 11.0 #FFFF00FF
+pair control hd ScenePerformanceRT [(9.0, 11.0), (18.0, 14.0)] -> 14.0 #FF0000FF
+OK 16 x 4096 more scalar + RGBA checks. Artificial returned X/Y pairs, two points per pixel, both orders, both palettes, pre or post callback, later point overwrites higher or lower. Does not establish a model or a real active callback.
+OK native OpenGL frame timer constructor, 10 begin/end pairs, capacity 4, slot advances modulo 4, issued count saturates.
+OK 4096 synthetic GL readiness sequences, including unavailable stamps, reversed time, wrap and history limit.
+OK current slot 0 not ready, earlier slot 3 supplies 12000 ticks. Query order [(0, 1), (3, 1), (3, 0)]
+OK successful last-slot poll 600 synthetic waited ticks. Unavailable partial history returns zero. Full history timeout path returns zero.
+OK disabled timestamp path forwards field +232 (345 test value). Constructor default 0; activation on device unknown.
+OK FPS samples [2147483647, 62, 49, 2147483647] at 1.000 / 1.016 / 1.036 / 1.036 seconds while paused. Zero deltas saturate signed int32.
+OK paired GL timer -> collector 13/12 ms, actual game-thread call from 4 type 0 -> state 5 -> 96 ticks. Main view Memory=1610612736 GPUTime=0, 0 watched writes, manual map result #00FF00FF
+OK paired GL timer -> collector 13/12 ms, actual game-thread call from 8 type 2 -> state 5 -> 96 ticks. Main view Memory=1610612736 GPUTime=0, 0 watched writes, manual map result #00FF00FF
+The simulation supplies timing readiness, time readings, sandbox status text, camera, container capacity, lookup and cleanup. No inference about actual gameplay frames or an automatic export.

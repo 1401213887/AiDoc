@@ -1,0 +1,34 @@
+Build ID 8cbb29a1d7283485daf2afc5f257fefb76e96b13
+Synthetic profiler object, zero optional dispatch flags and overrides. No game, service, framebuffer or live sample.
+0x92db94c step=1 FrameCounter=1 ProfileState=5 ProfileSampleIndex=7 AllProfileFrameCount=1
+0x92db94c step=2 FrameCounter=0 ProfileState=5 ProfileSampleIndex=7 AllProfileFrameCount=2
+0x92db94c step=3 FrameCounter=-1 ProfileState=5 ProfileSampleIndex=7 AllProfileFrameCount=3
+0x92db94c step=4 FrameCounter=-2 ProfileState=5 ProfileSampleIndex=7 AllProfileFrameCount=4
+0x933d9c4 step=1 FrameCounter=1 ProfileState=5 ProfileSampleIndex=7 AllProfileFrameCount=0
+0x933d9c4 step=2 FrameCounter=0 ProfileState=5 ProfileSampleIndex=7 AllProfileFrameCount=0
+0x933d9c4 step=3 FrameCounter=-1 ProfileState=5 ProfileSampleIndex=7 AllProfileFrameCount=0
+0x933d9c4 step=4 FrameCounter=-2 ProfileState=5 ProfileSampleIndex=7 AllProfileFrameCount=0
+OK 0x933d90c DumpRenderThreadProfileData default, all 664 supplied bytes unchanged
+OK state 9 after i++ 0x92e711c..7158 limit=0 i=1/3 j=0/2 dx=0 -> 4
+OK state 9 after i++ 0x92e711c..7158 limit=0 i=1/3 j=0/2 dx=0.01 -> 4
+OK state 9 after i++ 0x92e711c..7158 limit=0 i=1/3 j=0/2 dx=0.011 -> 1
+OK state 9 after i++ 0x92e711c..7158 limit=0 i=3/3 j=0/2 dx=0 -> 11
+OK state 9 after i++ 0x92e711c..7158 limit=0 i=3/3 j=2/2 dx=0 -> 6
+OK state 9 after i++ 0x92e711c..7158 limit=1 i=1/3 j=0/2 dx=0 -> 11
+OK state 9 after i++ 0x92e711c..7158 limit=1 i=1/3 j=-1/2 dx=0 -> 6
+OK state 9 after i++ 0x92e711c..7158 limit=0 i=1/3 j=0/0 dx=200 -> 1
+OK old=2 state9 wait=True state12 wait=True j=1
+OK old=1 state9 wait=True state12 wait=False j=2
+OK old=0 state9 wait=False state12 wait=False j=2
+OK old=-1 state9 wait=False state12 wait=False j=2
+OK dispatch states 4 and 7 across five types until first position collector or change request
+OK states 8/9 four request/receipt pairs each, stop before collect/file association
+OK state 10 delay values 2000, 1, 0, -1 stop before upload tools
+OK full dispatch lookup states 0..12, terminal value 13 skips table
+OK transition arguments after upstream gates, states 0/2/3/4/8/11/12
+OK state 1 across 5 profile types x 4 indices through state-change request
+OK state 6 dispatch to 3 output functions and 2 region boundary cases. Save, world switch and command execution skipped.
+OK state 3 six visibility tests and 8 clock/queue thresholds with synthetic inputs
+OK image item (camera, worldname, pic_name) offsets (16,0,32), batch (platform, version) offsets (104,88). Synthetic pointers only.
+OK first completion boolean x payload presence: metadata branch only if both true
+OK per-report counter 0..6 and success/fail x callback depth 1..3. Stop before any network or device calls.

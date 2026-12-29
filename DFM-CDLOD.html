@@ -1,0 +1,807 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DFM 地形 CDLOD · 从四叉树到格点</title>
+<style>
+:root{--ink:#162e35;--sub:#526a70;--line:#dce4df;--blue:#006e6b;--paper:#fafbf8;--serif:Georgia,"Songti SC","SimSun",serif}
+*{box-sizing:border-box}[hidden]{display:none!important}html{scroll-padding-top:20px}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.84 "Segoe UI","Microsoft YaHei",sans-serif}a{color:var(--blue);text-underline-offset:4px}header{background:#112e35;color:white;border-bottom:5px solid #78ceb0}header>div,.layout{max-width:1390px;margin:auto;padding:0 44px}header>div{padding-block:42px 34px}header span,.kicker{font:600 12px/1.5 Consolas,monospace;letter-spacing:2px;color:#88debd}h1{font:700 clamp(26px,3.6vw,46px)/1.35 var(--serif);margin:14px 0 21px;letter-spacing:.01em}header .stats{display:flex;gap:14px 36px;flex-wrap:wrap;color:#c1d8d7;font-size:14px}.stats b{font:600 22px/1.4 Consolas,monospace;color:#fff;margin-right:7px}
+.layout{display:grid;grid-template-columns:225px minmax(0,1fr);gap:46px;align-items:start}nav{position:sticky;top:20px;max-height:95vh;overflow:auto;padding:35px 0 20px}nav a{display:block;text-decoration:none;font-size:14px;color:var(--sub);padding:7px 5px 7px 13px;border-left:2px solid var(--line)}nav a:hover,nav .on{border-color:var(--blue);background:#e5f3ed;color:#075e5a}nav small{display:block;padding:12px 0;font-weight:bold;letter-spacing:1.4px;color:#456065}main{padding:27px 0 90px;min-width:0}main>p,li,td{overflow-wrap:anywhere}main>p:first-child{font-size:18px}main>p:nth-child(2){font-size:14px;color:var(--sub)}h2{font-size:25px;line-height:1.5;margin:52px 0 20px;padding-top:17px;border-top:2px solid #214e51}h3{margin:36px 0 13px;font-size:20px}p{margin:15px 0}strong{color:#0b4445}ul,ol{padding-left:1.45em}li{padding:3px 0}.tbl{overflow:auto;margin:20px 0;border:1px solid var(--line);border-radius:8px}table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.65;min-width:570px;background:white}tr:nth-child(even){background:#f3f7f4}th,td{padding:10px 12px;vertical-align:top;border-bottom:1px solid #e3ebe6}th{background:#e3eeea;text-align:left;color:#245154}th:first-child{min-width:95px}td:first-child{font-weight:600}code,pre{font:14px/1.69 Consolas,"Microsoft YaHei",monospace}code{background:#eaf0ee;padding:.1em .3em;border-radius:4px;color:#155a5d}pre{background:#122f37;color:#e1f4ef;overflow:auto;padding:20px 22px;border-radius:9px;tab-size:4}pre code{background:transparent;color:inherit;padding:0}
+#explorer{background:white;border:1px solid #cbded9;box-shadow:0 6px 25px #0d393609;margin:24px 0 28px;border-radius:12px;overflow:hidden}#explorer .bar{display:flex;gap:10px 18px;align-items:center;flex-wrap:wrap;padding:15px 18px;background:#e8f3ef;border-bottom:1px solid var(--line)}.bar b{margin-right:auto}.bar label{font-size:13px}select,button{font:inherit;border:1px solid #adbfbc;border-radius:5px;padding:6px 9px;background:white;color:var(--ink);cursor:pointer}input,select,button{accent-color:var(--blue);max-width:100%}button:hover{background:#dbf0e9}.bar button{font-size:13px}.panes{display:grid;grid-template-columns:1.35fr 1fr;gap:18px;padding:18px}.panes>div{min-width:0}canvas{width:100%;display:block;border-radius:8px}#map{aspect-ratio:1;cursor:crosshair}#qmap{background:#eff5f3;border-radius:7px;aspect-ratio:1;max-width:198px;margin:12px auto}.key{display:flex;gap:4px 10px;flex-wrap:wrap;color:#425c62;font:12px/1.7 Consolas,monospace;margin-top:8px}.key i{width:10px;height:10px;display:inline-block;margin-right:5px;border-radius:2px}#summary,#detail,#explain,figcaption,.caption{font-size:13px;color:var(--sub);line-height:1.7;margin:8px 0}.panehead{display:flex;gap:6px;align-items:center;justify-content:space-between;font-size:14px}.panehead select{min-width:0;max-width:78%}.readout{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px;font-size:13px;border-block:1px solid var(--line);padding:6px 0}.readout b{font-size:17px;color:#065e5a}#detail{color:#274b50}.mono{font-family:Consolas,monospace;font-variant-numeric:tabular-nums}#morphDemo{background:white;padding:18px;border:1px solid #c9dcd8;border-radius:10px;margin:20px 0}#morphDemo input{width:100%;margin:14px 0 2px}#curve{background:#f1f6f3;aspect-ratio:5.5}.flex{display:flex;gap:5px;justify-content:space-between;align-items:center;flex-wrap:wrap}.flex button{font-size:13px}.note{color:#3f6165;font-size:14px;margin:7px 0}#readAlpha{font-weight:600;color:#026863}#summary{font-weight:600}.bar select{min-width:126px}#maskline{font-size:14px}
+@media(max-width:1100px){.layout{display:block}nav{position:static;display:flex;padding:12px 0 2px;overflow-x:auto}nav small{display:none}nav a{white-space:nowrap}main{padding-top:5px}header>div,.layout{padding-inline:26px}}
+@media(max-width:720px){header>div,.layout{padding-inline:15px}body{font-size:15px}header>div{padding-block:25px}header .stats{gap:8px 20px}.panes{grid-template-columns:1fr;padding:12px}#explorer .bar{gap:9px;padding:12px}h2{font-size:22px;margin-top:36px}#curve{aspect-ratio:3.1}#qmap{max-width:225px}pre{padding:14px}code,pre{font-size:13px}#explorer .bar b{width:100%}main>p:first-child{font-size:16px}}
+@media print{nav,.bar button{display:none}.layout{display:block;padding:0}header{background:white;color:#102f34}header span,header .stats,.stats b{color:#19484d}h2,h3{break-after:avoid}pre{white-space:pre-wrap;background:#f3f6f4;color:#102f34}table{min-width:0;font-size:11px}#explorer,#morphDemo,tr{break-inside:avoid}body{font-size:12px}*{print-color-adjust:exact}}
+</style></head>
+<body><header><div><span>DFM　/　TERRAIN RENDERING　　 01 ・ CDLOD</span><h1>三角洲行动手游的地形 CDLOD 如何实现</h1><div class="stats"><div><b>15</b>历史帧</div><div><b>21</b>地形绘制</div><div><b>431</b>实例</div><div><b>1,724</b>象限决策</div><div><b>1.201.37119.49</b>静态版本</div></div></div></header>
+<div class="layout"><nav><small>阅读导航</small><a href="#explorer">查看实际选块</a><a href="#morphDemo">试算格点折叠</a><a href="#s01">01　看懂一个块</a><a href="#s02">02　四叉树数据</a><a href="#s03">03　选块与距离表</a><a href="#s04">04　高度流送</a><a href="#s05">05　网格与可见性</a><a href="#s06">06　顶点与接缝</a><a href="#s07">07　材质与反馈</a><a href="#s08">08　动态形变</a><a href="#s09">09　UE 5.5 接入</a><a href="#s10">10　样本与复查</a></nav><main><p><strong>CPU 决定画哪些块，顶点着色器决定每个格点放在哪里。</strong> 相机附近，四叉树向下展开。远处，父块继续画没被子块接管的象限。每个实例都按 32×32 个四边形的网格提交 2,048 个三角形。顶点从一张高度法线物理图取形状，像素再从另一套材质虚拟纹理取表面细节。能省下大量绘制调用的关键是复用网格、按实例给参数，能消缝的关键是相邻层的距离表、奇偶格点折叠和共点高度一致。</p>
+<p>本文把三类证据分开。<strong>原生与 GLES</strong> 来自 Android <code>1.201.37119.49</code>，Build ID 前缀 <code>8cbb29a1d728</code>。<strong>实绘</strong> 来自烬区与攀升的 15 份历史 Vulkan 抓帧，版本未知。<strong>工程建议</strong> 是按这些约束设计的 UE 5.5 落地方案。没有把 DFM 当作 GR 现有实现。函数名若写成 BuildRanges、Visit 等，均为便于阅读起的名字，实际定位以地址为准。</p>
+<p><a href="#explorer">直接查看分块图</a> · <a href="DFM-CDLOD-patches.csv">431 个实例明细</a> · <a href="DFM-CDLOD.md">Markdown 原文</a></p>
+<h2 id="s01">01　用一块地形看懂整个过程</h2>
+<p>烬区 <code>J3H@402</code> 一次索引实例绘制提交 <strong>47 块、96,256 个三角形</strong>。其中 14 块只画部分象限，共屏蔽 26 个象限。每个象限有 512 个三角形，所以仅扣掉象限折叠，剩 82,944 个。后面还有 Morph 退化、地图边界、视锥和深度测试，不能把这个数当成可见面数或 GPU 耗时。</p>
+<p>看第 22 号实例，编号从零开始。它在局部空间从 <code>(1136, −1136)</code> 延伸到 <code>(1264, −1008)</code>，LOD2，格距 4 m，边长 128 m。相机在 <code>(991.390, −974.031)</code>。把它分成四个 64 m 的子块，对每个子块求相机到矩形的最近距离，和 LOD1 的截止半径 <strong>227.68 m</strong> 比较。</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>象限 q</th>
+<th>子块最小点</th>
+<th style="text-align: right;">最近距离</th>
+<th>父块怎么画</th>
+<th>本帧接管它的 LOD1 实例</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>(1136, −1136)</td>
+<td style="text-align: right;">174.67 m</td>
+<td>屏蔽</td>
+<td>20</td>
+</tr>
+<tr>
+<td>1</td>
+<td>(1200, −1136)</td>
+<td style="text-align: right;">230.47 m</td>
+<td>保留</td>
+<td>无</td>
+</tr>
+<tr>
+<td>2</td>
+<td>(1136, −1072)</td>
+<td style="text-align: right;">148.55 m</td>
+<td>屏蔽</td>
+<td>19</td>
+</tr>
+<tr>
+<td>3</td>
+<td>(1200, −1072)</td>
+<td style="text-align: right;">211.36 m</td>
+<td>屏蔽</td>
+<td>26</td>
+</tr>
+</tbody>
+</table></div>
+<p>于是 <code>mask = 1 + 4 + 8 = 0xD</code>。位为 1 表示父块让出这个象限。这个实例取高度的物理页起点是 <code>(957,990)</code>，本例两条常量为 <code>A=(1136,−1136,957/1024,990/1024)</code> 和 <code>B=(asfloat(0x00042D00),0.25,1,asfloat(0xFFFFFFFF))</code>。从 CPU 选块到 VS 取样可以逐项核对。</p>
+<section id="explorer">
+<div class="bar"><b>实绘块与选块模型</b><select id="frame" aria-label="历史抓帧"></select><label><input id="ghost" type="checkbox" checked> 显示距离候选</label><label><input id="zoom" type="checkbox"> 放大选中块</label></div>
+<div class="panes"><div><div id="summary"></div><canvas id="map" aria-label="地形分块俯视图"></canvas>
+<div class="key" id="key"></div><div class="caption">点击彩色块查看实例。灰蓝为仅按距离推算的候选，白点为相机，浅黄框为所选块，虚线为子层截止圈。上方是局部 +Y。</div></div>
+<div><div class="panehead"><label for="patch">实例</label><select id="patch"></select></div><div class="readout"><b id="picked"></b><span id="viewxy"></span></div>
+<div id="maskline"></div><canvas id="qmap" aria-label="所选块四个象限的距离"></canvas><div id="detail"></div><canvas id="holes" style="max-width:198px;margin:auto" hidden aria-label="可见性位图的三角形分布"></canvas></div></div></section>
+
+<p><strong>整条数据流</strong></p>
+<pre><code class="language-text">地形源数据 ──► 树头、分层高程/法线、可见位、材质与光照
+                    │
+视点 XY ──► 距离表 ──► 递归选块＋象限掩码 ──► 视锥等筛选
+                    │                          │
+            粗数据＋分区资源 ──► 高度物理槽 ──► 按材质和网格类型分组
+                                               │
+      共享 VB/IB ＋ 每块两个 float4 ──► VS 折叠格点、采高度和法线
+                                               │
+          材质 VT 页表和物理图 ──► PS 表面、光照、阴影 ──► 稀疏反馈
+</code></pre>
+<p>高度纹理的 UV 来自实例常量，材质的物理 UV 来自像素查页表。两者都在做分页，但寻址、分辨率、更新时机和缺页后果不同。历史帧里，VS 直接拿到高度槽的位置，找不到要求 VS 再查材质页表才能取得顶点高度的步骤。</p>
+<h2 id="s02">02　离线数据如何变成运行时四叉树</h2>
+<p><strong>组件。</strong> SDK <code>Landscape.hpp:782–828</code> 的 <code>UCDLODComponent</code> 继承 <code>UPrimitiveComponent</code>。它同时持有 HeaderAsset、CoarseHeightmapAsset、按 FIntPoint 索引的 HeightmapAssets、HeightmapAssetCoarseLod、CDLODPatchSize、ValidPatchSize、PhysicalTextureSize、主备高度 RT、形变 RT、LocalClipRectBounds 和材质列表。相同文件 L232–241 的 FCDLODMaterial 包含 StartDistance、MaterialInterface 和 MaterialInterfaceNoVT。引擎侧有 <code>ACDLODClipRectVolume</code> 和组件，见 <code>Engine.hpp:40795–40813</code>。</p>
+<p><strong>初始化。</strong> <code>0x11AA2770</code> 从组件 <code>+0x640</code> 取得 HeaderAsset。先以偏移 0、长度 0x30 读取头，再以头中两对偏移和长度调 <code>0x11AA3044</code>。调用点是 <code>0x11AA27D4 / 27F8 / 2874</code>。分配根节点后，<code>0x11AA292C</code> 以记录 0 起树，<code>0x11AA29B4</code> 建距离表。以下偏移只对该快照、该条路径有效，不能直接拿来读其他版本的磁盘文件。</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>输入记录，步长 0x60</th>
+<th>运行节点，分配 0x88</th>
+<th>直接观察到的用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>+0x00、04、08、0C</td>
+<td>+0x00、08、10、18</td>
+<td>四个 32 位子索引，−1 表示无子。递归后为四个指针。另在 +0x20 保存父指针</td>
+</tr>
+<tr>
+<td>+0x14 起</td>
+<td>+0x28、+0x34</td>
+<td>中心和半长，选块使用 XY，包围盒筛选也用 Z</td>
+</tr>
+<tr>
+<td>+0x38、3C</td>
+<td>+0x4C、50</td>
+<td>尺寸对，按 <code>4 × (W+2) × (H+2)</code> 算读取字节数，保存在 +0x74</td>
+</tr>
+<tr>
+<td>+0x40、44</td>
+<td>+0x54、58</td>
+<td>资源内读取偏移和可见位起点。后者在带位图路径进入实例</td>
+</tr>
+<tr>
+<td>+0x48、4C、50</td>
+<td>+0x5C、60、64</td>
+<td>资源键 X、Y 及节点 LOD</td>
+</tr>
+<tr>
+<td>+0x5C</td>
+<td>+0x70</td>
+<td>区分两类实例，非零时用 +0x58，零时写全 1 哨兵</td>
+</tr>
+<tr>
+<td>运行时追加</td>
+<td>+0x78、80</td>
+<td>矩形筛选缓存值与驻留槽关联，初始化为 −1、空指针</td>
+</tr>
+</tbody>
+</table></div>
+<p>依据为 <code>0x11AA21CC–0x11AA2454</code> 的字段复制和递归，结合 <code>0x10653288–0x10653368</code>、<code>0x106534D8</code>、<code>0x11AA2F80–0x11AA2FD8</code> 的消费位置。前三个子项用直接调用，第四个用尾跳。0x60 是<strong>输入内存记录步长</strong>，未拿到地图二进制样本逐字节比对整份文件格式。</p>
+<p><strong>树的尺度。</strong> 历史帧局部 XY 各乘 100 进入厘米空间，基本格距 1 m。烬区有效边界为 <code>[0,2016] × [−2016,0]</code>，攀升为 <code>[0,4032] × [−4032,0]</code>。把边长向上补成 2,048 / 4,096 m，中心保持在 <code>(1008,−1008)</code> / <code>(2016,−2016)</code>，正好对应 L6 / L7 根。按这个网格计算，所有 431 个实例的原点都对齐。这里的根尺寸由常量和对齐关系复原，未声称每张地图都用同样的宽度。</p>
+<p><strong>落地时怎么烘焙。</strong> 建议以 Landscape 原始整型高度场作唯一基准，先统一组件边界、洞、比例和原点。叶节点 32 格、33 个采样点。每往上一级，XY 步长翻倍。父层按相同全局整数坐标抽取高度与法线，保留共享边，不要将各层分别平均后直接拼接。每块保存最小最大高度、包围盒、四子索引、分区键、块内偏移、尺寸和可选洞位偏移。将整张地图的粗层一起打包，细层按空间区域分文件，每个区域再按节点连续存放。碰撞、寻路与编辑继续使用权威地形数据。</p>
+<h2 id="s03">03　距离表与选块算法</h2>
+<p><strong>原生调用链。</strong> <code>0x10652074</code> 在 <code>0x106520D4</code> 调用 <code>0x1038619C</code> 生成距离表，在 <code>0x10652158</code> 或高空分支的 <code>0x10652DD0</code> 调用 <code>0x106548FC</code> 递归选块，随后生成 24 字节候选记录。这里能看到 CPU 递归和实例打包。历史帧对应 <code>vkCmdDrawIndexed</code>，未见必须先做 GPU 四叉树计算或间接绘制的依赖。</p>
+<h3>半径如何得到</h3>
+<p><code>r.CDLOD.DistanceType</code> 注册参数为 1。非零分支的每级记录有三个 float，依次为截止半径 R、过渡宽度 W、R²。令 m 为最细可用层，P 为基础块的世界边长，F 为 DistanceFactor，M 为 MorphDistanceFactor，A 为四个距离附加量。统一单位后，常规层数下的等价算法如下。</p>
+<pre><code class="language-text">m = clamp(requestedMin, 0, maxLevel - 3)    // 常规 maxLevel &gt;= 3
+R[m] = A[0]
+W[m] = M * R[m]
+for l = m+1 ... maxLevel
+    delta = P * F * 2^(l-1)
+    R[l] = R[l-1] + delta + A[l]           // A[4] 起按 0
+    W[l] = M * delta
+for l = m ... maxLevel
+    S[l] = R[l] - W[l]
+    CPU[l] = (R[l], W[l], R[l]^2)
+    VS[l]  = (S[l], 1/W[l], -S[l]/W[l], 1)
+</code></pre>
+<p><code>0x10386230–0x10386360</code> 取参数，<code>0x103863E4–0x103864D0</code> 写首层与后续层。首层始终取 A[0]。以后是<strong>绝对层号</strong>索引 A[l]。加距离只推远过渡带，不会按同样比例放宽它。DistanceType 为零另走 <code>0x103865A8</code> 起的倍增分支，不能套上述递推。移植时检查 m、W 必须有效，未启用层不要取倒数。历史帧中 m=1 的 L0 常量曾出现 Inf/NaN，未发现对应 L0 实例。</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>参数</th>
+<th style="text-align: right;">原生注册或初始值</th>
+<th style="text-align: right;">历史帧等效值</th>
+<th>如何使用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>DistanceFactor / MorphDistanceFactor</td>
+<td style="text-align: right;">1.74 / 0.18</td>
+<td style="text-align: right;">1.74 / 0.18</td>
+<td>只在同一单位体系下使用</td>
+</tr>
+<tr>
+<td>DistanceAddition</td>
+<td style="text-align: right;">6400 cm</td>
+<td style="text-align: right;">64 m</td>
+<td>最细可用层的 R</td>
+</tr>
+<tr>
+<td>LOD1DistanceAddition</td>
+<td style="text-align: right;">12800 cm</td>
+<td style="text-align: right;">m=0 时 108 m</td>
+<td>m=1 时跳过 A[1]，不能据此读出其值</td>
+</tr>
+<tr>
+<td>LOD2 / LOD3 DistanceAddition</td>
+<td style="text-align: right;">0 / 0</td>
+<td style="text-align: right;">0 / 0 可匹配</td>
+<td>更高层继续按增量翻倍</td>
+</tr>
+<tr>
+<td>MinLod</td>
+<td style="text-align: right;">由绑定变量提供</td>
+<td style="text-align: right;">0 或 1 两组</td>
+<td>H/L 文件名不能代替实际常量</td>
+</tr>
+</tbody>
+</table></div>
+<p>注册点 <code>0x1A631474 / 14DC / 153C / 159C / 15F8 / 1710 / 198C / 20DC</code>。两个浮点常量在 <code>0x029404D8</code> 和 <code>0x02940620</code>。外部 <code>AndroidDFMPerfGearSettings.json:1251–1308</code> 的六列，MinLod 全 0，A[0] 为 4000、4000、4000、6400、6400、6400，A[1] 为 3200、3200、3200、6400、10800、10800。只说明可配置组合，不据此识别旧帧设备档位。</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>LOD</th>
+<th>每格 / 每块边长</th>
+<th style="text-align: right;">m=0 的 Morph 起止，m</th>
+<th style="text-align: right;">m=1 的 Morph 起止，m</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>1 / 32 m</td>
+<td style="text-align: right;">52.48 → 64.00</td>
+<td style="text-align: right;">跳过</td>
+</tr>
+<tr>
+<td>1</td>
+<td>2 / 64 m</td>
+<td style="text-align: right;">217.66 → 227.68</td>
+<td style="text-align: right;">52.48 → 64.00</td>
+</tr>
+<tr>
+<td>2</td>
+<td>4 / 128 m</td>
+<td style="text-align: right;">319.00 → 339.04</td>
+<td style="text-align: right;">155.32 → 175.36</td>
+</tr>
+<tr>
+<td>3</td>
+<td>8 / 256 m</td>
+<td style="text-align: right;">521.67 → 561.76</td>
+<td style="text-align: right;">357.99 → 398.08</td>
+</tr>
+<tr>
+<td>4</td>
+<td>16 / 512 m</td>
+<td style="text-align: right;">927.02 → 1007.20</td>
+<td style="text-align: right;">763.34 → 843.52</td>
+</tr>
+<tr>
+<td>5</td>
+<td>32 / 1024 m</td>
+<td style="text-align: right;">1737.72 → 1898.08</td>
+<td style="text-align: right;">1574.04 → 1734.40</td>
+</tr>
+<tr>
+<td>6</td>
+<td>64 / 2048 m</td>
+<td style="text-align: right;">3359.12 → 3679.84</td>
+<td style="text-align: right;">3195.44 → 3516.16</td>
+</tr>
+<tr>
+<td>7</td>
+<td>128 / 4096 m</td>
+<td style="text-align: right;">6601.93 → 7243.36</td>
+<td style="text-align: right;">6438.25 → 7079.68</td>
+</tr>
+</tbody>
+</table></div>
+<p>将公式倒算到每帧的 <code>vu_h[240+l].yz</code>，按帧去重后 103 行有效参数全部落在 2 mm 容差内。这里的米数是<strong>顶点过渡区间与节点测试半径</strong>，非整圈可见距离。一个块只要最近点进入范围，远角就可能超过 R。</p>
+<h3>父块何时保留</h3>
+<pre><code class="language-text">Visit(node, l):
+    d = max(abs(cameraXY - node.worldCenterXY) - node.worldHalfXY, 0)
+    d2 = dot(d, d)
+    if d2 &gt;= R2[l]: return false
+    omit = 0
+    if l &gt; m and d2 &lt; R2[l-1]:
+        for q = 0 .. 3:
+            if child[q] exists and Visit(child[q], l-1):
+                omit |= 1 &lt;&lt; q
+    if omit != 15:
+        candidates.append(node, omit, l, initialFlags=0)
+    return true
+</code></pre>
+<p><code>0x1065491C–0x106549D0</code> 做二维矩形最近距、半径平方和最低层比较。中心按矩阵的 XY 对角项及平移变换，半长乘统一比例，未用相机 Z 计算常规半径。四个调用点 <code>0x10654A60 / 4A88 / 4AB8 / 4AE8</code> 合并 1、2、4、8，<code>0x10654AF8</code> 跳过掩码 15，<code>0x106549D8–0x10654A04</code> 写候选。返回 true 表示该区域已由本子树接管，即使子树根本身未提交。若被后续视锥剔除，父块也无需在视野外补画。</p>
+<p><strong>高空分支。</strong> <code>0x10652C8C–0x10652E00</code> 读 HighAltitude.Enable、HeightLow、HeightHigh、TopGap 和 MinLod。对相机高度做饱和插值，目标层约为 <code>maxLevel − clamp(TopGap,1,maxLevel)</code>，四舍五入。仅在目标比原最细层更粗时临时抬高，重建表并选块，随后恢复。数据段初值为 5000、30000、1。移植时建议按视图保存计算结果，避免共享可变全局值。抓帧未证明具体哪次由这条分支触发。</p>
+<p><strong>后续过滤。</strong> <code>0x10652B90–0x10652C28</code> 受 EnableViewFrustum 控制，对节点中心与半长测试。<code>0x10653110–0x10653184 / 0x10653B5C–0x10653BD8</code> 可见局部矩形包含、缓存及 AllowBeOccluded 分支。距离遍历、整块剔除、象限接管和三角形空洞是不同层次。后两者都在 VS 里折叠，不能把 PrimVisibilityBits 当作整棵树的 HZB 遮挡结果。</p>
+<p><strong>验证边界。</strong> 对 15 帧按上述方形满树独立重建，得到 1,231 个距离候选。实绘的 431 块全部在集合中，1,724 个象限的决策全部吻合。另 800 个只属于模型的候选，可能受真实树的稀疏性、视锥、裁剪区域、遮挡或驻留影响。没有把这 800 个都算成某一种剔除的收益。</p>
+<h2 id="s04">04　高度流送与物理图集</h2>
+<p><strong>两个读取入口给出同一个选择规则。</strong> <code>0x11AA2F80–0x11AA2FD8</code> 与 <code>0x106537F8–0x10653824 / 0x10653BC0</code> 比较节点 LOD 和内部阈值 <code>+0x328</code>。达到阈值就取组件 <code>+0x648</code> 的 CoarseHeightmapAsset。更细时把节点 <code>+0x5C/+0x60</code> 传入 <code>0x10651AC4</code>，该函数访问组件 <code>+0x708</code> 的 HeightmapAssets。对应的诊断字符串在 <code>0x036A9F28</code>，包含 LOD、X 和 Y。读取时使用节点 <code>+0x54</code> 的偏移和 <code>+0x74</code> 的长度。阈值语义和 SDK 的 HeightmapAssetCoarseLod 对应，具体地图的阈值未读出。</p>
+<p><strong>源数据带边，物理槽存有效区。</strong> <code>0x11AA3A60–0x11AA3BCC</code> 先分配 <code>(PatchSize+1)² × 4</code> 字节的临时区，读取根数据。另一段以有效宽高加 2 为循环输入，从内圈复制，并按 2、1、0、3 调换字节。类似内圈复制位于 <code>0x1A619B68</code>。这为有边界采样的源数据提供了依据。不能据此把所有磁盘块都硬编码成 35²，或把材质 VT 的 4 像素边框套到高度槽上。</p>
+<p><strong>驻留。</strong> 根节点 <code>+0x80</code> 会关联槽，见 <code>0x11AA3BBC–0x11AA3BC4</code>。接着在 <code>0x11AA3BCC–0x11AA3BF8</code> 中，根页写入位置由槽的 XY 加上节点 <code>+0x44</code> 处的二维偏移得到，写入尺寸来自 <code>+0x4C</code>。更新路径 <code>0x10653394–0x10653448</code> 对关联项做双向链表摘挂，比较任务计数，查看本节点、父节点和四个子节点的关联。能确认有邻层检查和重排，尚未证明每次都淘汰严格最久未用项。MaxFileLoadTaskCount 和 MaxRequestsOneFrame 的注册指针分别指向 <code>0x1F5ADAFC</code> 和 <code>0x1F5ADB04</code>，数据段初始整数为 2 和 1。后者在 <code>0x106537A4 / 0x10653AA0</code> 控制请求循环。它们不是测得的每帧上传页数。</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>对比项</th>
+<th>几何高度物理图</th>
+<th>材质 VT</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>读者</td>
+<td>VS，实例直接给出左上 texel 的归一化偏移</td>
+<td>PS，由地形位置和导数求页号</td>
+</tr>
+<tr>
+<td>历史图像</td>
+<td>1024²、B8G8R8A8_UNORM、1 mip、线性过滤</td>
+<td>两张 ASTC 4×4、4224² 或 5544²，另有页表</td>
+</tr>
+<tr>
+<td>页内布局</td>
+<td>本批有效网格 33×33，槽起点均为 33 的倍数</td>
+<td>256 有效像素，每边 4，步距 264</td>
+</tr>
+<tr>
+<td>容量含义</td>
+<td>每轴可排 31 个，理论 961 槽，单图 4 MiB</td>
+<td>每层 16² 或 21² 个槽位，双图约 34.03 或 58.62 MiB</td>
+</tr>
+<tr>
+<td>缺页影响</td>
+<td>顶点位置和共享边连续性</td>
+<td>纹理清晰度、法线和材质外观</td>
+</tr>
+</tbody>
+</table></div>
+<p>容量只按图像基础层和密排计算，不扣保留槽，也不含驱动对齐、表、临时资源。SDK 有备用 RT，<code>Mobile.DoubleBufferedHeightmap</code> 注册参数为 0。AndroidEngine.ini L275、277 写了 EnableLocalHeightmap=0、FlushBeforeUpdateRootHeightmap=1。它们不能解释成禁用 VS 采样，也不能直接按两张 4 MiB 统计每台设备。</p>
+<h3>建议的驻留与缺页处理</h3>
+<ol>
+<li>将几何页键定义为地图版本、LOD、节点坐标。Cook 的分区键负责找文件，物理槽编号仅在运行时分配。加载地图时同步保证根和一组粗页可画。</li>
+<li>视图更新先生成目标覆盖，再将未驻留项入队。保护当前绘制、正在传输、粗层兜底和仍被 GPU 使用的槽。按可见、距相机、邻接需要排序，合并重复请求。读取和上传分预算。</li>
+<li>页状态建议为 <code>Missing → Reading → Decoded → Uploading → Resident → Retiring</code>。请求携带 generation 与 map ID，回调对不上便丢弃。上传和可见性位都完成后才发布新表，旧槽在最后引用它的 GPU fence 通过后回收。</li>
+<li>缺页时可让<strong>细拓扑采驻留祖先的高度页</strong>。若祖先格距为 Sp，目标格距为 S，则 <code>A.zw=(parentTexel+(childXY-parentXY)/Sp)/atlasSize</code>，<code>B.z=S/Sp</code>，<code>B.y=1/S</code>。同一条共享边必须选择一致的采样源、插值方法和形变版本。若粗页不能准确表达洞，锁定必要细页或推迟几何切换。</li>
+<li>也可整组保留旧覆盖，等所需子块与相邻过渡层都就绪后再换。只有子树能接管时才关掉父象限。单纯让一个缺页块停在低 LOD 会让邻居提前进入细层，原距离公式就失去了无缝保证。若需要跨层回退，先检查相邻层差和过渡端点。</li>
+<li>本批 431 条实绘实例的 <code>B.z</code> 都等于 1。上述缺页回退是可实现的设计选项，未在这批帧里观察到比例小于 1 的实例。</li>
+</ol>
+<h2 id="s05">05　两套共享网格和实例格式</h2>
+<h3>网格为何要重复中心线</h3>
+<p>两条路径的输入都是单个 <code>R8G8B8A8_UNORM</code> 顶点属性，步长 4 字节，索引为 UINT32 TriangleList。样本中的两个索引段各有 6,144 项。按 X 外循环、Y 内循环，一个格子依次输出 <code>(00,11,10)</code> 与 <code>(00,01,11)</code>。位置的两字节是局部格点坐标，取值 0–32。</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>网格</th>
+<th style="text-align: right;">VB 中引用范围</th>
+<th style="text-align: right;">FirstIndex</th>
+<th>组织方式</th>
+<th>适用条件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>普通</td>
+<td style="text-align: right;">0–1155</td>
+<td style="text-align: right;">0</td>
+<td>4 × 17 × 17，中心线重复</td>
+<td>按整象限屏蔽</td>
+</tr>
+<tr>
+<td>可见位</td>
+<td style="text-align: right;">1156–7299</td>
+<td style="text-align: right;">6144</td>
+<td>2048 × 3，三个角点只属于一个三角形</td>
+<td>还需独立控制三角形</td>
+</tr>
+</tbody>
+</table></div>
+<p>若只做 33² 个共享顶点，象限边界的同一顶点既需要保留又需要收缩。普通路径沿 <code>x=16</code>、<code>y=16</code> 复制中线，四个象限各有自己的角点。可见位路径更进一步，把每个三角形的三个顶点完全拆开。这样关掉一个面时，另一个面不会被拖出长三角形。</p>
+<pre><code class="language-text">for x,y in [0..31] × [0..31]:
+    q = (x &gt;= 16) + 2*(y &gt;= 16)
+    for side in {0,1}:
+        t = 64*x + 2*y + side
+        for (gx,gy) in triangle[x,y,side]:
+            regularID = (gx + (q &amp; 1))*34 + gy + (q &gt;&gt; 1)
+            regularVB[regularID] = byte4(gx, gy, 0, q)
+            regularIB.append(regularID)
+            expandedVB.append(byte4(gx, gy, t &gt;&gt; 6, ((t &amp; 63) &lt;&lt; 2) | q))
+            expandedIB.append(1156 + 3*t + corner)
+</code></pre>
+<p>这里 <code>corner</code> 是上面顶点循环中的 0、1、2。两段 VB 依次放入同一缓冲，IB 同理。复核了 21 个 draw 的全部索引和顶点属性。按这套公式重建的普通顶点编号和展开索引均逐项吻合。普通模式固定引用 1,156 个不同顶点，带位图模式引用 6,144 个，实际顶点执行次数要另测。两种模式分批可以避免把所有地形都展开。</p>
+<h3>每实例 32 字节</h3>
+<p>CPU 选块时的候选记录占 24 字节。建批时另用 48 字节的临时记录，前 16 字节含节点指针与距离，后 32 字节对应下面的 A、B 两组参数。<code>0x10652B18</code> 设置步长 0x30，<code>0x10653304–0x10653368</code> 打包字段并写入临时记录。此时 A.zw 写入的是 <code>0x10652AF0</code> 准备的 (−1,−1) 占位值，实绘的槽偏移以最终绑定的常量为准。用整数位拷贝写入，禁止把 packed 数值直接转换成浮点数或做半精度压缩。</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>位置</th>
+<th>数据</th>
+<th>本批含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A.xy</td>
+<td>float2</td>
+<td>块的局部最小 XY</td>
+</tr>
+<tr>
+<td>A.zw</td>
+<td>float2</td>
+<td>高度槽第一个 texel 的起始偏移除以图尺寸，尚未加半像素</td>
+</tr>
+<tr>
+<td>asuint(B.x) 的高 16 位</td>
+<td>step</td>
+<td>局部格距，实测为 2^LOD，原生由节点边长除以基础格数得到</td>
+</tr>
+<tr>
+<td>B.x 位 12–15</td>
+<td>level</td>
+<td>距离表索引</td>
+</tr>
+<tr>
+<td>B.x 位 8–11</td>
+<td>mask</td>
+<td>四个已接管象限。低 8 位本批均 0，未推断其他用途</td>
+</tr>
+<tr>
+<td>B.y、B.z</td>
+<td>float、float</td>
+<td>1/step、页内格点到 texel 的比例</td>
+</tr>
+<tr>
+<td>asuint(B.w)</td>
+<td>bitBase</td>
+<td>该块在位图中的起始 bit。普通路径实测为 0xFFFFFFFF</td>
+</tr>
+</tbody>
+</table></div>
+<p>历史 Vulkan 版 <code>index = gl_InstanceIndex + vu_i[0].x</code>，<code>A=vu_h[40+2*index]</code>，<code>B=vu_h[41+2*index]</code>，Morph 表从 240 开始，250 个 float4 的布局留出 100 对实例和 10 个层槽。GLES #15839 L87–93 和 #21099 L84–90 则将两数组分开，A 在 <code>vc5_h[i]</code>，B 在 <code>vc5_h[96+i]</code>，Morph 在 <code>vc6_h[10]</code> 数组里。#3663 L96–107 还有独立参数版本。跨后端必须以反射为准。</p>
+<p><strong>容易读错的一帧。</strong> 攀升 <code>P2H@1125</code> 先画 5 个带洞块，FirstIndex=6144、FirstInstance=0，VS 的额外 BaseInstance 却是 <strong>49</strong>。后面的 <code>@1130</code> 画 49 个普通块，FirstIndex 和额外基址都是 0。两个 draw 共有 54 块。只盯 API 的 FirstInstance 会将前一个 draw 解成后一个 draw 的前五块。</p>
+<h3>可见性位和地形空洞</h3>
+<pre><code class="language-text">bytes = round(UNorm4 * 255)
+q = bytes.w &amp; 3
+t = 64*bytes.z + (bytes.w &gt;&gt; 2)
+hiddenByQuarter = ((packed &gt;&gt; (8+q)) &amp; 1) != 0
+hiddenByTriangle = false
+if useBits:
+    k = bitBase + t
+    hiddenByTriangle = ((bits[k&gt;&gt;5] &gt;&gt; (k&amp;31)) &amp; 1) == 0
+grid = (hiddenByQuarter || hiddenByTriangle) ? (0,0) : bytes.xy
+</code></pre>
+<p>历史 <code>fb386a1b500c</code> L76–105 读取 R32_UINT 的位，普通 <code>dabd2c19da1f</code> L73–88 只读象限。实际实现应将 useBits 做成编译变体或显式分支，将 k 的求值与位图读取都放在启用分支中，避免普通块访问哨兵索引。每块 2,048 bit，共 256 字节有效位。三角形的三个角点命中同一 bit 后，局部 XY 一起缩成块原点，面积为零。这里没有把它算成像素 discard。</p>
+<p>P2H 的位图视图有 11,780 字节。5 个实例的 bitBase 为 69632、88064、90112、10240、65536，各有 212、140、24、17、45 个零位。第三块的 24 个零位已被象限屏蔽，额外减少 <strong>414</strong> 个三角形。两种屏蔽必须取并集。该批位图与既有 <code>D:/shaders/visbits_pos2.json</code> 按 2,945 个小端 uint32 比较一致。</p>
+<p><strong>静态变体。</strong> GLES #15839 L126–147 将字节 Z 的高 3 位当分类，低 5 位和 W 高 6 位拼成 11 位三角形号。分类 0–5 才取位。HoleHybrid 关闭时按位折叠。开启且不可见时，六类分别产生 <code>(+1,+1)、(−1,−1)、(+1,0)、(−1,0)、(0,+1)、(0,−1)</code> 格偏移，象限掩码仍优先。其余分类跳过按位隐藏。不能将这一布局直接套到旧帧，也没有证据把这个偏移解释成爆炸弹坑的动态高度修改。</p>
+<h2 id="s06">06　顶点生成与接缝证明</h2>
+<p>以下是等价伪代码，省略雾、空气透视和非位置输出。使用历史 Vulkan 的采样通道。ViewXY 与局部 XY 在同一空间，LocalToWorld[0].x 在这批帧里为 100。R、S、W 在着色端按厘米准备。</p>
+<pre><code class="language-hlsl">float2 rawXY = A.xy + grid * step;
+float d = length(rawXY - ViewXY) * LocalToWorld[0].x;
+float alpha = saturate(d * Morph[level].y + Morph[level].z);
+float2 shifted = grid - 2.0 * frac(grid * 0.5) * alpha;
+float2 beforeClamp = A.xy + shifted * step;
+float2 xy = clamp(beforeClamp, LocalMin, LocalMax);
+float2 texel = (shifted - (beforeClamp - xy) * B.y) * B.z;
+float2 uv = A.zw + (texel + 0.5) * InvAtlasSize;
+float4 h = HeightNormal.SampleLevel(LinearClamp, uv, 0);
+float z = h.r * 510.0 + h.g * 1.9921875 - 256.0;
+float2 nxy = h.ba * 2.0 - 1.0;
+float3 n = float3(nxy, sqrt(saturate(1.0 - dot(nxy,nxy))));
+float3 translated = TransformLocalToWorld(float3(xy,z)) + PreViewTranslation;
+</code></pre>
+<p><strong>三个操作的区别。</strong></p>
+<ul>
+<li><code>2 × frac(grid / 2)</code> 逐轴得到奇偶位。偶数留在原处，奇数在过渡带向前一个偶数滑一格。先移动 XY，再采高度。例子中 <code>(5,6)</code> 在 α=0、0.5、1 时依次变成 <code>(5,6)、(4.5,6)、(4,6)</code>。</li>
+<li><code>clamp</code> 把补方后的树收回真实地图边界。<code>B.y=1/step</code> 时，修正后的 texel 等于 <code>(xy−A.xy)/step × B.z</code>。只夹位置而不修 UV，边缘会取到补齐区的数据。</li>
+<li>高度解码等价于 <code>(256 × R8 + G8 − 32768) / 128</code>。范围是局部 <code>[−256,255.9921875]</code>，不是固定米制范围。这批帧的 Z 比例为 100 cm，量化步长是 <strong>0.78125 cm，即约 7.81 mm</strong>。线性过滤在解码前对两个字节做相同加权，解码是仿射运算。要求非 sRGB、无损字节、显式 mip 0，禁止把几何页当颜色贴图处理。</li>
+</ul>
+<p>静态 GLES #15839 L154–158 和 #21099 L129–131 从 <strong>ZY</strong> 解高度，从 <strong>XW</strong> 解法线，还执行 <code>decoded × InvHeightScale + HeightBias</code>。必须区分内存中的 BGRA 排列、图像视图的逻辑分量和后端 swizzle。不要单靠格式名猜高字节。轴对齐、等比例的样本直接传法线到 TEXCOORD10，移植支持旋转或非均匀缩放时要统一法线空间。</p>
+<section id="morphDemo"><div class="flex"><b>边界格点如何对齐</b><select id="level" aria-label="过渡层级"></select><span id="readAlpha" class="mono"></span></div><div class="note">上排为初始细格点，下排为移动后的位置。橙色奇点向左收拢，绿色偶点保留。</div>
+<canvas id="curve" aria-label="格点折叠示意"></canvas>
+<input id="percent" aria-label="Morph 进度" type="range" min="0" max="100" value="65">
+<div class="flex"><button data-m="0">开始</button><button data-m="50">过渡一半</button><button data-m="100">完全折叠</button></div>
+<div id="alphaNote" class="note"></div></section>
+
+<h3>为什么 1.74 和 0.18 能一起消缝</h3>
+<p>设细块边长为 B，格距为 s，细层截止半径为 R。相邻粗象限没有被细块接管，说明最近点距相机至少为 R。它和细块的公共边因而满足 <strong>细层 α=1</strong>。细块所有奇数边点都折到偶点上，留下间距 2s 的点。还必须保证粗层在这个位置没有开始向更粗层滑动。</p>
+<p>细块被选中的条件是最近距离小于 R。整块任意点的距离至多为 <code>R + √2 × B</code>。按非零分支，下一层开始 Morph 的位置是 <code>R + (1−M) × F × B + A[next]</code>。只要附加项非负，且 <code>(1−M) × F ≥ √2</code>，就有 <strong>粗层 α=0</strong>。本例 <code>0.82 × 1.74 = 1.4268 &gt; 1.41421</code>。这是从代码和数据推导出的充分条件，不能据此声称开发者选参数时一定用了这个推导。</p>
+<p>最后，细层偶点必须和粗层对应点采到同样的高程。若粗图取独立模糊的 mip，只对齐 XY 仍会开裂。对齐还要求格点原点嵌套、相邻层最多差一级、切换原子化。父子两层的三角形保持同一对角线方向，并对折叠坐标重新取高度，才能在替换时对齐表面。</p>
+<p><strong>实测复核。</strong> 将 15 帧保留的象限边界按局部 16 m 子段配对，仅统计地图内、两侧都存在的异级边段。3,950 段全部相差一级。按半开区间沿边检查，5,054 次细层奇点 α=1，2,528 次粗层奇点 α=0。在抽取的全部块上按未 Morph 的局部整数格点匹配图集，界内 53,990 对跨层、14,237 对同层样本四字节全相同。有效边界外有 20 对不一致。统计含重复帧和父子重合区，未扣三角形洞，检验的是几何约束，不是所有像素或运动中的时序验证。</p>
+<h2 id="s07">07　材质、光照与反馈</h2>
+<h3>一次像素着色如何找到材质</h3>
+<p>用 <code>J3H@402</code> 的 PS <code>cd4cb8fa64a7</code> 举例。它和高度纹理使用不同的寻址体系。传入位置先减去地形原点，再分别点乘两条投影轴得到虚拟 UV。L104–138 用屏幕导数和各向异性限制算期望层级。L158–176 仅在期望层级为负时尝试间接表，条目 W 非零才替换页区原点、尺度和局部小数坐标。看到间接表绑定，不能假设每个片元都读了它。</p>
+<ol>
+<li>用虚拟页坐标、区域偏移和 clamped mip 求页表索引。J3H 绑定 <code>1024² R16_UINT</code> 的 11 级页表，以及 <code>8² RGBA16_UINT</code> 间接表。P2H 间接表为 16²，也有样本只绑定了 1² 的占位图。</li>
+<li>L192、201–214 解页表值。本例 <code>pu_u[3].x=1</code>，低 4 位给驻留 mip，随后 6 位给物理 X，剩余位给 Y。分量为 0 的另一个编码分支用 8 位。用<strong>实际驻留层</strong>修正页内 UV 和导数。</li>
+<li>L216–218 以同一组 UV 和梯度对两张物理纹理做 <code>textureGrad</code>。J3H 的 <code>asfloat(pu_u[3].yzw) × 5544 ≈ (256,4,264)</code>，不是仅凭 5544 能整除 264 猜的。按同样方式核对全部 21 次绑定，14 次是 4224²，7 次是 5544²。</li>
+<li>L225–238 取 <code>Physical0.w</code> 和 <code>Physical1.w</code> 作为两个细节法线分量，从 XY 重建正 Z。TEXCOORD10 提供地形大法线 N，<code>T=normalize(N.z,0,−N.x)</code>，<code>B=cross(N,T)</code>，再按材质参数调整强度并用 TBN 变到光照空间。第一层 RGB 进入主色，第二层 XYZ 参与多项材质运算，不据此给每个分量强行命名。</li>
+<li>L342 采地形光照纹理，L348 有指数解码，L423、604 的分支中可见反射捕获与平行光 PCF。J3H 的 D16 3072×1024 是方向阴影采样图像，本次渲染通道的深度附件为 D24_UNORM_S8_UINT。状态是 GreaterOrEqual 且写深度。</li>
+</ol>
+<pre><code class="language-text">residentScale = 1 / (1 &lt;&lt; (entry &amp; 15))
+tileXY        = ((entry &gt;&gt; 4) &amp; 63, entry &gt;&gt; 10)
+physicalUV    = (tileXY*264 + frac(pageXY*residentScale)*256 + 4) / physicalSize
+gradient      = pageGradient * residentScale * 256 / physicalSize
+</code></pre>
+<p>上述式子只还原 6 位分支。物理池可以在多个资源之间共享，双图容量不能直接算成地形独占增量。两层物理纹理的来源可能涉及预烘焙和运行时生成。仅凭本 draw 的页表查询，无法确定某一页从哪里产生。</p>
+<h3>写反馈及降级</h3>
+<p>历史 PS L193–195 将页 X、页 Y 左移 12、期望 mip+1 左移 24 与空间标记合并。L756–775 在 16×16 像素网格上再做阈值判断，通过才写 R32_UINT 的缓冲视图。J3H 1080×2376 对应 68×149 个单元，绑定范围 40,528 B。该帧早先发生的拷贝不等于新写入反馈的读回。</p>
+<p>在 UE 里优先复用 VT 系统完成按帧读回、压缩重复请求、保底粗页、上传和页表更新。需要自己实现时，先让缺页映射到有效祖先，在新页的两个物理层都可见后才更新映射，避免颜色与法线读到不同代。把几何页与材质页的请求数、命中率和上传字节分开计数。</p>
+<p><strong>低档路径。</strong> DefaultEngine.ini L504–505、573–574 打开 VT，Android 设备特性表却有 37 行同时指定 <code>Mobile.VirtualTextures=0 / CDLOD.UseVT=0 / RenderVTDetailLayerInMainPass=1</code>，GPU 特性表另有 3 行指定相反组合。组件也有 NoVT、DTA、LowRes、低质贴图及 WeightmapClipmap 字段。现有证据支持保留非 VT 材质路径，未确认所有字段会在同一设备一起启用。落地可以直接复用几何，替换为宏观颜色、权重图与少量平铺细节层，关闭页表查询和反馈写出。</p>
+<p><strong>同版交叉检查。</strong> 1.201.37119.49 的 GLES 归档中，30 条已配对 PSO 带 CDLOD 顶点特征，其中 12 条带 VT 反馈，10 条同时有方向 PCF。例子为 PSO 1382 的 VS 15839 与 PS 6544。LE2110 的同版 Vulkan 缓存中，第二局 <code>g2:r952</code> 引用 VS <code>g2:r1304</code>，第 148 条读取高度图。第三局 <code>g3:r1648</code> 引用 VS <code>g3:r1654</code>，第 99 条读取可见位、第 208 条读取高度图，均有到 gl_Position 的数据路径。批号内编号只在该批有效。缓存证明程序存在，无法证明该次实绘、三角形数量或耗时。</p>
+<h2 id="s08">08　可变地形、洞和玩法一致性</h2>
+<p>三个层次需要分开管理。<strong>ClipRect</strong> 可以按包围范围跳过整块。<strong>可见位</strong> 控制已有地形三角形是否存在。<strong>形变</strong> 改变高程与法线，会影响相邻页、阴影、碰撞等系统。</p>
+<p>SDK L824–828 暴露 <code>UCDLODComponent::AddDeformations(TArray&lt;FVector4&gt;)</code>。脚本入口 <code>0x1A69A87C</code> 在 <code>0x1A69A8E8</code> 调到 <code>0x1A615B8C</code>。组件有 DeformationPhysicalTexture、DeformationCenterPositionAndRadiusScale。原生 <code>CDLODDeformation.usf</code> 注册了 Copy、HeightmapModifyWithDeformationMap、NormalmapModify 三类计算程序，对应 <code>0x1A631440 / 0x1A6338A8 / 0x1A633938</code>。本库 <code>render pass FCDLODDeformation</code> 的匹配程序数为 0。另在 <code>0x1A61FA84</code> 看到二维半径和节点范围的相交测试及四子递归，<code>0x1A61B0F8 → 0x1A61BD8C</code> 有高度产生的三角面法线累加、归一化与字节量化。尚未追踪到从玩法调用到 GPU dispatch 的完整时序。</p>
+<p><strong>若项目需要弹坑，建议这样接入。</strong></p>
+<ul>
+<li>定义自己的形变记录，带唯一 ID、局部中心、半径、强度和版本。不能把建议的字段顺序当作 DFM 四浮点参数的语义。服务器或玩法高度场保留权威形变，视觉图集只是缓存。</li>
+<li>对受影响的叶页及邻接带标脏，先更新高程，再用一圈相邻样本重算法线。用同一全局坐标同步祖先采样点，保留接缝规则。被换出的页再次载入时按版本重放修改。</li>
+<li>CPU 和 GPU 更新二选一或按能力切换。GPU 路径可用临时纹理避免同一 dispatch 跨线程读写冲突，高度写入与法线读取之间，以及法线完成与绘制之间要有资源依赖。边界双写要统一版本。包围盒、阴影缓存、相关材质 VT 页按需要失效。</li>
+<li>真正要挖通洞时独立修改洞位和碰撞，洞口周围强制保留足够细的区域。不能用一个粗层三角形去逼近狭窄入口而不处理玩法可达性。射线、脚底、车辆、导航以及遮挡分别验收。</li>
+</ul>
+<h2 id="s09">09　移植到 UE 5.5 的实现顺序</h2>
+<p>以下为建议实现。当前 GR 版本从 <code>UE5EA/Engine/Build/Build.version</code> 读取，为 5.5.4、CL 1374017、<code>++GR+DevTest</code>。这里没有修改工程，也没有将 DFM 原生地址解释成 GR 的源码函数。</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>工作项</th>
+<th>建议实现</th>
+<th>可以对照的现有位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>编辑器构建器</td>
+<td>读取原始地形、洞与层权重，生成版本化的树、粗数据、分区高度页与可见位。记录源哈希、字节序、压缩方式、Bounds 和邻居</td>
+<td><code>Runtime/Landscape/Private/LandscapeRender.cpp:3606,3768</code> 的共享缓冲组织</td>
+</tr>
+<tr>
+<td>运行组件</td>
+<td>单独的 UPrimitiveComponent 持有资产，创建 SceneProxy。游戏线程只交换不可变数据快照。碰撞、物理材质和草仍引用权威数据</td>
+<td>同文件 L2719、2875 的静态及动态绘制入口</td>
+</tr>
+<tr>
+<td>选块与缓存</td>
+<td>每视图保存相机、范围、候选与实例。共享只读树，物理槽按场景管理。异步任务返回节点 ID 与版本，渲染线程发布资源</td>
+<td><code>Plugins/Experimental/VirtualHeightfieldMesh/Source/VirtualHeightfieldMesh/Private/VirtualHeightfieldMeshSceneProxy.cpp:980,1147–1197</code> 可参考生命周期。它另有间接绘制路径</td>
+</tr>
+<tr>
+<td>Vertex Factory</td>
+<td>共享两个 VB/IB 段、绑定高度 SRV、实例、Morph 常量和可选位图。求位置的公共函数供 Base、Depth、Shadow 和需要的速度通道复用</td>
+<td><code>LandscapeRender.cpp:4069</code>，<code>Engine/Shaders/Private/LandscapeVertexFactory.ush:346,765</code></td>
+</tr>
+<tr>
+<td>绘制批次</td>
+<td>按视图、材质、网格类型、纹理集、实例上限分桶。每桶设置 FirstIndex、NumPrimitives=2048、NumInstances=N、正确的顶点范围与实例基址</td>
+<td><code>Runtime/Engine/Public/MeshBatch.h:245–250</code></td>
+</tr>
+<tr>
+<td>材质流送</td>
+<td>通过标准 VT 采样和反馈接口对接，单独 Cook NoVT 变体。复核项目的移动端反馈缓冲布局</td>
+<td><code>Runtime/Renderer/Private/VT/VirtualTextureSystem.cpp:1423,2188</code> 及 <code>VirtualTextureFeedback.cpp:297,334</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>上表中 <code>Runtime/</code> 相对于 <code>UE5EA/Engine/Source/</code>，<code>Plugins/</code> 相对于 <code>UE5EA/Engine/</code>。以下是线程与批次调度建议。</p>
+<pre><code class="language-text">Cook    BuildTree → BakeSharedSamples → PackCoarseAndRegions → ValidateBorders
+加载    ParseHeader → AllocateAtlas → PinCoarsePages → CreateSharedGeometry
+每视图  BuildRanges → Visit → VisibleCandidates → QueueMissingPages
+渲染    FinishUploads → ResolveCoverage → BuildBatches → SubmitMeshElements
+帧末    RetireAfterFence → ConsumeOlderVTFeedback → CollectCounters
+</code></pre>
+<ul>
+<li><strong>批次容量。</strong> 将上限取为后端反射容量与项目动态 UBO 预算的较小值。普通和洞块使用同一张实例表时，第二桶显式传入起始槽。不要重复叠加硬件 FirstInstance。大地图按页表与材质分批，溢出必须切批。多视图不可共用临时写缓冲。</li>
+<li><strong>过渡一致性。</strong> 阴影可以有独立的可见范围，但在与主视图重合区应沿用主相机的几何 Morph 基准。若使用速度缓冲，保留上帧视点、层表和形变版本，处理换层与瞬移的历史失效。</li>
+<li><strong>浮点和世界原点。</strong> 整数格点做索引，局部 XY 和过渡参数用足够的精度，最后才转到相机相对坐标。非均匀缩放时，CPU 和 VS 都要按两轴转换后的世界距离计算。若允许旋转，先把相机变换到地形局部坐标，再计算与同轴矩形的距离。</li>
+<li><strong>先跑最小闭环。</strong> 第一阶段只做常驻高度、普通网格和 LOD 着色，和原 Landscape 对位。第二阶段加入位图、分区流送、缺页测试。第三阶段接 VT、NoVT、烘焙光照和阴影，最后接动态形变。渲染替换时确保旧地形渲染代理不再重复提交，同时保留需要的碰撞。</li>
+</ul>
+<h3>验收条件与性能计数</h3>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>实验</th>
+<th>通过条件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>棋盘、斜坡、尖峰，沿阈值往返移动</td>
+<td>不重复覆盖、不漏象限。异级边上细点完全合并，粗点仍在原位。父子共点高程一致</td>
+</tr>
+<tr>
+<td>非二次幂边界、地图角落、世界原点变化</td>
+<td>位置和 UV 同时夹紧，最后一行不串页。已知高度 0 的整数码 0x8000 能正确解码</td>
+</tr>
+<tr>
+<td>入口跨象限和跨页、位号 31/32/2047</td>
+<td>不出现拉丝或堵洞。验证两种顶点编码分别匹配自己的 Shader</td>
+</tr>
+<tr>
+<td>限制 I/O、快速转身、传送、图集满和地图卸载</td>
+<td>缺页时有合法覆盖，已回收槽不会被旧任务覆盖。下帧未就绪不提前撤销父块</td>
+</tr>
+<tr>
+<td>反射、阴影、分屏、动态地形</td>
+<td>同一世界点在相关通道高度一致。弹坑跨区后重新载入不消失</td>
+</tr>
+<tr>
+<td>档位与画质</td>
+<td>单独记录 MinLod、距离表、VT 开关、实际 PSO 和页池尺寸，不由画质名反推</td>
+</tr>
+<tr>
+<td>性能</td>
+<td>同一路径分别采 CPU 遍历与建批、请求队列长度、上传字节、退化三角形、VS 调用、PS 覆盖、VT 命中与 GPU 时间。比较固定视点、匀速、瞬移三种负载</td>
+</tr>
+</tbody>
+</table></div>
+<p>只看 draw 数容易误判。15 帧共提交 882,688 个三角形，198 个象限先排除 101,376 个。带可见位的 34 块里有 3,682 个零位，扣重后再排除 3,408 个，剩 777,904 个，仍包含 Morph 和边界退化。降低 CPU 提交、减少 VS 执行、减少像素着色是三项不同的优化。</p>
+<h2 id="s10">10　样本、复查与尚未确认的部分</h2>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>地图和机位</th>
+<th>高画质文件中的 EID</th>
+<th style="text-align: right;">普通块 + 位图块</th>
+<th>L0 到 L6 的实例数</th>
+<th style="text-align: right;">距离模型候选</th>
+<th style="text-align: right;">VT 边长</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>烬区 1</td>
+<td>161</td>
+<td style="text-align: right;">21 + 0</td>
+<td>0 / 5 / 5 / 6 / 4 / 1 / 0</td>
+<td style="text-align: right;">48</td>
+<td style="text-align: right;">4224</td>
+</tr>
+<tr>
+<td>烬区 2</td>
+<td>210</td>
+<td style="text-align: right;">19 + 0</td>
+<td>0 / 5 / 7 / 2 / 5 / 0 / 0</td>
+<td style="text-align: right;">48</td>
+<td style="text-align: right;">4224</td>
+</tr>
+<tr>
+<td>烬区 3</td>
+<td>402</td>
+<td style="text-align: right;">47 + 0</td>
+<td>9 / 16 / 9 / 8 / 5 / 0 / 0</td>
+<td style="text-align: right;">133</td>
+<td style="text-align: right;">5544</td>
+</tr>
+<tr>
+<td>烬区 4</td>
+<td>204</td>
+<td style="text-align: right;">15 + 0</td>
+<td>0 / 4 / 3 / 4 / 4 / 0 / 0</td>
+<td style="text-align: right;">43</td>
+<td style="text-align: right;">4224</td>
+</tr>
+<tr>
+<td>攀升 1</td>
+<td>1101、1106</td>
+<td style="text-align: right;">23 + 4</td>
+<td>0 / 4 / 4 / 8 / 2 / 6 / 1</td>
+<td style="text-align: right;">57</td>
+<td style="text-align: right;">4224</td>
+</tr>
+<tr>
+<td>攀升 2</td>
+<td>1125、1130</td>
+<td style="text-align: right;">49 + 5</td>
+<td>9 / 17 / 10 / 8 / 5 / 5 / 0</td>
+<td style="text-align: right;">147</td>
+<td style="text-align: right;">5544</td>
+</tr>
+<tr>
+<td>攀升 3</td>
+<td>727</td>
+<td style="text-align: right;">32 + 0</td>
+<td>9 / 11 / 2 / 1 / 5 / 4 / 0</td>
+<td style="text-align: right;">147</td>
+<td style="text-align: right;">5544</td>
+</tr>
+<tr>
+<td>攀升 4</td>
+<td>374、379</td>
+<td style="text-align: right;">16 + 8</td>
+<td>0 / 5 / 3 / 6 / 4 / 5 / 1</td>
+<td style="text-align: right;">59</td>
+<td style="text-align: right;">4224</td>
+</tr>
+</tbody>
+</table></div>
+<p>H/L 来自文件命名。15 帧覆盖 8 个机位，统计按帧累计。配对相机的 XY 仅烬区 4 的 Y 有约 0.06 mm 差异。七组有配对的机位中，解析出的实例位置、层、掩码、页起点和洞位数据均相同，不能从文件名推出地形质量差异。J3L 原始文件损坏，未计入。21 次绘制包括 15 次普通和 6 次带可见位，普通 397 块，带位图 34 块。归档中部分低画质 EID 来自提交顺序推算，CSV 同时给出原始命令 chunk。</p>
+<p><strong>对旧报告的修正。</strong> 早期烬区报告正确识别了单 draw、紧凑顶点、高度纹理与 VT，但将边界修正解释成主要 Morph，把细节法线归到第二张物理图 XY，并低估了本帧世界空间高度量化步长。重新对照整个程序、图像格式、矩阵和实例后，分别应为奇数点折叠、两层的 W，以及约 7.81 mm。旧文保留作为历史记录。</p>
+<h3>证据定位</h3>
+<ul>
+<li><strong>静态版</strong> 在 <code>F:/dfm-re-kit.tar/dfm-re-kit/</code>。镜像 <code>binaries/1.201.37119.49/libUE4.fix.so</code>，SDK 在 <code>resources/andueprober/dfm-1.201.37119.49/SDK/Packages/</code>。对照 <code>Landscape.hpp:232–241,782–828</code>、<code>Engine.hpp:40795–40813</code>、<code>GPResource.hpp:834–845</code>。原生地址可用下方命令复核。</li>
+<li><strong>帧库</strong> 在 <code>F:/dfm-workspace/</code>。<a href="file:///F:/dfm-workspace/reports/Frame-Inventory-20261228.tsv">清单</a> · <a href="file:///F:/dfm-workspace/reports/Frame-Events-20261228.tsv">命令与实例数</a> · <a href="file:///F:/dfm-workspace/reports/Frame-Programs-20261228.tsv">模块摘要</a> · <a href="file:///F:/dfm-workspace/derived/frames/84592cc84f2b958f9a18382b99bbbb9e1fb199485105bbac044d9290fe00e8ab/shaders/">Shader 目录</a>。本次重点是 <code>dabd2c19da1f.glsl</code> L73–123、<code>fb386a1b500c.glsl</code> L76–140、<code>cd4cb8fa64a7.glsl</code> L65–74、104–238、283–348、756–775，文件名按哈希前缀查。</li>
+<li><strong>补充材料</strong> 见 <a href="file:///F:/dfm-workspace/reports/Study-20261228.md">材质 PSO</a>、<a href="file:///F:/dfm-workspace/reports/Terrain-VT-20261226.md">地形 VT 和设备分支</a>、<a href="file:///F:/dfm-workspace/reports/Shader-Techniques-20261228.md">历史帧技术分析</a>、<a href="file:///F:/dfm-workspace/reports/Shader-Delta-234-20261229.md">手机缓存分批记录</a>。库中报告的旧待核验项以本次直接读取的范围为限。</li>
+<li><strong>本次实测方法</strong> 用 RenderDoc 1.46 的 StructuredFile 读取原始 RDC，逐文件对照清单 SHA-256，由缓冲绑定、内存起点、首个队列提交前的 coherent 写入和动态偏移重组 VB、IB、UBO 与可见位。高度读取初始图像。抓帧 GPU 为移动端，本机独立回放因缺少 <code>VK_EXT_fragment_density_map</code> 未能运行。统计来自捕获命令、内存和公式复算，不含新 GPU 计时或画面无裂缝的实机证明。</li>
+<li><strong>本地复算</strong> 在 <code>D:/GR_DevTest/.planning/2026-12-29-dfm-cdlod/</code>。提取入口 <code>grab.py</code> 使用 RenderDoc 内嵌解释器。<code>verify.py</code> 重建距离候选并核对每个实例、页和格点，<code>seam.py</code> 核对异级边。CSV 中 <code>min_x</code>、<code>min_y</code> 是局部最小点，<code>tx</code>、<code>ty</code> 是高度槽 texel，<code>tri_zero</code> 是位图零位数，<code>extra_zero</code> 是排除与象限掩码重复的部分后额外隐藏的面数。</li>
+</ul>
+<pre><code class="language-powershell">$env:Path = 'C:\Python314;' + $env:Path
+$x = 'F:\dfm-workspace\dfm.cmd'
+&amp; $x native 0x1038619C --only asm --offset 146 --limit 62 --no-cache
+&amp; $x native 0x106548FC --only asm --limit 140 --no-cache
+&amp; $x native 0x106548FC --only callers --no-cache
+&amp; $x packs show 15839 --only code --start 122 --limit 40
+&amp; $x packs show 21099 --only code --start 118 --limit 16
+&amp; $x frames event --frame J3H --eid 402
+&amp; $x frames event --frame P2H --eid 1125
+&amp; $x frames verify
+</code></pre>
+<p><strong>还缺什么才能完全对上游戏。</strong> 需要同一构建、同一相机轨迹的连续帧、最终 CVar 与节点请求和命中日志，以及对应地图的树头和高度分区样本。现有 AssetRegistry 状态为 pending。尚未确认确切 Cook 字段全集、文件压缩、淘汰顺序、缺页的最终替换策略、每个材质资源的来源、动态形变真实派发顺序和各机型耗时。本文给出的复现方案覆盖这些接口，具体选择标为工程建议。</p></main></div>
+<script>
+const data={"J1H":{"view":[1103.563720703125,-909.82080078125],"width":2016,"level":1,"top":6,"draws":[{"eid":161,"base":0,"hole":false,"patches":[[1072,-944,1,0,924,825,-1,[]],[1008,-944,1,0,924,792,-1,[]],[1072,-1008,1,0,924,396,-1,[]],[1008,-1008,1,0,924,429,-1,[]],[1136,-1008,1,0,990,891,-1,[]],[1136,-1008,2,5,990,693,-1,[]],[880,-1008,2,0,924,198,-1,[]],[1008,-1136,2,0,990,792,-1,[]],[1136,-1136,2,0,891,990,-1,[]],[752,-1008,3,10,990,594,-1,[]],[880,-1136,2,0,924,264,-1,[]],[1008,-1264,3,12,891,594,-1,[]],[752,-1264,3,8,990,561,-1,[]],[1264,-1264,3,0,957,825,-1,[]],[1008,-1520,3,0,957,858,-1,[]],[496,-1520,4,14,990,363,-1,[]],[752,-1520,3,0,957,693,-1,[]],[1520,-1520,4,0,957,627,-1,[]],[-16,-2032,5,14,990,297,-1,[]],[1008,-2032,4,0,957,528,-1,[]],[496,-2032,4,0,957,495,-1,[]]],"size":4224}],"candidates":48},"J1L":{"view":[1103.563720703125,-909.82080078125],"width":2016,"level":1,"top":6,"draws":[{"eid":161,"base":0,"hole":false,"patches":[[1072,-944,1,0,924,825,-1,[]],[1008,-944,1,0,924,792,-1,[]],[1072,-1008,1,0,924,396,-1,[]],[1008,-1008,1,0,924,429,-1,[]],[1136,-1008,1,0,990,891,-1,[]],[1136,-1008,2,5,990,693,-1,[]],[880,-1008,2,0,924,198,-1,[]],[1008,-1136,2,0,990,792,-1,[]],[1136,-1136,2,0,891,990,-1,[]],[752,-1008,3,10,990,594,-1,[]],[880,-1136,2,0,924,264,-1,[]],[1008,-1264,3,12,891,594,-1,[]],[752,-1264,3,8,990,561,-1,[]],[1264,-1264,3,0,957,825,-1,[]],[1008,-1520,3,0,957,858,-1,[]],[496,-1520,4,14,990,363,-1,[]],[752,-1520,3,0,957,693,-1,[]],[1520,-1520,4,0,957,627,-1,[]],[-16,-2032,5,14,990,297,-1,[]],[1008,-2032,4,0,957,528,-1,[]],[496,-2032,4,0,957,495,-1,[]]],"size":4224}],"candidates":48},"J2H":{"view":[1099.55224609375,-987.8577270507812],"width":2016,"level":1,"top":6,"draws":[{"eid":210,"base":0,"hole":false,"patches":[[1072,-1008,1,0,924,396,-1,[]],[1072,-1072,1,0,924,693,-1,[]],[1136,-1008,1,0,990,891,-1,[]],[1136,-1072,1,0,990,924,-1,[]],[1008,-1136,2,12,990,792,-1,[]],[1136,-944,1,0,924,957,-1,[]],[1136,-1008,2,5,990,693,-1,[]],[1136,-1136,2,4,891,990,-1,[]],[1136,-880,2,0,990,825,-1,[]],[1264,-1008,2,0,990,66,-1,[]],[1136,-1264,2,0,990,0,-1,[]],[1264,-1136,2,0,957,990,-1,[]],[1264,-1008,3,1,957,924,-1,[]],[1264,-1264,3,4,957,825,-1,[]],[1520,-1008,4,0,957,594,-1,[]],[1520,-1520,4,0,957,627,-1,[]],[1008,-496,4,0,990,495,-1,[]],[1008,-2032,4,0,957,528,-1,[]],[1520,-2032,4,0,957,561,-1,[]]],"size":4224}],"candidates":48},"J2L":{"view":[1099.55224609375,-987.8577270507812],"width":2016,"level":1,"top":6,"draws":[{"eid":210,"base":0,"hole":false,"patches":[[1072,-1008,1,0,924,396,-1,[]],[1072,-1072,1,0,924,693,-1,[]],[1136,-1008,1,0,990,891,-1,[]],[1136,-1072,1,0,990,924,-1,[]],[1008,-1136,2,12,990,792,-1,[]],[1136,-944,1,0,924,957,-1,[]],[1136,-1008,2,5,990,693,-1,[]],[1136,-1136,2,4,891,990,-1,[]],[1136,-880,2,0,990,825,-1,[]],[1264,-1008,2,0,990,66,-1,[]],[1136,-1264,2,0,990,0,-1,[]],[1264,-1136,2,0,957,990,-1,[]],[1264,-1008,3,1,957,924,-1,[]],[1264,-1264,3,4,957,825,-1,[]],[1520,-1008,4,0,957,594,-1,[]],[1520,-1520,4,0,957,627,-1,[]],[1008,-496,4,0,990,495,-1,[]],[1008,-2032,4,0,957,528,-1,[]],[1520,-2032,4,0,957,561,-1,[]]],"size":4224}],"candidates":48},"J3H":{"view":[991.3895263671875,-974.0306396484375],"width":2016,"level":0,"top":6,"draws":[{"eid":402,"base":0,"hole":false,"patches":[[976,-976,0,0,990,759,-1,[]],[976,-1008,0,0,990,825,-1,[]],[1008,-976,0,0,990,726,-1,[]],[1008,-1008,0,0,990,891,-1,[]],[976,-1040,0,0,924,924,-1,[]],[1008,-1040,0,0,792,231,-1,[]],[1040,-976,0,0,792,462,-1,[]],[1040,-1008,0,0,825,33,-1,[]],[944,-1072,1,12,924,330,-1,[]],[1040,-1040,0,0,825,528,-1,[]],[1008,-1072,1,12,990,627,-1,[]],[1072,-1008,1,0,990,495,-1,[]],[1072,-944,1,0,990,330,-1,[]],[1072,-1072,1,0,990,0,-1,[]],[944,-1136,1,0,924,462,-1,[]],[1008,-1136,1,0,990,66,-1,[]],[1072,-1136,1,0,990,561,-1,[]],[1136,-1008,1,0,990,660,-1,[]],[1136,-944,1,0,990,528,-1,[]],[1136,-1072,1,0,990,693,-1,[]],[1136,-1136,1,0,990,198,-1,[]],[1072,-1200,1,0,990,462,-1,[]],[1136,-1136,2,13,957,990,-1,[]],[880,-1264,2,14,891,660,-1,[]],[1008,-1264,2,13,957,858,-1,[]],[1200,-1008,1,0,990,594,-1,[]],[1200,-1072,1,0,759,924,-1,[]],[1136,-1200,1,0,759,792,-1,[]],[1136,-1264,2,4,957,924,-1,[]],[1264,-1008,2,0,957,759,-1,[]],[1264,-1136,2,0,957,957,-1,[]],[1008,-1392,2,0,891,264,-1,[]],[1264,-1264,2,0,759,66,-1,[]],[1136,-1392,2,0,495,759,-1,[]],[1264,-1008,3,5,957,660,-1,[]],[1264,-1264,3,5,957,561,-1,[]],[752,-1520,3,12,858,990,-1,[]],[1008,-1520,3,12,957,627,-1,[]],[1264,-1520,3,0,957,495,-1,[]],[1520,-1008,3,0,957,462,-1,[]],[1520,-1264,3,0,957,693,-1,[]],[1008,-1776,3,0,429,693,-1,[]],[1520,-1008,4,1,957,396,-1,[]],[1520,-1520,4,4,957,264,-1,[]],[496,-2032,4,8,858,825,-1,[]],[1008,-2032,4,4,957,330,-1,[]],[1520,-2032,4,0,957,429,-1,[]]],"size":5544}],"candidates":133},"J4H":{"view":[935.1715698242188,-948.1367797851562],"width":2016,"level":1,"top":6,"draws":[{"eid":204,"base":0,"hole":false,"patches":[[880,-1008,1,0,594,165,-1,[]],[880,-944,1,0,594,132,-1,[]],[816,-1008,1,0,561,990,-1,[]],[816,-944,1,0,594,99,-1,[]],[752,-1008,2,10,924,165,-1,[]],[880,-880,2,0,891,594,-1,[]],[752,-880,2,0,891,627,-1,[]],[496,-1008,3,0,858,924,-1,[]],[752,-752,3,0,990,495,-1,[]],[496,-1264,3,0,891,330,-1,[]],[496,-752,3,0,891,429,-1,[]],[-16,-1008,4,0,990,396,-1,[]],[496,-496,4,0,990,297,-1,[]],[-16,-1520,4,0,990,429,-1,[]],[-16,-496,4,0,858,792,-1,[]]],"size":4224}],"candidates":43},"J4L":{"view":[935.1715698242188,-948.13671875],"width":2016,"level":1,"top":6,"draws":[{"eid":220,"base":0,"hole":false,"patches":[[880,-1008,1,0,594,165,-1,[]],[880,-944,1,0,594,132,-1,[]],[816,-1008,1,0,561,990,-1,[]],[816,-944,1,0,594,99,-1,[]],[752,-1008,2,10,924,165,-1,[]],[880,-880,2,0,891,594,-1,[]],[752,-880,2,0,891,627,-1,[]],[496,-1008,3,0,858,924,-1,[]],[752,-752,3,0,990,495,-1,[]],[496,-1264,3,0,891,330,-1,[]],[496,-752,3,0,891,429,-1,[]],[-16,-1008,4,0,990,396,-1,[]],[496,-496,4,0,990,297,-1,[]],[-16,-1520,4,0,990,429,-1,[]],[-16,-496,4,0,858,792,-1,[]]],"size":4224}],"candidates":43},"P1H":{"view":[1939.823486328125,-1683.6478271484375],"width":4032,"level":1,"top":7,"draws":[{"eid":1101,"base":23,"hole":true,"patches":[[1888,-1888,2,0,858,99,83968,[1662,1822,1823,1886,1887]],[2016,-2016,3,4,792,825,92160,[1090,1091,1154,1155]],[1504,-2528,4,12,957,495,12288,[2004,2005]],[2016,-2528,4,4,759,363,67584,[19,84,149,150,330]]],"size":4224},{"eid":1106,"base":0,"hole":false,"patches":[[1888,-1696,1,0,594,330,-1,[]],[1952,-1696,1,0,627,132,-1,[]],[1888,-1760,1,0,594,264,-1,[]],[1952,-1760,1,0,627,99,-1,[]],[2016,-1760,2,0,858,264,-1,[]],[1760,-1888,2,0,858,132,-1,[]],[2016,-1888,2,0,990,693,-1,[]],[2016,-1760,3,5,990,0,-1,[]],[1760,-2016,3,12,990,99,-1,[]],[2272,-1760,3,0,990,132,-1,[]],[1760,-2272,3,0,957,957,-1,[]],[2272,-2016,3,0,792,0,-1,[]],[2016,-2272,3,0,957,990,-1,[]],[1504,-2272,3,0,792,726,-1,[]],[2528,-2016,4,0,957,594,-1,[]],[992,-3040,5,12,957,363,-1,[]],[2528,-2528,4,0,957,726,-1,[]],[2016,-3040,5,12,726,693,-1,[]],[3040,-2016,5,0,957,0,-1,[]],[2016,-4064,6,13,726,594,-1,[]],[3040,-3040,5,0,957,231,-1,[]],[992,-4064,5,0,957,462,-1,[]],[2016,-4064,5,0,957,396,-1,[]]],"size":4224}],"candidates":57},"P1L":{"view":[1939.823486328125,-1683.6478271484375],"width":4032,"level":1,"top":7,"draws":[{"eid":959,"base":23,"hole":true,"patches":[[1888,-1888,2,0,858,99,83968,[1662,1822,1823,1886,1887]],[2016,-2016,3,4,792,825,92160,[1090,1091,1154,1155]],[1504,-2528,4,12,957,495,12288,[2004,2005]],[2016,-2528,4,4,759,363,67584,[19,84,149,150,330]]],"size":4224},{"eid":964,"base":0,"hole":false,"patches":[[1888,-1696,1,0,594,330,-1,[]],[1952,-1696,1,0,627,132,-1,[]],[1888,-1760,1,0,594,264,-1,[]],[1952,-1760,1,0,627,99,-1,[]],[2016,-1760,2,0,858,264,-1,[]],[1760,-1888,2,0,858,132,-1,[]],[2016,-1888,2,0,990,693,-1,[]],[2016,-1760,3,5,990,0,-1,[]],[1760,-2016,3,12,990,99,-1,[]],[2272,-1760,3,0,990,132,-1,[]],[1760,-2272,3,0,957,957,-1,[]],[2272,-2016,3,0,792,0,-1,[]],[2016,-2272,3,0,957,990,-1,[]],[1504,-2272,3,0,792,726,-1,[]],[2528,-2016,4,0,957,594,-1,[]],[992,-3040,5,12,957,363,-1,[]],[2528,-2528,4,0,957,726,-1,[]],[2016,-3040,5,12,726,693,-1,[]],[3040,-2016,5,0,957,0,-1,[]],[2016,-4064,6,13,726,594,-1,[]],[3040,-3040,5,0,957,231,-1,[]],[992,-4064,5,0,957,462,-1,[]],[2016,-4064,5,0,957,396,-1,[]]],"size":4224}],"candidates":57},"P2H":{"view":[2005.4464111328125,-1829.364501953125],"width":4032,"level":0,"top":7,"draws":[{"eid":1125,"base":49,"hole":true,"patches":[[1984,-1856,0,0,132,693,69632,[62,63,126,127,190,191,250,251,252,253,254,255,314,315,316,317,318,319,378,379,380,381,382,383,442,443,444,445,446,447,506,507,508,509,510,511,570,571,572,573,574,575,634,635,636,637,638,639,698,699,700,701,702,703,762,763,764,765,766,767,826,827,828,829,830,831,890,891,892,893,894,895,954,955,956,957,958,959,1016,1017,1018,1019,1020,1021,1022,1023,1078,1079,1080,1081,1082,1083,1084,1085,1086,1087,1142,1143,1144,1145,1146,1147,1148,1149,1150,1151,1204,1205,1206,1207,1208,1209,1210,1211,1212,1213,1214,1215,1268,1269,1270,1271,1272,1273,1274,1275,1276,1277,1278,1279,1332,1333,1334,1335,1336,1337,1338,1339,1340,1341,1342,1343,1396,1397,1398,1399,1400,1401,1402,1403,1404,1405,1406,1407,1458,1459,1460,1461,1462,1463,1464,1465,1466,1467,1468,1469,1470,1471,1522,1523,1524,1525,1526,1527,1528,1529,1530,1531,1532,1533,1534,1535,1586,1587,1588,1589,1590,1591,1592,1593,1594,1595,1596,1597,1598,1599,1655,1656,1657,1658,1659,1660,1661,1662,1663,1721,1722,1723,1724,1725,1726,1727]],[2144,-2016,1,0,957,429,88064,[72,73,74,75,76,77,78,79,80,81,136,137,138,139,140,141,142,143,144,145,200,201,202,203,204,205,206,207,208,209,264,265,266,267,268,269,270,271,272,273,328,329,330,331,332,333,334,335,336,337,392,393,394,395,396,397,398,399,400,401,456,457,458,459,460,461,462,463,464,465,520,521,522,523,524,525,526,527,528,529,584,585,586,587,588,589,590,591,592,593,648,649,650,651,652,653,654,655,656,657,712,713,714,715,716,717,718,719,720,721,776,777,778,779,780,781,782,783,784,785,840,841,842,843,844,845,846,847,848,849,904,905,906,907,908,909,910,911,912,913]],[2144,-2016,2,13,528,99,90112,[68,69,70,71,132,133,134,135,196,197,198,199,260,261,262,263,324,325,326,327,388,389,390,391]],[1760,-2528,3,0,891,891,10240,[1898,1899,1954,1960,1961,1962,1963,2018,2019,2020,2021,2022,2023,2024,2025,2026,2027]],[2016,-2528,3,0,891,759,65536,[37,38,39,40,41,42,43,103,104,105,168,169,232,233,234,297,298,299,300,363,364,365,366,367,368,431,435,660,722,723,724,725,726,784,785,786,787,788,789,790,791,848,849,910,911]]],"size":5544},{"eid":1130,"base":0,"hole":false,"patches":[[2016,-1856,0,0,759,693,-1,[]],[1984,-1888,0,0,264,198,-1,[]],[2016,-1888,0,0,693,99,-1,[]],[2048,-1856,0,0,759,759,-1,[]],[2048,-1888,0,0,693,33,-1,[]],[1984,-1920,0,0,165,132,-1,[]],[2016,-1920,0,0,759,429,-1,[]],[1952,-1920,0,0,264,495,-1,[]],[1952,-1952,1,12,594,858,-1,[]],[2016,-1952,1,4,990,33,-1,[]],[2080,-1888,1,0,990,99,-1,[]],[2080,-1952,1,0,957,957,-1,[]],[1952,-2016,1,0,594,660,-1,[]],[2016,-2016,1,0,957,330,-1,[]],[2144,-1888,1,0,957,825,-1,[]],[1888,-2016,1,0,594,726,-1,[]],[2080,-2016,1,0,957,495,-1,[]],[2144,-1952,1,0,990,198,-1,[]],[1952,-2080,1,0,594,363,-1,[]],[2016,-2080,1,0,957,66,-1,[]],[1888,-2080,1,0,594,264,-1,[]],[2208,-1888,1,0,594,594,-1,[]],[2080,-2080,1,0,924,891,-1,[]],[2208,-1952,1,0,594,759,-1,[]],[1888,-2144,2,12,924,495,-1,[]],[2016,-2144,2,12,924,462,-1,[]],[2144,-2144,2,0,561,0,-1,[]],[2272,-1888,2,0,528,66,-1,[]],[2016,-2272,3,13,462,627,-1,[]],[2272,-2016,2,0,561,132,-1,[]],[1888,-2272,2,0,495,924,-1,[]],[2016,-2272,2,0,924,165,-1,[]],[2272,-2016,3,5,297,198,-1,[]],[2272,-2144,2,0,495,858,-1,[]],[1760,-2272,2,0,528,528,-1,[]],[2272,-2272,3,4,462,759,-1,[]],[2528,-2016,3,0,891,594,-1,[]],[2272,-2528,3,0,891,660,-1,[]],[2528,-2272,3,0,924,0,-1,[]],[2528,-2016,4,5,429,726,-1,[]],[2528,-2528,4,4,891,429,-1,[]],[1504,-3040,4,0,891,330,-1,[]],[2016,-3040,4,0,891,165,-1,[]],[2528,-3040,4,0,891,363,-1,[]],[3040,-2016,5,0,858,429,-1,[]],[3040,-3040,5,0,891,99,-1,[]],[992,-4064,5,0,891,33,-1,[]],[2016,-4064,5,0,858,957,-1,[]],[3040,-4064,5,0,858,330,-1,[]]],"size":5544}],"candidates":147},"P2L":{"view":[2005.4464111328125,-1829.364501953125],"width":4032,"level":0,"top":7,"draws":[{"eid":1137,"base":49,"hole":true,"patches":[[1984,-1856,0,0,132,693,69632,[62,63,126,127,190,191,250,251,252,253,254,255,314,315,316,317,318,319,378,379,380,381,382,383,442,443,444,445,446,447,506,507,508,509,510,511,570,571,572,573,574,575,634,635,636,637,638,639,698,699,700,701,702,703,762,763,764,765,766,767,826,827,828,829,830,831,890,891,892,893,894,895,954,955,956,957,958,959,1016,1017,1018,1019,1020,1021,1022,1023,1078,1079,1080,1081,1082,1083,1084,1085,1086,1087,1142,1143,1144,1145,1146,1147,1148,1149,1150,1151,1204,1205,1206,1207,1208,1209,1210,1211,1212,1213,1214,1215,1268,1269,1270,1271,1272,1273,1274,1275,1276,1277,1278,1279,1332,1333,1334,1335,1336,1337,1338,1339,1340,1341,1342,1343,1396,1397,1398,1399,1400,1401,1402,1403,1404,1405,1406,1407,1458,1459,1460,1461,1462,1463,1464,1465,1466,1467,1468,1469,1470,1471,1522,1523,1524,1525,1526,1527,1528,1529,1530,1531,1532,1533,1534,1535,1586,1587,1588,1589,1590,1591,1592,1593,1594,1595,1596,1597,1598,1599,1655,1656,1657,1658,1659,1660,1661,1662,1663,1721,1722,1723,1724,1725,1726,1727]],[2144,-2016,1,0,957,429,88064,[72,73,74,75,76,77,78,79,80,81,136,137,138,139,140,141,142,143,144,145,200,201,202,203,204,205,206,207,208,209,264,265,266,267,268,269,270,271,272,273,328,329,330,331,332,333,334,335,336,337,392,393,394,395,396,397,398,399,400,401,456,457,458,459,460,461,462,463,464,465,520,521,522,523,524,525,526,527,528,529,584,585,586,587,588,589,590,591,592,593,648,649,650,651,652,653,654,655,656,657,712,713,714,715,716,717,718,719,720,721,776,777,778,779,780,781,782,783,784,785,840,841,842,843,844,845,846,847,848,849,904,905,906,907,908,909,910,911,912,913]],[2144,-2016,2,13,528,99,90112,[68,69,70,71,132,133,134,135,196,197,198,199,260,261,262,263,324,325,326,327,388,389,390,391]],[1760,-2528,3,0,891,891,10240,[1898,1899,1954,1960,1961,1962,1963,2018,2019,2020,2021,2022,2023,2024,2025,2026,2027]],[2016,-2528,3,0,891,759,65536,[37,38,39,40,41,42,43,103,104,105,168,169,232,233,234,297,298,299,300,363,364,365,366,367,368,431,435,660,722,723,724,725,726,784,785,786,787,788,789,790,791,848,849,910,911]]],"size":5544},{"eid":1142,"base":0,"hole":false,"patches":[[2016,-1856,0,0,759,693,-1,[]],[1984,-1888,0,0,264,198,-1,[]],[2016,-1888,0,0,693,99,-1,[]],[2048,-1856,0,0,759,759,-1,[]],[2048,-1888,0,0,693,33,-1,[]],[1984,-1920,0,0,165,132,-1,[]],[2016,-1920,0,0,759,429,-1,[]],[1952,-1920,0,0,264,495,-1,[]],[1952,-1952,1,12,594,858,-1,[]],[2016,-1952,1,4,990,33,-1,[]],[2080,-1888,1,0,990,99,-1,[]],[2080,-1952,1,0,957,957,-1,[]],[1952,-2016,1,0,594,660,-1,[]],[2016,-2016,1,0,957,330,-1,[]],[2144,-1888,1,0,957,825,-1,[]],[1888,-2016,1,0,594,726,-1,[]],[2080,-2016,1,0,957,495,-1,[]],[2144,-1952,1,0,990,198,-1,[]],[1952,-2080,1,0,594,363,-1,[]],[2016,-2080,1,0,957,66,-1,[]],[1888,-2080,1,0,594,264,-1,[]],[2208,-1888,1,0,594,594,-1,[]],[2080,-2080,1,0,924,891,-1,[]],[2208,-1952,1,0,594,759,-1,[]],[1888,-2144,2,12,924,495,-1,[]],[2016,-2144,2,12,924,462,-1,[]],[2144,-2144,2,0,561,0,-1,[]],[2272,-1888,2,0,528,66,-1,[]],[2016,-2272,3,13,462,627,-1,[]],[2272,-2016,2,0,561,132,-1,[]],[1888,-2272,2,0,495,924,-1,[]],[2016,-2272,2,0,924,165,-1,[]],[2272,-2016,3,5,297,198,-1,[]],[2272,-2144,2,0,495,858,-1,[]],[1760,-2272,2,0,528,528,-1,[]],[2272,-2272,3,4,462,759,-1,[]],[2528,-2016,3,0,891,594,-1,[]],[2272,-2528,3,0,891,660,-1,[]],[2528,-2272,3,0,924,0,-1,[]],[2528,-2016,4,5,429,726,-1,[]],[2528,-2528,4,4,891,429,-1,[]],[1504,-3040,4,0,891,330,-1,[]],[2016,-3040,4,0,891,165,-1,[]],[2528,-3040,4,0,891,363,-1,[]],[3040,-2016,5,0,858,429,-1,[]],[3040,-3040,5,0,891,99,-1,[]],[992,-4064,5,0,891,33,-1,[]],[2016,-4064,5,0,858,957,-1,[]],[3040,-4064,5,0,858,330,-1,[]]],"size":5544}],"candidates":147},"P3H":{"view":[2322.999267578125,-2431.3115234375],"width":4032,"level":0,"top":7,"draws":[{"eid":727,"base":0,"hole":false,"patches":[[2304,-2464,0,0,792,198,-1,[]],[2336,-2432,0,0,132,429,-1,[]],[2336,-2464,0,0,0,396,-1,[]],[2304,-2496,0,0,528,495,-1,[]],[2336,-2496,0,0,693,165,-1,[]],[2272,-2496,0,0,495,396,-1,[]],[2368,-2432,0,0,693,627,-1,[]],[2368,-2464,0,0,627,825,-1,[]],[2272,-2528,1,12,165,429,-1,[]],[2368,-2496,0,0,0,99,-1,[]],[2336,-2528,1,12,660,891,-1,[]],[2400,-2464,1,0,297,594,-1,[]],[2272,-2592,1,0,759,462,-1,[]],[2336,-2592,1,0,99,264,-1,[]],[2208,-2592,1,0,99,99,-1,[]],[2272,-2656,1,0,99,429,-1,[]],[2336,-2656,1,0,396,891,-1,[]],[2208,-2656,1,0,693,231,-1,[]],[2272,-2720,1,0,561,132,-1,[]],[2336,-2720,1,0,561,561,-1,[]],[2272,-2784,2,12,330,165,-1,[]],[2144,-2784,2,0,693,330,-1,[]],[2272,-3040,3,0,495,693,-1,[]],[2528,-3040,4,13,891,363,-1,[]],[2016,-3552,4,0,429,792,-1,[]],[2528,-3552,4,0,627,297,-1,[]],[3040,-2528,4,0,66,825,-1,[]],[1504,-3552,4,0,429,396,-1,[]],[2016,-4064,5,12,858,957,-1,[]],[3040,-3040,5,5,891,99,-1,[]],[992,-4064,5,8,891,33,-1,[]],[3040,-4064,5,4,825,627,-1,[]]],"size":5544}],"candidates":147},"P3L":{"view":[2322.999267578125,-2431.3115234375],"width":4032,"level":0,"top":7,"draws":[{"eid":727,"base":0,"hole":false,"patches":[[2304,-2464,0,0,792,198,-1,[]],[2336,-2432,0,0,132,429,-1,[]],[2336,-2464,0,0,0,396,-1,[]],[2304,-2496,0,0,528,495,-1,[]],[2336,-2496,0,0,693,165,-1,[]],[2272,-2496,0,0,495,396,-1,[]],[2368,-2432,0,0,693,627,-1,[]],[2368,-2464,0,0,627,825,-1,[]],[2272,-2528,1,12,165,429,-1,[]],[2368,-2496,0,0,0,99,-1,[]],[2336,-2528,1,12,660,891,-1,[]],[2400,-2464,1,0,297,594,-1,[]],[2272,-2592,1,0,759,462,-1,[]],[2336,-2592,1,0,99,264,-1,[]],[2208,-2592,1,0,99,99,-1,[]],[2272,-2656,1,0,99,429,-1,[]],[2336,-2656,1,0,396,891,-1,[]],[2208,-2656,1,0,693,231,-1,[]],[2272,-2720,1,0,561,132,-1,[]],[2336,-2720,1,0,561,561,-1,[]],[2272,-2784,2,12,330,165,-1,[]],[2144,-2784,2,0,693,330,-1,[]],[2272,-3040,3,0,495,693,-1,[]],[2528,-3040,4,13,891,363,-1,[]],[2016,-3552,4,0,429,792,-1,[]],[2528,-3552,4,0,627,297,-1,[]],[3040,-2528,4,0,66,825,-1,[]],[1504,-3552,4,0,429,396,-1,[]],[2016,-4064,5,12,858,957,-1,[]],[3040,-3040,5,5,891,99,-1,[]],[992,-4064,5,8,891,33,-1,[]],[3040,-4064,5,4,825,627,-1,[]]],"size":5544}],"candidates":147},"P4H":{"view":[2068.914794921875,-2375.836669921875],"width":4032,"level":1,"top":7,"draws":[{"eid":374,"base":16,"hole":true,"patches":[[2016,-2400,1,0,264,165,47104,[15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,147,148,149,150,151,152,153,154,155,156,157,158,159,160,161,162,163,164,165,166,167,168,169,170,171,172,173,174,175,176,177,178,179,213,214,215,216,217,218,219,220,221,222,223,224,225,226,227,228,229,230,231,232,233,234,235,236,237,238,239,240,241,279,280,281,282,283,284,285,286,287,288,289,290,291,292,293,294,295,296,297,298,299,300,301,302,303,345,346,347,348,349,350,351,352,353,354,355,356,357,358,359,360,361,362,363,364,365,411,412,413,414,415,416,417,418,419,420,421,422,423,424,425,426,427,477,478,479,480,481,482,483,484,485,486,487,488,489,542,543,544,545,546,547,548,549,550,551,552,553,554,607,608,609,610,611,612,613,614,615,616,617,618,619,672,673,674,675,676,677,678,679,680,681,682,683,736,737,738,739,740,741,742,743,744,745,746,747,800,801,802,803,804,805,806,807,808,809,810,811,864,865,866,867,868,869,870,871,872,873,874,875,876,928,929,930,931,932,933,934,935,936,937,938,939,940,941,942,992,993,994,995,996,997,998,999,1000,1001,1002,1003,1004,1005,1006,1007,1008,1057,1058,1059,1060,1061,1062,1063,1064,1065,1066,1067,1068,1069,1070,1071,1072,1073,1074,1075,1076,1077,1078,1122,1123,1124,1125,1126,1127,1128,1129,1130,1131,1132,1133,1134,1135,1136,1137,1138,1139,1140,1141,1142,1143,1144,1145,1146,1147,1148,1187,1188,1189,1190,1191,1192,1193,1194,1195,1196,1197,1198,1199,1200,1201,1202,1203,1204,1205,1206,1207,1208,1209,1210,1211,1212,1213,1214,1215,1253,1254,1255,1256,1257,1258,1259,1260,1261,1262,1263,1264,1265,1266,1267,1268,1269,1270,1271,1272,1273,1274,1275,1276,1277,1278,1279,1319,1320,1321,1322,1323,1324,1325,1326,1327,1328,1329,1330,1331,1332,1333,1334,1335,1336,1337,1338,1339,1340,1341,1342,1343,1384,1385,1386,1387,1388,1389,1390,1391,1392,1393,1394,1395,1396,1397,1398,1399,1400,1401,1402,1403,1404,1405,1406,1407,1449,1450,1451,1452,1453,1454,1455,1456,1457,1458,1459,1460,1461,1462,1463,1464,1465,1466,1467,1468,1469,1470,1471,1514,1515,1516,1517,1518,1519,1520,1521,1522,1523,1524,1525,1526,1527,1528,1529,1530,1531,1532,1533,1534,1535,1579,1580,1581,1582,1583,1584,1585,1586,1587,1588,1589,1590,1591,1592,1593,1594,1595,1596,1597,1598,1599,1645,1646,1647,1648,1649,1650,1651,1652,1653,1654,1655,1656,1657,1658,1659,1660,1661,1662,1663,1711,1712,1713,1714,1715,1716,1717,1718,1719,1720,1721,1722,1723,1724,1725,1726,1727,1777,1778,1779,1785,1786,1787,1788,1789,1790,1791]],[2080,-2400,1,0,264,264,51200,[1534,1535,1598,1599,1662,1663,1726,1727,1788,1789,1790,1791,1852,1853]],[2016,-2336,1,0,264,231,55296,[1152,1216,1217,1218,1280,1281,1282,1283,1344,1345,1346,1347,1348,1408,1409,1410,1411,1412,1413,1414,1418,1419,1420,1421,1422,1423,1424,1425,1426,1427,1428,1429,1430,1472,1473,1474,1475,1476,1477,1478,1479,1480,1481,1482,1483,1484,1485,1486,1487,1488,1489,1490,1491,1492,1493,1494,1495,1536,1537,1538,1539,1540,1541,1542,1543,1544,1545,1546,1547,1548,1549,1555,1556,1557,1558,1559,1600,1601,1602,1603,1620,1621,1622,1623,1664,1665,1666,1667,1680,1681,1682,1683,1684,1685,1686,1687,1728,1729,1730,1731,1744,1745,1746,1747,1748,1749,1793,1794,1795,1809,1810,1811,1812,1813,1874,1875,1876,1877,1939,1940,1941,1942,2004,2005,2006,2007]],[2080,-2336,1,0,264,198,61440,[20,21,22,23,84,85,86,87,148,149,150,151,212,213,214,215,274,275,276,277,278,279,338,339,340,341,400,401,402,403,404,405,464,465,466,467,468,469,528,529,530,531,592,593,594,595,654,655,656,657,718,719,720,721,782,783,784,785,846,847,848,849,908,909,910,911,912,913,972,973,974,975,976,977,1036,1037,1038,1039,1040,1041,1100,1101,1102,1103,1104,1105,1162,1163,1224,1225,1286,1287,1288,1289,1346,1347,1348,1349,1350,1351,1352,1353,1408,1409,1410,1411,1412,1413,1414,1415,1472,1473,1474,1475,1476,1477,1536,1537,1538,1539,1540,1541,1600,1601,1602,1603,1728]],[1952,-2400,1,0,231,528,6144,[1318,1319,1320,1321,1322,1323,1324,1325,1326,1327,1328,1382,1383,1384,1385,1386,1387,1388,1389,1390,1391,1392,1393,1394,1444,1445,1446,1447,1448,1449,1450,1451,1452,1453,1454,1455,1456,1457,1458,1459,1506,1507,1508,1509,1510,1511,1512,1513,1514,1515,1516,1517,1518,1519,1520,1521,1522,1523,1538,1539,1540,1541,1542,1543,1544,1545,1546,1568,1569,1570,1571,1572,1573,1574,1575,1576,1577,1578,1579,1580,1581,1582,1583,1584,1585,1586,1587,1600,1601,1602,1603,1604,1605,1606,1607,1608,1609,1610,1611,1612,1613,1614,1615,1616,1617,1618,1619,1620,1621,1622,1623,1624,1625,1626,1627,1628,1629,1630,1631,1632,1633,1634,1635,1636,1637,1638,1639,1640,1641,1642,1643,1644,1645,1646,1647,1648,1649,1650,1651,1665,1666,1667,1668,1669,1670,1671,1672,1673,1674,1675,1676,1677,1678,1679,1680,1681,1682,1683,1684,1685,1686,1687,1688,1689,1690,1691,1692,1693,1694,1695,1696,1697,1698,1699,1700,1701,1702,1703,1704,1705,1706,1707,1708,1709,1710,1711,1712,1713,1714,1715,1731,1732,1733,1734,1735,1736,1737,1738,1739,1740,1741,1742,1743,1744,1745,1746,1747,1748,1749,1750,1751,1752,1753,1754,1755,1756,1757,1758,1759,1760,1761,1762,1763,1764,1765,1766,1767,1768,1769,1770,1771,1772,1773,1774,1775,1776,1777,1778,1779,1797,1798,1799,1800,1801,1802,1803,1804,1805,1806,1807,1808,1809,1810,1811,1812,1813,1814,1815,1816,1817,1818,1819,1820,1821,1822,1823,1824,1825,1826,1827,1828,1829,1830,1831,1832,1833,1834,1835,1836,1837,1838,1839,1840,1841,1842,1843,1863,1864,1865,1866,1867,1868,1869,1870,1871,1872,1873,1874,1875,1876,1877,1878,1879,1880,1881,1882,1883,1884,1885,1886,1887,1888,1889,1890,1891,1892,1893,1894,1895,1896,1897,1898,1899,1900,1901,1902,1903,1904,1905,1906,1907,1928,1929,1930,1931,1932,1933,1934,1935,1936,1937,1938,1939,1940,1941,1942,1943,1944,1945,1946,1947,1948,1949,1950,1951,1952,1953,1954,1955,1956,1957,1958,1959,1960,1961,1962,1963,1964,1965,1966,1967,1968,1969,1970,1971,1992,1993,1994,1995,1996,1997,1998,1999,2000,2001,2002,2003,2004,2005,2006,2007,2008,2009,2010,2011,2012,2013,2014,2015,2016,2017,2018,2019,2020,2021,2022,2023,2024,2025,2026,2027,2028,2029,2030,2031,2032,2033,2034,2035]],[1888,-2400,2,2,330,495,8192,[1684,1685,1686,1687,1688,1746,1747,1748,1749,1750,1751,1752,1753,1794,1795,1796,1808,1809,1810,1811,1812,1813,1814,1815,1816,1817,1857,1858,1859,1860,1861,1862,1863,1864,1865,1866,1867,1868,1869,1870,1871,1872,1873,1874,1875,1876,1877,1878,1879,1880,1881,1923,1924,1925,1926,1927,1928,1929,1930,1931,1932,1933,1934,1935,1936,1937,1938,1939,1940,1941,1942,1943,1944,1945,1988,1989,1990,1991,1992,1993,1994,1995,1996,1997,1998,1999,2000,2001,2002,2003,2004,2005,2006,2007,2008,2009]],[1760,-2528,3,10,957,594,10240,[1898,1899,1954,1960,1961,1962,1963,2018,2019,2020,2021,2022,2023,2024,2025,2026,2027]],[2016,-2016,3,0,891,99,92160,[1090,1091,1154,1155]]],"size":4224},{"eid":379,"base":0,"hole":false,"patches":[[2016,-2272,2,0,924,66,-1,[]],[1888,-2272,2,0,660,198,-1,[]],[2016,-2272,3,3,990,660,-1,[]],[1760,-2272,3,2,759,429,-1,[]],[1504,-2272,3,0,627,495,-1,[]],[1760,-2016,3,0,759,495,-1,[]],[2016,-2016,4,1,990,561,-1,[]],[1504,-2016,4,2,957,396,-1,[]],[992,-2528,4,0,759,330,-1,[]],[2016,-2016,5,3,990,231,-1,[]],[992,-2016,4,0,891,0,-1,[]],[992,-2016,5,3,990,363,-1,[]],[-32,-3040,5,0,957,132,-1,[]],[-32,-2016,6,11,990,165,-1,[]],[-32,-2016,5,0,957,165,-1,[]],[2016,-992,5,0,990,297,-1,[]]],"size":4224}],"candidates":59},"P4L":{"view":[2068.914794921875,-2375.836669921875],"width":4032,"level":1,"top":7,"draws":[{"eid":374,"base":16,"hole":true,"patches":[[2016,-2400,1,0,264,165,47104,[15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,147,148,149,150,151,152,153,154,155,156,157,158,159,160,161,162,163,164,165,166,167,168,169,170,171,172,173,174,175,176,177,178,179,213,214,215,216,217,218,219,220,221,222,223,224,225,226,227,228,229,230,231,232,233,234,235,236,237,238,239,240,241,279,280,281,282,283,284,285,286,287,288,289,290,291,292,293,294,295,296,297,298,299,300,301,302,303,345,346,347,348,349,350,351,352,353,354,355,356,357,358,359,360,361,362,363,364,365,411,412,413,414,415,416,417,418,419,420,421,422,423,424,425,426,427,477,478,479,480,481,482,483,484,485,486,487,488,489,542,543,544,545,546,547,548,549,550,551,552,553,554,607,608,609,610,611,612,613,614,615,616,617,618,619,672,673,674,675,676,677,678,679,680,681,682,683,736,737,738,739,740,741,742,743,744,745,746,747,800,801,802,803,804,805,806,807,808,809,810,811,864,865,866,867,868,869,870,871,872,873,874,875,876,928,929,930,931,932,933,934,935,936,937,938,939,940,941,942,992,993,994,995,996,997,998,999,1000,1001,1002,1003,1004,1005,1006,1007,1008,1057,1058,1059,1060,1061,1062,1063,1064,1065,1066,1067,1068,1069,1070,1071,1072,1073,1074,1075,1076,1077,1078,1122,1123,1124,1125,1126,1127,1128,1129,1130,1131,1132,1133,1134,1135,1136,1137,1138,1139,1140,1141,1142,1143,1144,1145,1146,1147,1148,1187,1188,1189,1190,1191,1192,1193,1194,1195,1196,1197,1198,1199,1200,1201,1202,1203,1204,1205,1206,1207,1208,1209,1210,1211,1212,1213,1214,1215,1253,1254,1255,1256,1257,1258,1259,1260,1261,1262,1263,1264,1265,1266,1267,1268,1269,1270,1271,1272,1273,1274,1275,1276,1277,1278,1279,1319,1320,1321,1322,1323,1324,1325,1326,1327,1328,1329,1330,1331,1332,1333,1334,1335,1336,1337,1338,1339,1340,1341,1342,1343,1384,1385,1386,1387,1388,1389,1390,1391,1392,1393,1394,1395,1396,1397,1398,1399,1400,1401,1402,1403,1404,1405,1406,1407,1449,1450,1451,1452,1453,1454,1455,1456,1457,1458,1459,1460,1461,1462,1463,1464,1465,1466,1467,1468,1469,1470,1471,1514,1515,1516,1517,1518,1519,1520,1521,1522,1523,1524,1525,1526,1527,1528,1529,1530,1531,1532,1533,1534,1535,1579,1580,1581,1582,1583,1584,1585,1586,1587,1588,1589,1590,1591,1592,1593,1594,1595,1596,1597,1598,1599,1645,1646,1647,1648,1649,1650,1651,1652,1653,1654,1655,1656,1657,1658,1659,1660,1661,1662,1663,1711,1712,1713,1714,1715,1716,1717,1718,1719,1720,1721,1722,1723,1724,1725,1726,1727,1777,1778,1779,1785,1786,1787,1788,1789,1790,1791]],[2080,-2400,1,0,264,264,51200,[1534,1535,1598,1599,1662,1663,1726,1727,1788,1789,1790,1791,1852,1853]],[2016,-2336,1,0,264,231,55296,[1152,1216,1217,1218,1280,1281,1282,1283,1344,1345,1346,1347,1348,1408,1409,1410,1411,1412,1413,1414,1418,1419,1420,1421,1422,1423,1424,1425,1426,1427,1428,1429,1430,1472,1473,1474,1475,1476,1477,1478,1479,1480,1481,1482,1483,1484,1485,1486,1487,1488,1489,1490,1491,1492,1493,1494,1495,1536,1537,1538,1539,1540,1541,1542,1543,1544,1545,1546,1547,1548,1549,1555,1556,1557,1558,1559,1600,1601,1602,1603,1620,1621,1622,1623,1664,1665,1666,1667,1680,1681,1682,1683,1684,1685,1686,1687,1728,1729,1730,1731,1744,1745,1746,1747,1748,1749,1793,1794,1795,1809,1810,1811,1812,1813,1874,1875,1876,1877,1939,1940,1941,1942,2004,2005,2006,2007]],[2080,-2336,1,0,264,198,61440,[20,21,22,23,84,85,86,87,148,149,150,151,212,213,214,215,274,275,276,277,278,279,338,339,340,341,400,401,402,403,404,405,464,465,466,467,468,469,528,529,530,531,592,593,594,595,654,655,656,657,718,719,720,721,782,783,784,785,846,847,848,849,908,909,910,911,912,913,972,973,974,975,976,977,1036,1037,1038,1039,1040,1041,1100,1101,1102,1103,1104,1105,1162,1163,1224,1225,1286,1287,1288,1289,1346,1347,1348,1349,1350,1351,1352,1353,1408,1409,1410,1411,1412,1413,1414,1415,1472,1473,1474,1475,1476,1477,1536,1537,1538,1539,1540,1541,1600,1601,1602,1603,1728]],[1952,-2400,1,0,231,528,6144,[1318,1319,1320,1321,1322,1323,1324,1325,1326,1327,1328,1382,1383,1384,1385,1386,1387,1388,1389,1390,1391,1392,1393,1394,1444,1445,1446,1447,1448,1449,1450,1451,1452,1453,1454,1455,1456,1457,1458,1459,1506,1507,1508,1509,1510,1511,1512,1513,1514,1515,1516,1517,1518,1519,1520,1521,1522,1523,1538,1539,1540,1541,1542,1543,1544,1545,1546,1568,1569,1570,1571,1572,1573,1574,1575,1576,1577,1578,1579,1580,1581,1582,1583,1584,1585,1586,1587,1600,1601,1602,1603,1604,1605,1606,1607,1608,1609,1610,1611,1612,1613,1614,1615,1616,1617,1618,1619,1620,1621,1622,1623,1624,1625,1626,1627,1628,1629,1630,1631,1632,1633,1634,1635,1636,1637,1638,1639,1640,1641,1642,1643,1644,1645,1646,1647,1648,1649,1650,1651,1665,1666,1667,1668,1669,1670,1671,1672,1673,1674,1675,1676,1677,1678,1679,1680,1681,1682,1683,1684,1685,1686,1687,1688,1689,1690,1691,1692,1693,1694,1695,1696,1697,1698,1699,1700,1701,1702,1703,1704,1705,1706,1707,1708,1709,1710,1711,1712,1713,1714,1715,1731,1732,1733,1734,1735,1736,1737,1738,1739,1740,1741,1742,1743,1744,1745,1746,1747,1748,1749,1750,1751,1752,1753,1754,1755,1756,1757,1758,1759,1760,1761,1762,1763,1764,1765,1766,1767,1768,1769,1770,1771,1772,1773,1774,1775,1776,1777,1778,1779,1797,1798,1799,1800,1801,1802,1803,1804,1805,1806,1807,1808,1809,1810,1811,1812,1813,1814,1815,1816,1817,1818,1819,1820,1821,1822,1823,1824,1825,1826,1827,1828,1829,1830,1831,1832,1833,1834,1835,1836,1837,1838,1839,1840,1841,1842,1843,1863,1864,1865,1866,1867,1868,1869,1870,1871,1872,1873,1874,1875,1876,1877,1878,1879,1880,1881,1882,1883,1884,1885,1886,1887,1888,1889,1890,1891,1892,1893,1894,1895,1896,1897,1898,1899,1900,1901,1902,1903,1904,1905,1906,1907,1928,1929,1930,1931,1932,1933,1934,1935,1936,1937,1938,1939,1940,1941,1942,1943,1944,1945,1946,1947,1948,1949,1950,1951,1952,1953,1954,1955,1956,1957,1958,1959,1960,1961,1962,1963,1964,1965,1966,1967,1968,1969,1970,1971,1992,1993,1994,1995,1996,1997,1998,1999,2000,2001,2002,2003,2004,2005,2006,2007,2008,2009,2010,2011,2012,2013,2014,2015,2016,2017,2018,2019,2020,2021,2022,2023,2024,2025,2026,2027,2028,2029,2030,2031,2032,2033,2034,2035]],[1888,-2400,2,2,330,495,8192,[1684,1685,1686,1687,1688,1746,1747,1748,1749,1750,1751,1752,1753,1794,1795,1796,1808,1809,1810,1811,1812,1813,1814,1815,1816,1817,1857,1858,1859,1860,1861,1862,1863,1864,1865,1866,1867,1868,1869,1870,1871,1872,1873,1874,1875,1876,1877,1878,1879,1880,1881,1923,1924,1925,1926,1927,1928,1929,1930,1931,1932,1933,1934,1935,1936,1937,1938,1939,1940,1941,1942,1943,1944,1945,1988,1989,1990,1991,1992,1993,1994,1995,1996,1997,1998,1999,2000,2001,2002,2003,2004,2005,2006,2007,2008,2009]],[1760,-2528,3,10,957,594,10240,[1898,1899,1954,1960,1961,1962,1963,2018,2019,2020,2021,2022,2023,2024,2025,2026,2027]],[2016,-2016,3,0,891,99,92160,[1090,1091,1154,1155]]],"size":4224},{"eid":379,"base":0,"hole":false,"patches":[[2016,-2272,2,0,924,66,-1,[]],[1888,-2272,2,0,660,198,-1,[]],[2016,-2272,3,3,990,660,-1,[]],[1760,-2272,3,2,759,429,-1,[]],[1504,-2272,3,0,627,495,-1,[]],[1760,-2016,3,0,759,495,-1,[]],[2016,-2016,4,1,990,561,-1,[]],[1504,-2016,4,2,957,396,-1,[]],[992,-2528,4,0,759,330,-1,[]],[2016,-2016,5,3,990,231,-1,[]],[992,-2016,4,0,891,0,-1,[]],[992,-2016,5,3,990,363,-1,[]],[-32,-3040,5,0,957,132,-1,[]],[-32,-2016,6,11,990,165,-1,[]],[-32,-2016,5,0,957,165,-1,[]],[2016,-992,5,0,990,297,-1,[]]],"size":4224}],"candidates":59}};
+const $=s=>document.getElementById(s),col=['#e99e42','#66c8b6','#499fb6','#5781b7','#8075af','#ab82a4','#8d99a6','#87978e'];
+const option=(v,t)=>new Option(t,v);
+let scene,used,all,proj,at=0;
+function table(F){
+ let a=[],r=64;
+ for(let l=F.level;l<=F.top;l++){
+   const k=32*1.74*2**(l-1);
+   if(l>F.level)r+=k+(l===1?108:0);
+   a[l]=[r-.18*(l===F.level?r:k),r];
+ }return a
+}
+function dist(x,y,b,V){return Math.hypot(Math.max(x-V[0],V[0]-x-b,0),Math.max(y-V[1],V[1]-y-b,0))}
+function qxy(p,q){return [p.x+(q&1)*p.s/2,p.y+(q>>1)*p.s/2]}
+function init(){
+ scene=data[$('frame').value];scene.r=table(scene);
+ used=scene.draws.flatMap(d=>d.patches.map(([x,y,l,m,tx,ty,bit,holes],j)=>({x,y,l,m,tx,ty,bit,holes,j,slot:d.base+j,eid:d.eid,s:32<<l})));
+ all=[];
+ function visit(x,y,l){
+  const s=32<<l; if(dist(x,y,s,scene.view)>=scene.r[l][1])return false;
+  let m=0;if(l>scene.level)for(let q=0;q<4;q++){let [a,b]=qxy({x,y,s},q);if(visit(a,b,l-1))m|=1<<q}
+  if(m!==15)all.push({x,y,l,s,m});return true
+ }
+ visit(scene.width/2-(16<<scene.top),-scene.width/2-(16<<scene.top),scene.top);
+ if(all.length!==scene.candidates||used.some(p=>!all.some(c=>c.x===p.x&&c.y===p.y&&c.l===p.l&&c.m===p.m)))throw Error('Model mismatch');
+ $('patch').replaceChildren(...used.map((p,i)=>option(i,'@'+p.eid+' / #'+p.j+' · L'+p.l+(p.bit>=0?' · 位图':''))));
+ at=$('frame').value==='J3H'?22:Math.max(0,used.findIndex(p=>p.bit>=0||p.m!==0));
+ $('summary').textContent=scene.draws.length+' 次绘制 · '+used.length+' 个实绘块 / '+all.length+' 个距离候选 · 最细 L'+scene.level;
+ render();
+}
+function setup(id,w,h=w){let el=$(id);el.width=w*2;el.height=h*2;let g=el.getContext('2d');g.scale(2,2);return g}
+function rect(g,x,y,b,fill,edge,width=1){
+ if(fill){g.fillStyle=fill;g.fillRect(x,y,b,b)}
+ if(edge){g.strokeStyle=edge;g.lineWidth=width;g.strokeRect(x,y,b,b)}
+}
+function line(g,x,y,x1,y1,c,w=1){g.beginPath();g.moveTo(x,y);g.lineTo(x1,y1);g.lineWidth=w;g.strokeStyle=c;g.stroke()}
+function dot(g,x,y,r,c){g.beginPath();g.arc(x,y,r,0,2*Math.PI);g.fillStyle=c;g.fill()}
+function render(){
+ $('patch').value=String(at);const p=used[at],c=scene.view,zoom=$('zoom').checked;
+ const span=zoom?p.s*2.4:scene.width*1.05,scale=560/span;
+ const ox=zoom?p.x+p.s/2:scene.width/2,oy=zoom?p.y+p.s/2:-scene.width/2;
+ const X=x=>280+(x-ox)*scale,Y=y=>280-(y-oy)*scale;
+ proj={ox,oy,scale};
+ const g=setup('map',560);rect(g,0,0,560,'#132e39');rect(g,X(0),Y(0),scene.width*scale,'#1c3c46','#66838a');
+ for(let i=1;i<8;i++){let t=i*scene.width/8;line(g,X(0),Y(-t),X(scene.width),Y(-t),'#2c4a54');line(g,X(t),Y(0),X(t),Y(-scene.width),'#2c4a54')}
+ function draw(t,ghost){
+   for(let q=0;q<4;q++)if(!(t.m>>q&1)){
+    const [x,y]=qxy(t,q),b=t.s*scale/2;
+    rect(g,X(x),Y(y+t.s/2),b,ghost?'#37535c':col[t.l],ghost?'#58747d':'#152f39',ghost?.65:1);
+   }
+ }
+ if($('ghost').checked)all.forEach(t=>draw(t,true));used.forEach(t=>draw(t,false));
+ const edge=scene.r[p.l-1]?.[1]||0;
+ if(edge>0){g.beginPath();g.setLineDash([6,5]);g.arc(X(c[0]),Y(c[1]),edge*scale,0,2*Math.PI);g.strokeStyle='#ffeb9d';g.lineWidth=1.6;g.stroke();g.setLineDash([])}
+ rect(g,X(p.x),Y(p.y+p.s),p.s*scale,null,'#072430',5);rect(g,X(p.x),Y(p.y+p.s),p.s*scale,null,'#fff5ba',2.8);
+ dot(g,X(c[0]),Y(c[1]),7,'#112935');dot(g,X(c[0]),Y(c[1]),4.7,'#fff');
+ g.fillStyle='#102b35e8';g.fillRect(12,512,124,36);let u=2**Math.floor(Math.log2(85/scale));line(g,22,537,22+u*scale,537,'#fff',2);
+ g.font='14px Consolas';g.fillStyle='#fff';g.fillText(u+' m',22,531);
+ const qm=setup('qmap',236);
+ let extra=0;
+ for(let q=0;q<4;q++){
+  let x=6+112*(q&1),y=118-112*(q>>1),off=(p.m>>q)&1;
+  rect(qm,x,y,110,off?'#dfe8e4':col[p.l],'#fff');
+  if(off)for(let k=-100;k<110;k+=12)line(qm,x+Math.max(k,0),y+Math.max(-k,0),x+Math.min(110,110+k),y+Math.min(110,110-k),'#c3d2cf');
+  let [a,b]=qxy(p,q);let d=dist(a,b,p.s/2,c);
+  qm.textAlign='center';qm.font='bold 16px sans-serif';qm.fillStyle=off?'#304951':'#102a32';qm.fillText('Q'+q+' '+(off?'让出':'保留'),x+55,y+49);
+  qm.font='15px Consolas';qm.fillText(d.toFixed(2)+' m',x+55,y+71);
+ }
+ for(const t of p.holes){
+   let i=Math.floor(t/64),j=(t%64)>>1,q=(i>>4)+2*(j>>4);
+   if(!(p.m>>q&1))extra++;
+ }
+ $('holes').hidden=p.bit<0;
+ if(p.bit>=0){
+   const a=setup('holes',236),b=7;rect(a,0,0,236,'#e4eeea');
+   for(let q=0;q<4;q++)rect(a,6+112*(q&1),6+112*(1-(q>>1)),112,(p.m>>q&1)?'#b3c6c0':'#426b73','#f7fffc');
+   for(const t of p.holes){
+    const i=Math.floor(t/64),j=(t%64)>>1,x=6+i*b,y=230-j*b;
+    a.fillStyle=(p.m>>((i>>4)+2*(j>>4))&1)?'#788d88':'#ffb960';
+    a.beginPath();a.moveTo(x,y);a.lineTo(x+b,y-b);a.lineTo(t&1?x:x+b,t&1?y-b:y);a.closePath();a.fill();
+   }
+ }
+ $('maskline').textContent='掩码 0x'+p.m.toString(16).toUpperCase()+'　·　'+(edge?'子层半径 '+edge.toFixed(2)+' m':'已到最细层');
+ $('detail').textContent='局部原点 ('+p.x+', '+p.y+')，边长 '+p.s+' m。高度槽 ('+p.tx+', '+p.ty+')，实例槽 '+p.slot+'。'+(p.bit>=0?'位起点 '+p.bit+'，零位 '+p.holes.length+'，扣重后隐藏 '+extra+' 个三角形。下图橙色为独立隐藏面，灰色为已让出区域。':'普通网格只用象限掩码。');
+ $('picked').textContent='L'+p.l+' · '+(1<<p.l)+' m / 格';
+ $('viewxy').textContent='相机 ('+c[0].toFixed(1)+', '+c[1].toFixed(1)+')';
+ $('level').replaceChildren(...scene.r.map((r,l)=>r?option(l,'LOD '+l):null).filter(Boolean));
+ $('level').value=p.l;morph();
+}
+function morph(){
+ let l=+$('level').value,t=+$('percent').value/100,[a,b]=scene.r[l],v=(a+(b-a)*t).toFixed(2);
+ $('readAlpha').textContent='距离 '+v+' m　α = '+t.toFixed(2);
+ let w=Math.max(320,Math.round($('curve').getBoundingClientRect().width)),h=w<510?128:155;
+ $('curve').style.aspectRatio=w+'/'+h;
+ const g=setup('curve',w,h),u=(w-40)/8;
+ for(let i=0;i<=8;i++){
+   let x=20+i*u,z=x-(i%2?t*u:0);
+   line(g,x,22,x,h-23,'#c0d3cb');
+   dot(g,x,28,4,'#8da5a0');line(g,x,28,z,h-33,i%2?'#da8e30':'#498f88',1.8);
+   dot(g,z,h-33,i%2?5:7,i%2?'#e99e42':'#13685f');
+   g.fillStyle='#4b6664';g.textAlign='center';g.font='12px Consolas';g.fillText(i,x,16);
+   if(!(i%2))g.fillText(i,x,h-10);
+ }
+ $('alphaNote').textContent='示意一行格点统一使用该距离。格点 5 移至 '+(5-t).toFixed(2)+'，格点 6 保持不动。实际着色器逐顶点求距离。';
+}
+for(const c of ['J3H','P2H','P4H',...Object.keys(data).filter(k=>!['J3H','P2H','P4H'].includes(k))])$('frame').add(option(c,(c[0]==='J'?'烬区 ':'攀升 ')+c[1]+' · '+c));
+$('key').innerHTML=col.slice(0,7).map((v,i)=>'<span><i style="background:'+v+'"></i>L'+i+'</span>').join('');
+$('frame').onchange=init;$('patch').onchange=()=>{at=+$('patch').value;render()};$('ghost').onchange=$('zoom').onchange=render;
+$('map').onclick=e=>{
+ const b=e.currentTarget.getBoundingClientRect(),X=proj.ox+((e.clientX-b.left)/b.width*560-280)/proj.scale,Y=proj.oy-((e.clientY-b.top)/b.height*560-280)/proj.scale;
+ let i=used.findIndex(p=>{let x=(X-p.x)/p.s,y=(Y-p.y)/p.s;return x>=0&&x<1&&y>=0&&y<1&&!((p.m>>((x>=.5)+2*(y>=.5)))&1)});
+ if(i>=0){at=i;render()}
+};
+$('level').onchange=morph;$('percent').oninput=morph;for(let b of document.querySelectorAll('[data-m]'))b.onclick=()=>{$('percent').value=b.dataset.m;morph()};
+init();window.addEventListener('resize',morph);
+const tags=[...document.querySelectorAll('main h2')];function highlight(){let cur=tags.filter(h=>h.getBoundingClientRect().top<130).pop();document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',cur&&a.hash==='#'+cur.id))}window.addEventListener('scroll',highlight,{passive:true});highlight();
+</script></body></html>

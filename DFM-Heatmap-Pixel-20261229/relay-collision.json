@@ -1,0 +1,572 @@
+{
+  "synthetic": true,
+  "build": "8cbb29a1d7283485daf2afc5f257fefb76e96b13",
+  "flat_numeric_signature": "7d17561dc98859275782a70fee64e754801ac47373435c608c56dda0165f3732",
+  "fixed_keys": [
+    0,
+    0,
+    146,
+    146,
+    146
+  ],
+  "different_values": 712,
+  "different_colors": 712,
+  "png_sha256": [
+    "d4dbe9b8752fa6493e1f0de8cb693234c23a5eded2f2ed52ba76ae38a4062e5f",
+    "626f57ef4dc4b90e1f5539026781aaa78b72a5829f17fa8ee6bda30e3a5ef066"
+  ],
+  "cases": [
+    {
+      "input": {
+        "note": "合成 /proc/self/status 文本片段，保留行尾换行和数字前的空格。",
+        "metric": "Memory",
+        "quality": 2,
+        "palette": "mobile",
+        "references": [
+          1342177280,
+          1610612736,
+          2147483648,
+          2684354560,
+          3221225472
+        ],
+        "points": [
+          {
+            "xy": [
+              0,
+              0
+            ]
+          },
+          {
+            "xy": [
+              512,
+              512
+            ]
+          },
+          {
+            "xy": [
+              100,
+              100
+            ],
+            "views": [
+              {
+                "raw": {
+                  "status": "Name: sample\nVmRSS:\t  1572864 kB\n"
+                }
+              },
+              {
+                "raw": {
+                  "status": "Name: sample\nVmRSS:\t  2359296 kB\n"
+                }
+              }
+            ]
+          },
+          {
+            "xy": [
+              100.1,
+              100.1
+            ],
+            "views": [
+              {
+                "raw": {
+                  "status": "Name: sample\nVmRSS:\t  1835008 kB\n"
+                }
+              }
+            ]
+          },
+          {
+            "xy": [
+              104,
+              100
+            ],
+            "views": [
+              {
+                "raw": {
+                  "status": "Name: sample\nVmRSS:\t  2621440 kB\n"
+                }
+              }
+            ]
+          }
+        ],
+        "inspect": [
+          [
+            200,
+            200
+          ],
+          [
+            201,
+            200
+          ],
+          [
+            204,
+            200
+          ],
+          [
+            228,
+            220
+          ],
+          [
+            229,
+            220
+          ]
+        ]
+      },
+      "map": "Dam_Iris",
+      "projection": [
+        {
+          "index": 0,
+          "bytes_by_view": [],
+          "flat_key_count": 0,
+          "flat_memory": null
+        },
+        {
+          "index": 1,
+          "bytes_by_view": [],
+          "flat_key_count": 0,
+          "flat_memory": null
+        },
+        {
+          "index": 2,
+          "bytes_by_view": [
+            1610612736,
+            2415919104
+          ],
+          "flat_key_count": 146,
+          "flat_memory": 1610612736
+        },
+        {
+          "index": 3,
+          "bytes_by_view": [
+            1879048192
+          ],
+          "flat_key_count": 146,
+          "flat_memory": 1879048192
+        },
+        {
+          "index": 4,
+          "bytes_by_view": [
+            2684354560
+          ],
+          "flat_key_count": 146,
+          "flat_memory": 2684354560
+        }
+      ],
+      "full": [
+        {
+          "pixel": [
+            200,
+            200
+          ],
+          "index": 205000,
+          "ring": 0,
+          "value": 2415919104.0,
+          "ratio": 1.125,
+          "RGBA": "#FF0000FF",
+          "matching_points": [
+            2
+          ]
+        },
+        {
+          "pixel": [
+            201,
+            200
+          ],
+          "index": 205001,
+          "ring": 1,
+          "value": 2415919104.0,
+          "ratio": 1.125,
+          "RGBA": "#FF0000FF",
+          "matching_points": [
+            2
+          ]
+        },
+        {
+          "pixel": [
+            204,
+            200
+          ],
+          "index": 205004,
+          "ring": 4,
+          "value": 2684354560.0,
+          "ratio": 1.25,
+          "RGBA": "#9500DAFF",
+          "matching_points": [
+            4
+          ]
+        },
+        {
+          "pixel": [
+            228,
+            220
+          ],
+          "index": 225508,
+          "ring": 20,
+          "value": 2684354560.0,
+          "ratio": 1.25,
+          "RGBA": "#9500DAFF",
+          "matching_points": [
+            4
+          ]
+        },
+        {
+          "pixel": [
+            229,
+            220
+          ],
+          "index": 225509,
+          "ring": -1,
+          "value": null,
+          "ratio": null,
+          "RGBA": "#00000000",
+          "matching_points": []
+        }
+      ],
+      "reduced": [
+        {
+          "pixel": [
+            200,
+            200
+          ],
+          "index": 205000,
+          "ring": 0,
+          "value": 1879048192.0,
+          "ratio": 0.875,
+          "RGBA": "#FFFF00FF",
+          "matching_points": [
+            3
+          ]
+        },
+        {
+          "pixel": [
+            201,
+            200
+          ],
+          "index": 205001,
+          "ring": 1,
+          "value": 1879048192.0,
+          "ratio": 0.875,
+          "RGBA": "#FFFF00FF",
+          "matching_points": [
+            3
+          ]
+        },
+        {
+          "pixel": [
+            204,
+            200
+          ],
+          "index": 205004,
+          "ring": 4,
+          "value": 2684354560.0,
+          "ratio": 1.25,
+          "RGBA": "#9500DAFF",
+          "matching_points": [
+            4
+          ]
+        },
+        {
+          "pixel": [
+            228,
+            220
+          ],
+          "index": 225508,
+          "ring": 20,
+          "value": 2684354560.0,
+          "ratio": 1.25,
+          "RGBA": "#9500DAFF",
+          "matching_points": [
+            4
+          ]
+        },
+        {
+          "pixel": [
+            229,
+            220
+          ],
+          "index": 225509,
+          "ring": -1,
+          "value": null,
+          "ratio": null,
+          "RGBA": "#00000000",
+          "matching_points": []
+        }
+      ],
+      "changed_pixels": 712
+    },
+    {
+      "input": {
+        "note": "合成 /proc/self/status 文本片段，保留行尾换行和数字前的空格。",
+        "metric": "Memory",
+        "quality": 2,
+        "palette": "mobile",
+        "references": [
+          1342177280,
+          1610612736,
+          2147483648,
+          2684354560,
+          3221225472
+        ],
+        "points": [
+          {
+            "xy": [
+              0,
+              0
+            ]
+          },
+          {
+            "xy": [
+              512,
+              512
+            ]
+          },
+          {
+            "xy": [
+              100,
+              100
+            ],
+            "views": [
+              {
+                "raw": {
+                  "status": "Name: sample\nVmRSS:\t  1572864 kB\n"
+                }
+              },
+              {
+                "raw": {
+                  "status": "Name: sample\nVmRSS:\t  1703936 kB\n"
+                }
+              }
+            ]
+          },
+          {
+            "xy": [
+              100.1,
+              100.1
+            ],
+            "views": [
+              {
+                "raw": {
+                  "status": "Name: sample\nVmRSS:\t  1835008 kB\n"
+                }
+              }
+            ]
+          },
+          {
+            "xy": [
+              104,
+              100
+            ],
+            "views": [
+              {
+                "raw": {
+                  "status": "Name: sample\nVmRSS:\t  2621440 kB\n"
+                }
+              }
+            ]
+          }
+        ],
+        "inspect": [
+          [
+            200,
+            200
+          ],
+          [
+            201,
+            200
+          ],
+          [
+            204,
+            200
+          ],
+          [
+            228,
+            220
+          ],
+          [
+            229,
+            220
+          ]
+        ]
+      },
+      "map": "Dam_Iris",
+      "projection": [
+        {
+          "index": 0,
+          "bytes_by_view": [],
+          "flat_key_count": 0,
+          "flat_memory": null
+        },
+        {
+          "index": 1,
+          "bytes_by_view": [],
+          "flat_key_count": 0,
+          "flat_memory": null
+        },
+        {
+          "index": 2,
+          "bytes_by_view": [
+            1610612736,
+            1744830464
+          ],
+          "flat_key_count": 146,
+          "flat_memory": 1610612736
+        },
+        {
+          "index": 3,
+          "bytes_by_view": [
+            1879048192
+          ],
+          "flat_key_count": 146,
+          "flat_memory": 1879048192
+        },
+        {
+          "index": 4,
+          "bytes_by_view": [
+            2684354560
+          ],
+          "flat_key_count": 146,
+          "flat_memory": 2684354560
+        }
+      ],
+      "full": [
+        {
+          "pixel": [
+            200,
+            200
+          ],
+          "index": 205000,
+          "ring": 0,
+          "value": 1879048192.0,
+          "ratio": 0.875,
+          "RGBA": "#FFFF00FF",
+          "matching_points": [
+            3
+          ]
+        },
+        {
+          "pixel": [
+            201,
+            200
+          ],
+          "index": 205001,
+          "ring": 1,
+          "value": 1879048192.0,
+          "ratio": 0.875,
+          "RGBA": "#FFFF00FF",
+          "matching_points": [
+            3
+          ]
+        },
+        {
+          "pixel": [
+            204,
+            200
+          ],
+          "index": 205004,
+          "ring": 4,
+          "value": 2684354560.0,
+          "ratio": 1.25,
+          "RGBA": "#9500DAFF",
+          "matching_points": [
+            4
+          ]
+        },
+        {
+          "pixel": [
+            228,
+            220
+          ],
+          "index": 225508,
+          "ring": 20,
+          "value": 2684354560.0,
+          "ratio": 1.25,
+          "RGBA": "#9500DAFF",
+          "matching_points": [
+            4
+          ]
+        },
+        {
+          "pixel": [
+            229,
+            220
+          ],
+          "index": 225509,
+          "ring": -1,
+          "value": null,
+          "ratio": null,
+          "RGBA": "#00000000",
+          "matching_points": []
+        }
+      ],
+      "reduced": [
+        {
+          "pixel": [
+            200,
+            200
+          ],
+          "index": 205000,
+          "ring": 0,
+          "value": 1879048192.0,
+          "ratio": 0.875,
+          "RGBA": "#FFFF00FF",
+          "matching_points": [
+            3
+          ]
+        },
+        {
+          "pixel": [
+            201,
+            200
+          ],
+          "index": 205001,
+          "ring": 1,
+          "value": 1879048192.0,
+          "ratio": 0.875,
+          "RGBA": "#FFFF00FF",
+          "matching_points": [
+            3
+          ]
+        },
+        {
+          "pixel": [
+            204,
+            200
+          ],
+          "index": 205004,
+          "ring": 4,
+          "value": 2684354560.0,
+          "ratio": 1.25,
+          "RGBA": "#9500DAFF",
+          "matching_points": [
+            4
+          ]
+        },
+        {
+          "pixel": [
+            228,
+            220
+          ],
+          "index": 225508,
+          "ring": 20,
+          "value": 2684354560.0,
+          "ratio": 1.25,
+          "RGBA": "#9500DAFF",
+          "matching_points": [
+            4
+          ]
+        },
+        {
+          "pixel": [
+            229,
+            220
+          ],
+          "index": 225509,
+          "ring": -1,
+          "value": null,
+          "ratio": null,
+          "RGBA": "#00000000",
+          "matching_points": []
+        }
+      ],
+      "changed_pixels": 0
+    }
+  ]
+}

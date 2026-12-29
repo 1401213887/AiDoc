@@ -1,0 +1,15 @@
+{
+  "example": "synthetic",
+  "tag": "test-run",
+  "data": {
+    "platform": "Android",
+    "version": "20261229012345",
+    "pics": [
+      {
+        "camera": "Memory",
+        "worldname": "Profile_2_Lab",
+        "pic_name": "Lab-TEST-20261229012345-MemoryQuality_2.png"
+      }
+    ]
+  }
+}

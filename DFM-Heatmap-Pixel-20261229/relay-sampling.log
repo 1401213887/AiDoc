@@ -1,0 +1,25 @@
+Build ID 8cbb29a1d7283485daf2afc5f257fefb76e96b13
+Offline only. Original arithmetic and branch instructions, synthetic objects and scene, no device, game or service.
+OK constructor stores config SOC=2 GPU=60 near=50 FOV=100, profiler N=2 state=0 index=0 counter=-1
+0 1 1 [('sample', 4, 0, 1, 0), ('position', 0), ('view', 4, 0), ('change', 4, 5, 1)] (5, 0, 2, 1) 0 1610612736
+0 1 0 [('position', 0), ('view', 4, 0), ('change', 4, 5, 1)] (5, 0, 2, 1) 0 1610612736
+0 0 1 [('sample', 4, 0, 0, 0), ('view', 4, 0), ('change', 4, 5, 1)] (5, 0, 2, 1) 0 1610612736
+0 0 0 [('view', 4, 0), ('change', 4, 5, 1)] (5, 0, 2, 1) 0 1610612736
+1 1 1 [('sample', 4, 0, 1, 0), ('save', 0, 0), ('view', 4, 0), ('change', 4, 5, 0)] (5, 0, 2, 1) 1 0
+1 1 0 [('save', 0, 0), ('view', 4, 0), ('change', 4, 5, 0)] (5, 0, 2, 1) 1 0
+1 0 1 [('sample', 4, 0, 0, 0), ('save', 0, 0), ('view', 4, 0), ('change', 4, 5, 0)] (5, 0, 2, 1) 0 0
+1 0 0 [('save', 0, 0), ('view', 4, 0), ('change', 4, 5, 0)] (5, 0, 2, 1) 0 0
+2 1 1 [('sample', 4, 0, 1, 0), ('position', 0), ('change', 4, 8, 0), ('view', 8, 0), ('change', 8, 5, 1), ('capture', 5), ('log', 5)] (5, 0, 2, 2) 0 1610612736
+2 1 0 [('position', 0), ('change', 4, 8, 0), ('view', 8, 0), ('change', 8, 5, 1), ('capture', 5), ('log', 5)] (5, 0, 2, 2) 0 1610612736
+2 0 1 [('sample', 4, 0, 0, 0), ('change', 4, 8, 0), ('view', 8, 0), ('change', 8, 5, 1), ('capture', 5), ('log', 5)] (5, 0, 2, 2) 0 1610612736
+2 0 0 [('change', 4, 8, 0), ('view', 8, 0), ('change', 8, 5, 1), ('capture', 5), ('log', 5)] (5, 0, 2, 2) 0 1610612736
+3 1 1 [('sample', 4, 0, 1, 0), ('position', 0), ('view', 4, 0), ('change', 4, 5, 1)] (5, 0, 2, 1) 0 1610612736
+3 1 0 [('position', 0), ('view', 4, 0), ('change', 4, 5, 1)] (5, 0, 2, 1) 0 1610612736
+3 0 1 [('sample', 4, 0, 0, 0), ('view', 4, 0), ('change', 4, 5, 1)] (5, 0, 2, 1) 0 1610612736
+3 0 0 [('view', 4, 0), ('change', 4, 5, 1)] (5, 0, 2, 1) 0 1610612736
+4 1 1 [('change', 4, 9, 0)] (9, 0, 2, 1) 1 0
+4 1 0 [('change', 4, 9, 0)] (9, 0, 2, 1) 1 0
+4 0 1 [('change', 4, 9, 0)] (9, 0, 2, 1) 0 0
+4 0 0 [('change', 4, 9, 0)] (9, 0, 2, 1) 0 0
+OK 20 full OnTick state-4 entries, 5 types x dirty x listener. Type 2 supplied a matching receipt. 16 x 16 subsequent ticks in state 5 with no notification, increment or write to watched detail storage. Type 1 never appended a detail.
+Adapters: config and world with no controller, empty formatting, type-1 save, position counters, camera, status text, capture-file task and log command. Attachments only record calls. No client or network.

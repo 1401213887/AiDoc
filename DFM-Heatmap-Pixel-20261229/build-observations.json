@@ -1,0 +1,198 @@
+[
+  {
+    "metric": "StaticMeshComponentNum",
+    "platform": "mobile",
+    "assets": 1,
+    "budget": 2,
+    "value": 2,
+    "rgba": "#FF0000FF",
+    "png": "probe-StaticMeshComponentNum-mobile1.png"
+  },
+  {
+    "metric": "StaticMeshComponentNum",
+    "platform": "mobile",
+    "assets": 2,
+    "budget": 2,
+    "value": 3,
+    "rgba": "#9500DAFF",
+    "png": "probe-StaticMeshComponentNum-mobile2.png"
+  },
+  {
+    "metric": "StaticMeshComponentNum",
+    "platform": "hd",
+    "assets": 1,
+    "budget": 2,
+    "value": 2,
+    "rgba": "#FFFF00FF",
+    "png": "probe-StaticMeshComponentNum-hd1.png"
+  },
+  {
+    "metric": "StaticMeshComponentNum",
+    "platform": "hd",
+    "assets": 2,
+    "budget": 2,
+    "value": 3,
+    "rgba": "#FF00FFFF",
+    "png": "probe-StaticMeshComponentNum-hd2.png"
+  },
+  {
+    "metric": "MeshMemorySize",
+    "platform": "mobile",
+    "assets": 1,
+    "budget": 13,
+    "value": 4,
+    "rgba": "#00FF00FF",
+    "png": "probe-MeshMemorySize-mobile1.png"
+  },
+  {
+    "metric": "MeshMemorySize",
+    "platform": "mobile",
+    "assets": 2,
+    "budget": 13,
+    "value": 14,
+    "rgba": "#FF0000FF",
+    "png": "probe-MeshMemorySize-mobile2.png"
+  },
+  {
+    "metric": "MeshMemorySize",
+    "platform": "hd",
+    "assets": 1,
+    "budget": 13,
+    "value": 0,
+    "rgba": "#00FF00FF",
+    "png": "probe-MeshMemorySize-hd1.png"
+  },
+  {
+    "metric": "MeshMemorySize",
+    "platform": "hd",
+    "assets": 2,
+    "budget": 13,
+    "value": 0,
+    "rgba": "#00FF00FF",
+    "png": "probe-MeshMemorySize-hd2.png"
+  },
+  {
+    "metric": "SpotLightCastShadowNum",
+    "platform": "mobile",
+    "assets": 1,
+    "budget": 1000,
+    "value": 1106247680,
+    "rgba": "#9500DAFF",
+    "png": "probe-SpotLightCastShadowNum-mobile1.png",
+    "laboratory_words": [
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        1140850688,
+        1140850688,
+        0
+      ],
+      [
+        1120403456,
+        1120403456,
+        0
+      ],
+      [
+        1120927744,
+        1120403456,
+        1106247680
+      ]
+    ]
+  },
+  {
+    "metric": "SpotLightCastShadowNum",
+    "platform": "mobile",
+    "assets": 2,
+    "budget": 1000,
+    "value": 0,
+    "rgba": "#00FF00FF",
+    "png": "probe-SpotLightCastShadowNum-mobile2.png",
+    "laboratory_words": [
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        1140850688,
+        1140850688,
+        0
+      ],
+      [
+        1120403456,
+        1120403456,
+        0
+      ],
+      [
+        0,
+        0,
+        0
+      ]
+    ]
+  },
+  {
+    "metric": "SpotLightCastShadowNum",
+    "platform": "hd",
+    "assets": 1,
+    "budget": 1000,
+    "value": 1106247680,
+    "rgba": "#0000FFFF",
+    "png": "probe-SpotLightCastShadowNum-hd1.png",
+    "laboratory_words": [
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        1140850688,
+        1140850688,
+        0
+      ],
+      [
+        1120403456,
+        1120403456,
+        0
+      ],
+      [
+        1120927744,
+        1120403456,
+        1106247680
+      ]
+    ]
+  },
+  {
+    "metric": "SpotLightCastShadowNum",
+    "platform": "hd",
+    "assets": 2,
+    "budget": 1000,
+    "value": 1106247680,
+    "rgba": "#0000FFFF",
+    "png": "probe-SpotLightCastShadowNum-hd2.png",
+    "laboratory_words": [
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        1140850688,
+        1140850688,
+        0
+      ],
+      [
+        1120403456,
+        1120403456,
+        0
+      ],
+      [
+        1120927744,
+        1120403456,
+        1106247680
+      ]
+    ]
+  }
+]

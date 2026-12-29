@@ -1,0 +1,9 @@
+Build ID 8cbb29a1d7283485daf2afc5f257fefb76e96b13
+Input is synthetic status text and identity camera rotation API. Stage 1 includes actual Memory reader, type check, detail constructor, Memory write, array append, original 388-byte copy. Position creation from XYZ, bounds and automatic dimensions included. Synthetic table row and position keys, container and C runtime adapters.
+OK view 0 Memory bytes 1610612736 DrawCall and GPUTime slots zero, PointLightNum sentinel retained before any later render producer
+OK view 1 Memory bytes 2415919104 DrawCall and GPUTime slots zero, PointLightNum sentinel retained before any later render producer
+OK view 0 Memory bytes 2147483648 DrawCall and GPUTime slots zero, PointLightNum sentinel retained before any later render producer
+OK view 0 Memory bytes 2684354560 DrawCall and GPUTime slots zero, PointLightNum sentinel retained before any later render producer
+diff 0 (array([-1.0000000e+00,  2.4159191e+09,  2.6843546e+09], dtype=float32), array([1046567,     712,    1297])) -1.0 -1.0 0
+OK integrated Memory mobile 1048576 values & RGBA 2 2007
+Status lines provided by memory-backed I/O. No device. World-composition side query skipped. Coordinates and options supplied. Streaming-stat gate false. No external render override. No model, encoder or network.

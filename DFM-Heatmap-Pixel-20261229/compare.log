@@ -1,0 +1,16 @@
+OK read 144 x 4, detail maximum 84 x 4 (0,1,3,8 views)
+OK native bounds & dimensions 7, projection 5 x 28, all four edges excluded
+OK native lookup and interpolation 834 RGBA comparisons including thresholds, nextafter, zero reference
+OK fill x 25 native vs synchronous vs brute force, including ties, zero, radius 20, edges
+Memory image uses synthetic VmRSS lines via native 0x19593B5C with strlen, strcmp and decimal atol adapters.
+diff 0 (array([ -1.,   0., 240., 330., 360.], dtype=float32), array([1045911,     712,     712,     216,    1025])) -1.0 -1.0 0
+OK integrated BasePassDrawCallNum mobile 1048576 values & RGBA 4 2661
+diff 0 (array([-1.0000000e+00,  2.4159191e+09,  2.6843546e+09], dtype=float32), array([1046567,     712,    1297])) -1.0 -1.0 0
+OK integrated Memory mobile 1048576 values & RGBA 2 2007
+diff 0 (array([-1.  ,  2.25,  3.  ], dtype=float32), array([1046567,     712,    1297])) -1.0 -1.0 0
+OK integrated StreamingTime hd 1048576 values & RGBA 2 2007
+diff 0 (array([-1.,  0.], dtype=float32), array([1046567,    2009])) -1.0 -1.0 0
+OK integrated ScenePerformanceGPU mobile 1048576 values & RGBA 2 2007
+diff 0 (array([-1.,  0.], dtype=float32), array([1046567,    2009])) -1.0 -1.0 0
+OK integrated ScenePerformanceRT mobile 1048576 values & RGBA 2 2007
+OK integrated by name 144 fixed metrics, small 8x8 supplied directly, both palettes & 5 qualities

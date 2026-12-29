@@ -1,0 +1,16 @@
+﻿StatDesName,FilterClassNames,TriToGPUVertexFactor,VertexToGPUVertexFactor,bCheckequal,bDynamicMeshBatch
+Static:,StaticMeshComponent|GPStaticMeshComponent,1.496000051498413,1.784999966621399,0,0
+BatchStatic H0:,GeneBatchHLODStaticMeshComponent_H0|GeneBatchHLODInstancedStaticMeshComponent_H0,1.496000051498413,1.784999966621399,0,0
+BatchStatic H1:,GeneBatchHLODStaticMeshComponent_H1|GeneBatchHLODInstancedStaticMeshComponent_H1,1.496000051498413,1.784999966621399,0,0
+BatchStatic H2:,GeneBatchHLODStaticMeshComponent_H2|GeneBatchHLODInstancedStaticMeshComponent_H2,1.496000051498413,1.784999966621399,0,0
+BatchStatic H3:,GeneBatchHLODStaticMeshComponent_H3|GeneBatchHLODInstancedStaticMeshComponent_H3,1.496000051498413,1.784999966621399,0,0
+Instanced:,InstancedStaticMeshComponent|GeneBatchHLODInstancedStaticMeshComponent,1.496000051498413,1.784999966621399,0,0
+Hierarchical (Tree):,OpenWorldTreeMeshComponent,4.811999797821045,3.687999963760376,1,1
+Hierarchical (Bush):,OpenWorldBushMeshComponent,4.811999797821045,3.687999963760376,1,1
+Hierarchical (Grass):,OpenWorldGrassMeshComponent,7.355000019073486,4.0,1,1
+Hierarchical (Others):,HierarchicalInstancedStaticMeshComponent,1.496000051498413,1.784999966621399,1,1
+Skeletal:,SkeletalMeshComponent,1.496000051498413,1.784999966621399,1,1
+Static(Des):,StaticMeshComponent_Des,1.496000051498413,1.784999966621399,0,0
+Rocks:,StaticMeshComponent_Rocks|InstancedStaticMeshComponent_Rocks|GeneBatchHLODStaticMeshComponent_Rocks|GeneBatchHLODStaticMeshComponent_H0_Rocks|GeneBatchHLODStaticMeshComponent_H1_Rocks|GeneBatchHLODStaticMeshComponent_H2_Rocks|GeneBatchHLODInstancedStaticMeshComponent_Rocks|GeneBatchHLODInstancedStaticMeshComponent_H0_Rocks|GeneBatchHLODInstancedStaticMeshComponent_H1_Rocks|GeneBatchHLODInstancedStaticMeshComponent_H2_Rocks,1.496000051498413,1.784999966621399,0,0
+Landscape:,CDLODComponent,1.496000051498413,1.784999966621399,0,1
+ProxyMesh:,StaticMeshComponent_ProxyMesh,1.496000051498413,1.784999966621399,0,0

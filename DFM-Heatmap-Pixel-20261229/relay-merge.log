@@ -1,0 +1,14 @@
+Build ID 8cbb29a1d7283485daf2afc5f257fefb76e96b13
+OK PerfGear 256 sets + 2560 synthetic config overrides, input->stored internal->visible [(0, 0), (1, 1), (2, 2), (3, 3), (4, 4), (12, 5), (7, 6), (8, 7), (9, 8), (5, 9), (10, 10), (11, 11), (12, 5)]
+OK static special names and 60 actual FAnalyseInfo keys initialized, copied, compared to CSV
+OK cached map lookup with actual row conversion, duplicate first, exact key ignores ASCII case, two missing keys
+Build ID 8cbb29a1d7283485daf2afc5f257fefb76e96b13
+Synthetic numeric JSON API and container adapters, no runtime files, network or device. Fixed fields only.
+Nested 0/1/2/4 views, both platform flags. Only HD requests ScenePerformanceGPU and ScenePerformanceRT. PrimitiveComponentNum queried twice per view and set twice to identical values.
+merge setters [('Null', None), ('Name', 'Memory'), ('N', 12.75), ('Active', True), ('DetailInfos', [9, 5, 4]), ('Inside', 4.25), ('Tag', 'Lab'), ('Deeper', {'Tag': 'Lab'}), ('Child', {'Inside': 4.25, 'Deeper': {'Tag': 'Lab'}})]
+merge setters [('Inside', 4.25), ('Tag', 'Lab'), ('Deeper', {'Tag': 'Lab'}), ('Child', {'Inside': 4.25, 'Deeper': {'Tag': 'Lab'}}), ('DetailInfos', [9, 5, 4]), ('Active', True), ('N', 12.75), ('Name', 'Memory'), ('Null', None)]
+merge setters []
+merge setters []
+merge setters [('empty', {})]
+OK null source/destination, empty, None, JSON null, string, double, boolean, array passed once, recursive child objects and empty object.
+Synthetic getters, setters, reference storage and allocation. No actual document serialization, duplicate-key behavior in destination or external I/O tested.

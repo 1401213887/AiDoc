@@ -1,0 +1,13 @@
+Build ID 8cbb29a1d7283485daf2afc5f257fefb76e96b13
+Synthetic numeric JSON API and container adapters, no runtime files, network or device. Fixed fields only.
+Nested 0/1/2/4 views, both platform flags. Only HD requests ScenePerformanceGPU and ScenePerformanceRT. PrimitiveComponentNum queried twice per view and set twice to identical values.
+OK no views, single-view writer gives no fields
+OK nested 1 views, flat 146 keys, optional filename combinations 4, flat read 1 view, BasePassDrawCallNum 210
+OK nested 2 views, flat 146 keys, optional filename combinations 4, flat read 1 view, BasePassDrawCallNum 210
+OK nested 4 views, flat 146 keys, optional filename combinations 4, flat read 1 view, BasePassDrawCallNum 210
+OK sentinel 264/268 survives mobile nested decode and flat decode. HD nested decode overwrites both with incoming numbers.
+Constructor alone: fixed detail slots fully zeroed 49 untouched 35 other []
+Untouched: PointLightNum,RectLightNum,SpotLightNum,PointLightCastShadowNum,RectLightCastShadowNum,SpotLightCastShadowNum,LightComplexity,BPAllStaticMeshDrawCallNum,SumOfMeshDecalAndStaticMesh,PrimitiveComponentsBeforeOCNum,MeshActiveParticlesNum,SpriteActiveParticlesNum,GPUActiveParticlesNum,NumParticleDrawCalls,StationaryLightCastShadowNum,StationaryMovableLightNoCastShadowNum,LightRendering,CachedPrebakeShadowmapMemory,CompressedPrebakeShadowDepthMemory,NumLightsUsingStandardDeferred,NumLightsUsingTiledDeferred,NumLightsUsingSimpleTiledDeferred,NumUnshadowedLights,NumShadowedLights,WholeSceneShadows,InvalidWholeSceneShadows,PreShadows,CachedPreShadows,PerObjectShadows,PrebakeShadows,GPU_VolumetricFog,GPU_ShadowDepths,GPU_ShadowProjection,GPU_Lights,GPU_LightsAndShadows
+Empty aggregation on sentinel storage needs constructor for ['Memory']
+OK 84/84 fixed values zero after actual constructor, explicit Memory zero and empty-view handling.
+OK HD forces TotleMemorySize and MeshMemorySize to zero and bypasses MeshLODCount update. Seeded 123,456,789 -> 0,0,789.

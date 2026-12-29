@@ -1,0 +1,33 @@
+Build ID 8cbb29a1d7283485daf2afc5f257fefb76e96b13
+OK PerfGear 256 sets + 2560 synthetic config overrides, input->stored internal->visible [(0, 0), (1, 1), (2, 2), (3, 3), (4, 4), (12, 5), (7, 6), (8, 7), (9, 8), (5, 9), (10, 10), (11, 11), (12, 5)]
+OK static special names and 60 actual FAnalyseInfo keys initialized, copied, compared to CSV
+OK cached map lookup with actual row conversion, duplicate first, exact key ignores ASCII case, two missing keys
+Build ID 8cbb29a1d7283485daf2afc5f257fefb76e96b13
+Synthetic numeric JSON API and container adapters, no runtime files, network or device. Fixed fields only.
+Nested 0/1/2/4 views, both platform flags. Only HD requests ScenePerformanceGPU and ScenePerformanceRT. PrimitiveComponentNum queried twice per view and set twice to identical values.
+OK literal path SandboxGame/Config/GPUMetrics.json project prefix supplied, stopped before file read
+OK command list built but never issued ['stat SceneRendering -nodisplay', 'stat InitViews -nodisplay', 'stat physics -nodisplay', 'stat Engine -nodisplay', 'stat Memory -nodisplay', 'stat Foliage -nodisplay']
+OK AddNames comma split ',A,,B,' ['A', 'B']
+OK AddNames comma split 'A, B,A' ['A', ' B', 'A']
+OK AddNames comma split ',,,' []
+OK AddNames comma split 'GPU_Main' ['GPU_Main']
+OK supplied maps test only. Key count=1 per map per view, no external extension callbacks.
+view 0 int,float,gpu,int upper,float lower,missing [21.0, 3.75, -1.0, 21.0, 3.75, -1.0]
+view 1 int,float,gpu,int upper,float lower,missing [22.0, 4.75, -1.0, 22.0, 4.75, -1.0]
+OK default aggregate excludes supplied per-view LabInt (-1.0, '00000000')
+OK default aggregate excludes supplied per-view LabFloat (-1.0, '00000000')
+OK default aggregate excludes supplied per-view LabGPU (-1.0, '00000000')
+OK default aggregate containers empty for source maps. Fixed fields remain available.
+OK single-view writer, 148 numbers, extra fields LabInt=21, LabFloat=3.75, no LabGPU
+Synthetic in-memory data only. No game, device or network. No assertion that this config or any of these keys are used in a real task.
+seeded aggregate keys control only LabInt 0 22
+seeded aggregate keys control only LabFloat 0.0 4.75
+seeded aggregate keys control only LabGPU 2.5 2.5
+OK original StatsNames iteration with synthetic accessors [] []
+OK original StatsNames iteration with synthetic accessors [{'Name': 'A', 'Ignore': True}] []
+OK original StatsNames iteration with synthetic accessors [{'Name': 'A'}, {'Name': 'B', 'Ignore': True}, {'Name': 'C', 'Ignore': False}, {'Name': 'A'}] ['A', 'C', 'A']
+OK nonempty names early return. Adapters supply JSON getters, map storage, allocation and file prefix. No file read.
+OK grouped AddStatsNames [('G', ',,,')] {}
+OK grouped AddStatsNames [('G', 'A,, B,A,')] {'G': ['A', ' B', 'A']}
+OK grouped AddStatsNames [('G', 'P,P'), ('g', 'Q'), ('Other', 'S')] {'G': ['P', 'P', 'Q'], 'Other': ['S']}
+Synthetic map insert and allocation, native ASCII lookup, split, append and copy. No real GPUMetrics.json.

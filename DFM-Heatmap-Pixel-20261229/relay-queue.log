@@ -1,0 +1,15 @@
+Build ID 8cbb29a1d7283485daf2afc5f257fefb76e96b13
+Offline only. Original arithmetic and branch instructions, synthetic objects and scene, no device, game or service.
+OK constructor stores config SOC=2 GPU=60 near=50 FOV=100, profiler N=2 state=0 index=0 counter=-1
+OK 2 x 15 event arguments -1, 0..13. Only -1 increments Flow.CurrentProfileMap and requests both continuations. No sample advance. Continuation calls recorded only.
+OK simulated completion 0 0 queue empty -> state 13 [('submit', 'test-a.bin', 'ueprofile', 0, 0, 0), ('start', 'test-a.bin'), ('query', 1), ('query', 0), ('state', -1, 10), ('world', 1, 10)]
+OK simulated completion 0 200 queue empty -> state 13 [('submit', 'test-a.bin', 'ueprofile', 0, 0, 0), ('start', 'test-a.bin'), ('query', 1), ('query', 0), ('state', -1, 10), ('world', 1, 10)]
+OK simulated completion 1 199 queue empty -> state 13 [('submit', 'test-a.bin', 'ueprofile', 0, 0, 0), ('start', 'test-a.bin'), ('query', 1), ('query', 0), ('state', -1, 10), ('world', 1, 10)]
+OK simulated completion 1 200 queue empty -> state 13 [('submit', 'test-a.bin', 'ueprofile', 0, 0, 0), ('start', 'test-a.bin'), ('query', 1), ('query', 0), ('state', -1, 10), ('world', 1, 10)]
+OK simulated completion 1 204 queue empty -> state 13 [('submit', 'test-a.bin', 'ueprofile', 0, 0, 0), ('start', 'test-a.bin'), ('query', 1), ('query', 0), ('state', -1, 10), ('world', 1, 10)]
+OK simulated completion 1 299 queue empty -> state 13 [('submit', 'test-a.bin', 'ueprofile', 0, 0, 0), ('start', 'test-a.bin'), ('query', 1), ('query', 0), ('state', -1, 10), ('world', 1, 10)]
+OK simulated completion 1 300 queue empty -> state 13 [('submit', 'test-a.bin', 'ueprofile', 0, 0, 0), ('start', 'test-a.bin'), ('query', 1), ('query', 0), ('state', -1, 10), ('world', 1, 10)]
+OK simulated completion 1 403 queue empty -> state 13 [('submit', 'test-a.bin', 'ueprofile', 0, 0, 0), ('start', 'test-a.bin'), ('query', 1), ('query', 0), ('state', -1, 10), ('world', 1, 10)]
+OK simulated completion 1 500 queue empty -> state 13 [('submit', 'test-a.bin', 'ueprofile', 0, 0, 0), ('start', 'test-a.bin'), ('query', 1), ('query', 0), ('state', -1, 10), ('world', 1, 10)]
+OK 3-file counts [('submit', 'test-0.bin', 'ueprofile', 0, 0, 0), ('start', 'test-0.bin'), ('query', 1), ('submit', 'test-1.bin', 'ueprofile', 0, 0, 0), ('query', 2), ('submit', 'test-2.bin', 'ueprofile', 0, 0, 0), ('query', 3), ('start', 'test-1.bin'), ('query', 2), ('start', 'test-2.bin'), ('query', 1), ('query', 0), ('state', -1, 10), ('world', 1, 10)]
+Input path provided to OnUploadFile directly and file check simulated both ways. No real data, I/O, request, game, or service. Queue start stopped before transport, completion injected separately.

@@ -1,13 +1,25 @@
 # 三角洲手游跑图性能热力图与 S1Game 落地方案
-三角洲手游国服 Android 1.201.37119.49 的 `FOpenWorldSceneProfiler` 已有按位置、视角和画质预算生成 PNG 并按条件提交 DWorldTools 的代码。S1Game 已能记录位置、朝向和 Stat，建议先把 NeoRing 的逐帧窗口与实际相机对齐。历史 200 点中有 80 个屏显长读数被旧识别流程缩小，其中 71 个同时有 World Partition 告警。采集有效性是首要验收项。
+三角洲手游国服 Android 1.201.37119.49 已能从位置和视角记录复算无底图热力图。内存指标还可从系统的 VmRSS 起算。渲染统计写回、状态 5 的出口和启用模型的预测公式仍未确认。第 1 至 4 节讲三角洲，第 5 节起为独立的 S1Game 方案。
 
-**阅读入口**　[三角洲的取证范围](#part1)　[工程改动清单](#part5)　[NeoRing 200 点复核](#part6)　[分期验收](#part9)　[点位明细](#part11)
+**阅读入口**　[DFM 像素复算与证据表](file:///E:/AiDoc/DFM-Heatmap-Pixel-20261229/index.html)　[三角洲的取证范围](#part1)　[工程改动清单](#part5)　[NeoRing 200 点复核](#part6)　[分期验收](#part9)　[点位明细](#part11)
 
 <a id="part1"></a>
 
 ## 1　OpenWorldSceneProfiler 如何从跑图生成空间性能热力图
 
 **有这项研发测试能力。** 一条原生路径把地图上的采样点、相机方向和性能读数连到按指标生成的二维图像，并带有图片提交逻辑。现有材料没有普通玩家对局触发它的证据。`map-heatmap.md:5` `Perf-Heatmap-20261229.md:3-5`
+
+### 整套系统的原理摸清了吗
+
+**普通指标从记录到颜色已经过同版指令对照。** 五张合成图共 5,242,880 个像素的数值与颜色一致。测试代入样本和表行并模拟容器操作，尚未与同轮真机 PNG 对照。单个视角内的跨帧取数、同一位置的视角取大、同像素不同位置取大，要分开理解。`Perf-Heatmap-Pixel-20261229.md:114-119` `Perf-Heatmap-20261229.md:50`
+
+| 问题 | 已经能解释 | 还不能确定 |
+|---|---|---|
+| 一个视角的数值从哪里来 | 60 个位置字段、84 个视角字段可读取，52 个可追到采集或统计块写入。内存、流送时长有更完整的路径。`Perf-Heatmap-Pixel-20261229.md:25-32` | BasePassDrawCallNum 与 GPUTime 的有效渲染回填、跨帧口径、状态 5 如何继续。`Perf-Heatmap-Pixel-20261229.md:48-61` |
+| 一个像素为何变红 | 两层取大、四边排除、半径 20 的最近源补洞、普通色带和专项配色均已核验。`Perf-Heatmap-Pixel-20261229.md:68-91` | 启用推理的模型及综合总分公式。同版默认专项路径返回双零。`Perf-Heatmap-Pixel-20261229.md:95-97` 两个预测入口共 40 次测试均没有读取传入的特征对象。`Perf-Heatmap-Methods-20261229.md:35-39` |
+| 生成的图如何反馈 | 已核入口同时受任务和指标开关约束，能生成 PNG 并构造 DWorld 图片提交信息。`Perf-Heatmap-20261229.md:44-46` | 平台如何接收、跨设备汇总、比较版本和展示。是否有普通玩家对局触发这条路径也没有证据。 |
+
+**可以直接改读数验算。** 打开 [离线像素演算与 13 个状态入口](file:///E:/AiDoc/DFM-Heatmap-Pixel-20261229/index.html)，能切换系统内存与绘制次数案例、检查 144 个固定字段的来源，也能下载 [复算器与样例](file:///E:/AiDoc/DFM-Heatmap-Pixel-20261229.zip)。合成案例里，原始视角值 210 和 330 先取 330，同像素的另一位置为 270，结果仍为 330。附近未采样的点也能变红。`Perf-Heatmap-Pixel-20261229.md:7-21`
 
 1. **选择区域。** 任务提供地图、区域、点位与目标位姿。地图决定候选指标表，画质决定所用参考值。`Perf-Heatmap-20261229.md:11-14` `Perf-Heatmap-20261229.md:20`
 2. **定位后测量。** 等待场景状态满足要求，在就绪点位按视角记录位置、方向、POI 和指标。`Perf-Heatmap-20261229.md:19`
@@ -28,9 +40,13 @@
 | 区域与点位 | 候选方法有 NavMesh、Collision、NavMesh_Hydrant。区域能指定间距、二维边界、子区、关卡和渲染详情点，自定义点带位置和朝向。 | `OpenWorldStreaming.hpp:358-363` `OpenWorldStreaming.hpp:1209-1221` `OpenWorldStreaming.hpp:2160-2173` |
 | 连续路线 | 位置数组、记录文件、样条、分段命令和流送等待均有字段，另有速度、POI 和位置更新接口。尚未证实每条路线都进入同一出图分支。 | `OpenWorldSceneAutommation.hpp:27-48` `OpenWorldSceneAutommation.hpp:67-84` `OpenWorldSceneAutommation.hpp:143-167` |
 
-**调度有等待阶段。** `0x92DB94C` 调度，`0x92E5C98` 定位加载，`0x92E64DC` 检查就绪条件及队列。`0x92E68CC` 的同一条进度日志含 PerfQuality、Location、Rotation、POI、FPS 和 MeshMemory KB，并调用接收 Pitch、Yaw 和帧号的 `0x92DDB34`。配置提供 SOC 和 GPU 等待帧字段，实际角度数和帧数还需读取任务资产。`Perf-Heatmap-20261229.md:19` `OpenWorldStreaming.hpp:2755-2766`
+**调度有等待阶段。** `0x92DB94C` 调度，`0x92E5C98` 定位加载，`0x92E64DC` 检查就绪条件及队列。`0x92E68CC` 的同一条进度日志含 PerfQuality、Location、Rotation、POI、FPS 和 MeshMemory KB。其中一条分支会调用 `0x92DDB34`，它的调试日志包含 Pitch、Yaw 和帧号。配置提供 SOC 和 GPU 等待帧字段，实际角度数和帧数还需读取任务资产。`Perf-Heatmap-20261229.md:19` `OpenWorldStreaming.hpp:2755-2766`
+
+**同一个位置可以保留多条视角明细。** 同版调度表中，状态 2 进入定位加载，状态 3 检查就绪，状态 4 按类型分支。`0x92E6E08` 和 `0x92E7468` 两处都能调用 `CollectGameThreadProfileData`。在追加明细的分支中，代码先取最后一条位置记录，再将它内部的明细数量加一，写入新条目。两处调用后均可进入状态 5，此处能看到计数递减。状态号只适用于该版。倒计时初值取 SOCWiatFrameCount，已对调度器和 CollectRenderThreadProfileData 各连续执行四次。计数从 2 降到 −2 时状态始终为 5，采样游标也没有变。`Perf-Heatmap-Methods-20261229.md:3-14` `Perf-Heatmap-Pixel-20261229.md:37-48` `map-heatmap.md:19-26` `Perf-Heatmap-20261229.md:19`
 
 在这条路径上能查到 StreamingTime、MeshMemorySize、BasePassDrawCallNum、BasePassTriNum、GPUTime、GPU_ShadowDepths 等指标的读取代码。单项是否启用、计时器在某台手机上是否有效，仍需对应的表行和实测。预测 GPU 评分与实测 GPU 时间需要分别标注。`Perf-Heatmap-20261229.md:40`
+
+**流送计时何时停止。** 进度分量 PercentageProgresses.Z 超过 99 且流送关卡的可见性一致时，符合条件的点会记下单精度时钟差。之后检查额外停留时间及队列，所以总停留时间可以比 StreamingTime 更长。`Perf-Heatmap-Pixel-20261229.md:30` `Perf-Heatmap-Pixel-20261229.md:57`
 
 <a id="part3"></a>
 
@@ -38,25 +54,27 @@
 
 **普通成本分支会保留同像素更高的读数，再按本档预算着色。** 这样容易发现某个高成本朝向，代价是单个像素无法反映出现频率、楼层和持续时长。专项评分另有处理，不能把这个规则推广到所有指标。`Perf-Heatmap-20261229.md:21-22`
 
-**合成示例，非实测。** 取世界 X 范围 0–800、Y 范围 0–600，栅格宽 W = 8、高 H = 6，列号 0 到 7、行号 0 到 5。行向下递增。只演算范围内部的一个点，边界等于最大值时的钳位行为未核实。`Perf-Heatmap-20261229.md:21`
+**合成示例，非实测。** 为便于看清行列，下面单独用 8 × 6 演示投影，列号 0 到 7、行号 0 到 5，行向下递增。若 X 范围 0–800、Y 范围 0–600，实际无底图算法会算出 800 × 600。它按短轴求整数倍率，再分别与截断后的跨度相乘。恰好落在任一边界的点均不直接参与写值。`Perf-Heatmap-Pixel-20261229.md:69-71`
 
 | 步骤 | 算法 | 代入点 (350, 250) |
 |---|---|---|
 | 列 | `px = floor((x − minX) × W / (maxX − minX))` | floor(350 × 8 / 800) = 3 |
 | 行 | `py = floor((y − minY) × H / (maxY − minY))` | floor(250 × 6 / 600) = 2 |
 | 行优先索引 | `index = py × W + px` | 像素 (3, 2) 的索引为 2 × 8 + 3 = 19 |
-| 成本聚合 | 已核普通分支保留更大值，后续还有图像处理 | 假设朝向 A 为 210 次绘制，B 为 330，保留 330。灰格表示没有给出样本。 |
+| 成本聚合 | 普通指标先对视角按字段取大，再比较同像素的多个位置 | 假设朝向 A 为 210 次绘制，B 为 330，保留 330。灰格表示没有给出样本。 |
+
+**填补空像素。** 在原始非负格外逐圈扩展到 20 像素。每格优先取最近的方环，同环内有多个候选才取最大值。仍然空缺的格透明，读数为 0 的格有效。`Perf-Heatmap-Pixel-20261229.md:76-78`
 
 **预算跟着模式与画质走。** 移动端 MP、SOL、Blasting 有各自的 SceneProfileMetric 表和对应 PC 表。Cracked 取 MP，Dam_Iris 取 SOL。表行包含 MetricName、DesName、bNeedUpload，以及 VeryHigh、High、Medium、Low、VeryLow 五档参考值。`DefaultOpenWorldSettings.ini:290-292` `OpenWorldStreaming.hpp:1157-1167`
 
-普通分支按 `读数 / 参考值` 同可缩放区间比较。假设参考值为 300、缩放为 1，330 ÷ 300 = **1.10**，即超预算 10%，对应红色区间。下面是移动端配置的锚点，颜色可插值，边界归属不作额外推断。HD 有独立色表。`Perf-Heatmap-20261229.md:22` `DefaultOpenWorldSettings.ini:287-289` `OpenWorldStreaming.hpp:2791-2795`
+普通分支按 `读数 / 参考值` 同可缩放区间比较。假设参考值为 300、缩放为 1，330 ÷ 300 = **1.10**，即超预算 10%，对应红色区间。下表为移动端普通指标的颜色，左闭右开，直接取色，超出上界取末色。HD 有独立色表。专项分支以“上界减当前值”为分母计算颜色系数，转整数后取低 8 位。`Perf-Heatmap-Pixel-20261229.md:82-91` `Perf-Heatmap-20261229.md:22` `DefaultOpenWorldSettings.ini:287-289` `OpenWorldStreaming.hpp:2791-2795`
 
 | 相对参考值 | 锚点 | 成本指标的读法 |
 |---|---|---|
-| 0–0.8 | 绿 | 低于约八成预算 |
-| 0.8–1.0 | 黄 | 接近预算 |
-| 1.0–1.2 | 红 | 接近或略超预算 |
-| 1.2–100 | 紫 | 超出约两成或更多 |
+| [0, 0.8) | 绿 | 低于约八成预算 |
+| [0.8, 1.0) | 黄 | 接近预算 |
+| [1.0, 1.2) | 红 | 接近或略超预算 |
+| [1.2, 100) | 紫 | 超出约两成或更多 |
 
 `OpenWorldProfilerTipsSettings` 另有 21 个 ProfileKey，属于提示设置。仅靠这个数字无法推算实际图片数量。`DefaultOpenWorldSettings.ini:1-2` `Perf-Heatmap-20261229.md:38`
 
@@ -65,6 +83,10 @@
 ## 4　ProfileImages PNG、DWorldUpload 条件与反馈边界
 
 **能确认代码会在满足条件时进入图片生成和提交流程。** 要验证某一次任务真的送达，还缺同一 ReportTag 的输出文件、运行日志和服务端回执。`Perf-Heatmap-20261229.md:23` `Perf-Heatmap-20261229.md:44-46`
+
+**注意报告的读写方向。** 嵌套读入能处理 DetailInfos 数组，单视角写出只用第一条明细。热力图按字段取最大值，首条视角的数据未必能解释整张图。结束函数中能追到 JSON 路径构造和释放，尚未确认实际写出。`Perf-Heatmap-Pixel-20261229.md:103-106`
+
+**回传字段如何读。** 本入口的 camera 填指标名，worldname 由画质档和区域拼成，version 填时间串。首阶段成功且有待提交对象时，才会继续提交图片描述。初始计数为零且只走这条链，连续失败时元数据最多尝试三次，含首次。`Perf-Heatmap-Methods-20261229.md:61-71`
 
 | 环节 | 已核实的行为 | 仍需补证 |
 |---|---|---|
@@ -143,7 +165,7 @@
 ### 采集状态与数据归属
 
 1. **生成任务。** 首轮用第 6 节的五个坐标，保持默认材质与现有加载距离。冻结包版本、地图版本、点集、画质、实际生效的渲染路径、渲染分辨率、帧限、FOV、温度与电量状态。冷启动、重进、连续移动、定点传送各自有独立模式。`S1Game-Mobile-Priorities.md:46-48`
-2. **从请求定位开始计时。** 分别记录命令时刻、Pawn 到位、目标流送源就绪、地面碰撞通过和相机稳定时刻。优先用 `UWorldPartitionSubsystem::IsStreamingCompleted` 按目标源检查，记录全局状态供诊断。无匹配流送源时标明降级，WP 完成仍需验证落地与碰撞。定点超时单列到达失败及已等待时长，每次重投增加 Attempt。`WorldPartitionSubsystem.h:103-114`
+2. **从请求定位开始计时。** 分别记录命令时刻、Pawn 到位、目标流送源就绪、地面碰撞通过和相机稳定时刻。按第 9 节同时核对流送源、目标格命中和激活查询，记录全局状态供诊断。流送源缺失或目标格无法确认时单列原因。定点超时单列到达失败及已等待时长，每次重投增加 Attempt。`WorldPartitionSubsystem.h:103-114`
 3. **按视角预热。** 第一轮取 Yaw 0°、90°、180°、270°，固定 Pitch 和 FOV。建议先检查实际位姿连续 10 帧稳定，随后预热 30 帧。首轮地面点可试用 XY 偏差 ≤ 100 cm、相机角误差 ≤ 2°、等待上限 45 s，结合碰撞与地面高度标定 Z。高台、多层建筑需指定层和着陆面。计时覆盖等待全程，禁止仅因性能慢就剔除样本。
 4. **采稳定窗口。** 每个视角固定试采 5 s，以 120 个不同来源帧作为分位数可靠性提示。5 s 只有 100 帧相当于 20 FPS，即使帧源完整也会低于这个数。此时照常报帧数、慢帧、P95 与超时比例，标注样本量偏低。用来源帧号连续性判断采集缺失，避免把真正的低帧率过滤掉。中途失去到位条件时拆段。连续移动另用带时间戳的路径窗口，不应用静止判据。
 5. **完成一个视角就保存。** 先写临时分片，成功关闭并校验字段后提交索引。截图、Trace 和 MeshDraw 报告在独立诊断轮采集，带回同一个样本键。重启仅重试未完成的键。首轮 5 点 × 4 朝向 = 20 个计划窗口，完整批次 200 × 4 = 800 个。5 s 稳态的理论下限是 4000 s，约 67 分钟，未计传送、预热和重试。建议分批复测固定对照点，监控温升和降频。
@@ -161,8 +183,8 @@
 | 建议文件 | 写入内容 | 消费方 |
 |---|---|---|
 | `run.json` | RunId、SchemaVersion、CL、包标识、地图和点表版本、模式、设备与画质、实际管线、分辨率、帧限、材质和加载距离、预算版本、地图中心及半范围 | 离线脚本先检查两轮条件是否一致，差异项单列 |
-| `views.csv` | RunId、Mode、PointId、Layer、Attempt、ViewId、目标 XYZ、实际 Pawn XYZ、Camera XYZ、Pitch、Yaw、Roll、FOV、阶段起止、就绪状态、失败原因、截图路径 | 点表对账、失败分布、回跳及复跑 |
-| `frames.csv` | 视角完整键、Phase、单调时钟、采样帧号、来源帧号或未知标记、FrameMs、GameMs、RenderMs、RHIMs、Draws、Prims、GPUms、有效位、内存字节与采样时刻 | 逐帧窗口和采样完整率。低频内存记录按时间关联，不复制成独立帧样本 |
+| `views.csv` | RunId、Mode、PointId、Layer、Attempt、ViewId、目标 XYZ、实际 Pawn XYZ、Camera XYZ、Pitch、Yaw、Roll、FOV、阶段起止、流送源状态、目标格命中数、激活查询结果、落地与相机状态、失败原因、截图路径 | 点表对账、失败分布、回跳及复跑 |
+| `frames.csv` | 视角完整键、Phase、单调时钟、采样帧号、Unit 游标、来源帧号或未知标记、FrameMs、GameMs、RenderMs、RHIMs、Draws、Prims、GPUms、有效位、内存字节与采样时刻 | 逐帧窗口和采样完整率。低频内存记录按时间关联，不复制成独立帧样本 |
 | `budgets.csv` | 地图、设备档、画质、管线、分辨率、帧限、指标名、统计量、单位、上限、版本 | 同类预算归一化，没预算或预算非正时只显示绝对值 |
 | `cells.csv`、`index.html`、`diff.csv` | 格索引、指标、分位数、预算比、有效与预期视角数、最差样本键、相机、证据链接、基线差值 | 研发和美术从热格找到依据，QA 复跑同一镜头 |
 
@@ -196,12 +218,32 @@
 
 ## 9　实施顺序、验收清单与版本回归
 
-**先验采样是否可信，再扩大点数，最后设置回归门槛。** 下表是建议拆分的工作项，均未提交工程变更。
+**可以启动 S1Game 测试包的五点试采和离线出图开发。** 现有入口能接收坐标，项目已有流送查询、Stat 读取和编辑器定位。三角洲后台如何接收图片不影响首版。历史 200 点验证了目标坐标、日志和截图能相互查找。要把热格用于版本判断，还缺同一候选包的连续帧、实际落点、相机复现和重复测量。以下为实施与验收建议，未在真机执行。
+
+### 先用一个固定镜头验证计时
+
+**先跑 #12，确认测试包能用。** 在开启 `STATS` 的非 Shipping Android 包上，核对入口可调用、客户端实际帧限和分片能写出并读回。先用显式坐标，保持默认材质与加载距离。由一个任务管理读数，避免两套记录器互相重置。`S1GameCheatExtension.cpp:9479-9486` `S1GameCheatExtension.cpp:10500-10516`
+
+**把引擎帧和 Unit 更新分开检查。** 建议由 CheatExtension 的 Tick 驱动任务，在采集期间注册 `OnEndFrame`，结束或切换世界时解除。每次在相同阶段记录 `GFrameCounter`、单调时间、`CurrentIndex` 和 `RawFrameTime`。主循环先更新计时、执行 Tick，在帧末广播之后递增帧号。`RenderStatUnit` 调用 `DrawStat` 才有这条读数更新路径。非 Shipping 的历史游标从 199 回到 0 属于正常更新，它只能提示历史槽是否推进。引擎帧号也不能代替 GPU 来源帧号。`LaunchEngineLoop.cpp:6063-6064` `LaunchEngineLoop.cpp:6213` `LaunchEngineLoop.cpp:6510-6513` `UnrealEngine.cpp:19998-20004` `UnrealClient.h:307-318` `UnrealClient.cpp:431-450`
+
+**试验与失败处理。** 同一镜头关闭和开启 Unit 各录 15 秒，回读开关状态，再做一次已知负载变化的对照。已有代码会请求 `stat unit -nodisplay`。用时间戳和同轮 Trace 对齐帧间隔，核实刷新频率、缺口和跨视角偏移。固定帧率设置可能改写逻辑时间，需连同固定步长和实际帧限一起记录。若游标停滞、数据为空或帧归属不明，保留原始记录并标明原因，暂停用这段数据计算稳态 P95。真实慢帧照常保留。GPU 校准可单独进行。`S1GameCheatExtension.cpp:8959-8966` `UnrealClient.cpp:343-364` `UnrealEngine.cpp:2977-2995`
+
+### 再确认采到的是目标场景
+
+**传送请求和到达分开记。** `SetPerfTestLocAndRot` 在客户端会转发命令，权限端调用 `TeleportTo` 时没有检查返回值，随后还会设置旋转。每次尝试独立记录目标、实际 Pawn、所在楼层、地面碰撞、相机位置、朝向和 FOV。用 #72 验证错层不能进入稳态图，用 #98 验证重投后只关联本次尝试。`S1GameCheatExtension.cpp:2757-2778` `S1GameCheatExtension.cpp:10416-10424`
+
+**流送完成有两种容易误判的情况。** 传入的提供者取不到流送源时，子系统直接返回 `true`。玩家控制器关闭流送源时可走到这条分支。显式查询也可能没有命中任何格子，此时遍历没有执行，结果保留初值 `true`。这两种情况是源码显示的风险，历史日志不能证明它们曾经发生。`WorldPartitionSubsystem.cpp:836-847` `PlayerController.cpp:3844-3852` `WorldPartitionStreamingPolicy.cpp:1194-1205` `WorldPartitionStreamingPolicy.cpp:1238-1248`
+
+**NeoRing 建议这样验收。** 参考项目已有的目标位置、网格与半径查询，在同一个 World Partition 的局部坐标系下使用相同查询条件。先清空结果数组，检查 `GetIntersectingCells` 是否成功且命中目标格，再检查 `IsStreamingCompleted(Activated, …, false)`。计数只在到位检查阶段采集。分别记录源缺失、查询失败、零命中、等待激活、错层与相机未稳，非 WP 地图另记“不适用”。同时满足目标场景、地面和相机条件才开始预热。首轮不额外增加预加载源或改变加载范围。`GUVCoreLibrary.cpp:266-275` `StandaloneTeleportPreloader.cpp:262-276` `WorldPartitionSubsystem.cpp:874-892` `WorldPartition.h:515-517` `WorldPartitionStreamingPolicy.cpp:254-270` `WorldPartitionStreamingPolicy.cpp:290-296`
+
+### 从五点试采到版本回归
+
+首轮选 #12、#72、#92、#98、#165，每点四个朝向。按任务、模式、点位、楼层和朝向对账 20 个计划窗口，重投保留不同的 Attempt。20 个结果中可以包含明确的失败。若全都失败，或没有可复算、可复现的有效镜头，采集仍未通过。先从一个成功样本手工回跳，核对地图、FOV 和同机复测画面，再扩展到全图。`ScenePerfDataPanel.cpp:386-408`
 
 | 阶段 | 执行位置与交付物 | 通过条件 |
 |---|---|---|
-| P0 · 五点试采 | 客户端在 CheatExtension 的热点入口旁增加独立的测试采集状态，沿用 Stat 读取。QA 在 NeoRing 配置 5 点 × 4 朝向，附加多区域、单点、尾点与中断重跑用例 | 20 个计划键全部有结果，成功、超时、失败可对账。首条预采不入表，最后一个点的 4 个朝向都尝试过。重投不串号。原始长读数保留精度，缺字段不补零 |
-| P1 · 本地出图 | QA 工具放在 `Tools/UEQAAgents` 下独立读取分片，先出稳态 P95、流送就绪时长、失败点、Draws 和 Prims。渲染与场景组复查高成本镜头 | 三个地标方向一致。抽查 5 个热格均能回到同一条样本，重算数字与图一致。无数据不填色。固定包开启和关闭采集各复测，记录测量开销 |
+| P0 · 五点试采 | 客户端在 CheatExtension 的热点入口旁增加独立的测试采集状态，沿用 Stat 读取。QA 在 NeoRing 配置 5 点 × 4 朝向，附加多区域、单点、尾点与中断重跑用例 | 20 个计划键全部有结果，成功、超时、失败可对账。首条预采不入表，最后一个点的 4 个朝向都尝试过。重投与切换朝向不串帧。至少一个成功窗口可从原始帧重算 P95。原始长读数保留精度，缺字段不补零 |
+| P1 · 本地出图 | QA 工具放在 `Tools/UEQAAgents` 下独立读取分片，先出稳态 P95、流送就绪时长、失败点、Draws 和 Prims。渲染与场景组复查高成本镜头 | 三个地标方向一致。逐个复核试点有效格，至少一个镜头能按相机位姿回跳，原始帧重算的 P95 与图一致。扩大样本后再抽查 5 个热格。无数据不填色。固定包开启和关闭采集各复测，记录测量开销 |
 | P2 · 200 点与路线 | 扩到 800 个视角。按设备档、画质和实际管线分别建立基线，在相同地点补连续移动与重进路线 | 同一组条件至少独立跑 3 轮，报告成功率与重跑波动。失败点和缺失覆盖单列，路线结果与传送结果分开。按相同视角对齐版本，注明最差朝向是否切换 |
 | P3 · 反馈回归 | 工具组给 ScenePerfDataPanel 增加带地图和字段校验的导入，QA 归档同一任务的图、差异表和证据。按问题类型分派 | 任何回归可追至包、设备、地点、镜头、原始窗口与复测结果。没有匹配基线时标为不可比。只有复测能重现且超过波动范围的项才建议纳入自动拦截 |
 
@@ -220,7 +262,7 @@
 
 **三角洲部分来自同版配置、反射头和原生静态分析，S1Game 部分来自 DevTest 工作树与旧批次记录。** 原生定位写静态虚拟地址，引用行号指向取证记录。S1Game 行号以 2026-12-29 本地文件为准。
 
-- 国服 Android `1.201.37119.49`，Build ID `8cbb29a1d7283485daf2afc5f257fefb76e96b13`。已对照 23 个直接调用点和回调重定位。`Perf-Heatmap-20261229.md:56` [原生路径取证记录](file:///F:/dfm-workspace/reports/Perf-Heatmap-20261229.md) · [知识卡](file:///F:/dfm-workspace/knowledge/performance/map-heatmap.md) · [指标配置](file:///F:/dfm-re-kit.tar/dfm-re-kit/artifacts/pak/DeltaForce/Config/DefaultOpenWorldSettings.ini) · [导出头](file:///F:/dfm-re-kit.tar/dfm-re-kit/resources/andueprober/dfm-1.201.37119.49/SDK/Packages/OpenWorldStreaming.hpp)
+- 国服 Android `1.201.37119.49`，Build ID `8cbb29a1d7283485daf2afc5f257fefb76e96b13`。首轮已对照 23 个直接调用点和回调重定位。追问复查了调度表和 10 个直接调用点，复查范围与首轮有重叠。`Perf-Heatmap-20261229.md:56` [原生路径取证记录](file:///F:/dfm-workspace/reports/Perf-Heatmap-20261229.md) · [知识卡](file:///F:/dfm-workspace/knowledge/performance/map-heatmap.md) · [指标配置](file:///F:/dfm-re-kit.tar/dfm-re-kit/artifacts/pak/DeltaForce/Config/DefaultOpenWorldSettings.ini) · [导出头](file:///F:/dfm-re-kit.tar/dfm-re-kit/resources/andueprober/dfm-1.201.37119.49/SDK/Packages/OpenWorldStreaming.hpp)
 - 本地引擎 Build.version 为 5.5.4，Changelist 1374017，分支 ++GR+DevTest。历史截图标注 LocalCL 1373072，不把工作树等同于历史测试包。`Build.version:2-9` `S1Game-Mobile-Priorities.md:34` [采集实现](file:///D:/GR_DevTest/S1Game/Plugins/GameFeatures/CheatExtension/Source/CheatExtension/Private/S1GameCheatExtension.cpp) · [高度表](file:///D:/GR_DevTest/S1Game/Source/S1Framework/S1Game/Actor/S1GameplayHeightMapActor_2.cpp) · [编辑器面板](file:///D:/GR_DevTest/S1Game/Plugins/Editor/ScenePerfDataDisplayer/Source/ScenePerfDataDisplayer/Private/ScenePerfDataPanel.cpp) · [WP 查询](file:///D:/GR_DevTest/UE5EA/Engine/Source/Runtime/Engine/Public/WorldPartition/WorldPartitionSubsystem.h) · [路线](file:///D:/GR_DevTest/Tools/UEQAAgents/script/RunScene_NeoRing1.txt)
 - [历史点位复核表](file:///D:/GR_DevTest/docs/S1Game-Mobile-NeoRing-Audit.csv) · [采集日志](file:///D:/GR_DevTest/S1Game/Saved/Screenshots/neoring_grid_200_20261224/_run.log) · [历史评估文档](file:///D:/GR_DevTest/docs/S1Game-Mobile-Priorities.md) · [#72 原图](file:///D:/GR_DevTest/S1Game/Saved/Screenshots/neoring_grid_200_20261224/tp072.png) · [#92 原图](file:///D:/GR_DevTest/S1Game/Saved/Screenshots/neoring_grid_200_20261224/tp092.png) · [#98 原图](file:///D:/GR_DevTest/S1Game/Saved/Screenshots/neoring_grid_200_20261224/tp098.png)。正文、图和点位明细可离线查阅，源文件及截图链接需要本机对应路径。
 

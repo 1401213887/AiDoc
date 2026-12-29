@@ -1,0 +1,30 @@
+Build ID 8cbb29a1d7283485daf2afc5f257fefb76e96b13
+OK PerfGear 256 sets + 2560 synthetic config overrides, input->stored internal->visible [(0, 0), (1, 1), (2, 2), (3, 3), (4, 4), (12, 5), (7, 6), (8, 7), (9, 8), (5, 9), (10, 10), (11, 11), (12, 5)]
+OK static special names and 60 actual FAnalyseInfo keys initialized, copied, compared to CSV
+OK cached map lookup with actual row conversion, duplicate first, exact key ignores ASCII case, two missing keys
+OK view 0 Memory bytes 1610612736 DrawCall and GPUTime slots zero, PointLightNum sentinel retained before any later render producer
+OK view 1 Memory bytes 2415919104 DrawCall and GPUTime slots zero, PointLightNum sentinel retained before any later render producer
+OK view 0 Memory bytes 2147483648 DrawCall and GPUTime slots zero, PointLightNum sentinel retained before any later render producer
+OK view 0 Memory bytes 2684354560 DrawCall and GPUTime slots zero, PointLightNum sentinel retained before any later render producer
+OK integrated Memory mobile 1048576 values & RGBA 2 2007
+OK actual lookup and 0x92ec10c + PNG 40068 d4dbe9b8752fa6493e1f0de8cb693234c23a5eded2f2ed52ba76ae38a4062e5f (1, 8, 15, 8, 1)
+Build ID 8cbb29a1d7283485daf2afc5f257fefb76e96b13
+Synthetic numeric JSON API and container adapters, no runtime files, network or device. Fixed fields only.
+Nested 0/1/2/4 views, both platform flags. Only HD requests ScenePerformanceGPU and ScenePerformanceRT. PrimitiveComponentNum queried twice per view and set twice to identical values.
+Original and first-view only (retain coordinates and extents), pixel 200,200, changed RGBA count {'pixel': [200, 200], 'index': 205000, 'ring': 0, 'value': 2415919104.0, 'ratio': 1.125, 'RGBA': '#FF0000FF', 'matching_points': [2]} {'pixel': [200, 200], 'index': 205000, 'ring': 0, 'value': 2147483648.0, 'ratio': 1.0, 'RGBA': '#FF0000FF', 'matching_points': [3]} 0
+OK view 0 Memory bytes 1610612736 DrawCall and GPUTime slots zero, PointLightNum sentinel retained before any later render producer
+OK view 1 Memory bytes 2415919104 DrawCall and GPUTime slots zero, PointLightNum sentinel retained before any later render producer
+OK view 0 Memory bytes 1879048192 DrawCall and GPUTime slots zero, PointLightNum sentinel retained before any later render producer
+OK view 0 Memory bytes 2684354560 DrawCall and GPUTime slots zero, PointLightNum sentinel retained before any later render producer
+OK integrated Memory mobile 1048576 values & RGBA 2 2007
+Original and first-view only (retain coordinates and extents), pixel 200,200, changed RGBA count {'pixel': [200, 200], 'index': 205000, 'ring': 0, 'value': 2415919104.0, 'ratio': 1.125, 'RGBA': '#FF0000FF', 'matching_points': [2]} {'pixel': [200, 200], 'index': 205000, 'ring': 0, 'value': 1879048192.0, 'ratio': 0.875, 'RGBA': '#FFFF00FF', 'matching_points': [3]} 712
+OK view 0 Memory bytes 1610612736 DrawCall and GPUTime slots zero, PointLightNum sentinel retained before any later render producer
+OK view 1 Memory bytes 1744830464 DrawCall and GPUTime slots zero, PointLightNum sentinel retained before any later render producer
+OK view 0 Memory bytes 1879048192 DrawCall and GPUTime slots zero, PointLightNum sentinel retained before any later render producer
+OK view 0 Memory bytes 2684354560 DrawCall and GPUTime slots zero, PointLightNum sentinel retained before any later render producer
+OK integrated Memory mobile 1048576 values & RGBA 2 2007
+Original and first-view only (retain coordinates and extents), pixel 200,200, changed RGBA count {'pixel': [200, 200], 'index': 205000, 'ring': 0, 'value': 1879048192.0, 'ratio': 0.875, 'RGBA': '#FFFF00FF', 'matching_points': [3]} {'pixel': [200, 200], 'index': 205000, 'ring': 0, 'value': 1879048192.0, 'ratio': 0.875, 'RGBA': '#FFFF00FF', 'matching_points': [3]} 0
+OK fixed numeric JSON setter captures, 3 x 146 keys and two empty rows, bit-identical, sorted-key IEEE754 fingerprint 7d17561dc98859275782a70fee64e754801ac47373435c608c56dda0165f3732
+OK changed only second VmRSS, 2359296 -> 1703936 kB. C unchanged at 1835008. Entire scalar and RGBA difference masks equal left strictly nearest support. 712 pixels, direct and filled.
+High d4dbe9b8752fa6493e1f0de8cb693234c23a5eded2f2ed52ba76ae38a4062e5f low 626f57ef4dc4b90e1f5539026781aaa78b72a5829f17fa8ee6bda30e3a5ef066 PNG sizes 40068 40068
+Synthetic sensor text, same cache, area, grade and bounds. Comparing setter inputs, not a serialized final report. Other uninitialized keys may carry sentinels.

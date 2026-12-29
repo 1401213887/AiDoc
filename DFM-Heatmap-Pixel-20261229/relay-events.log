@@ -1,0 +1,10 @@
+Build ID 8cbb29a1d7283485daf2afc5f257fefb76e96b13
+Offline only. Original arithmetic and branch instructions, synthetic objects and scene, no device, game or service.
+OK constructor stores config SOC=2 GPU=60 near=50 FOV=100, profiler N=2 state=0 index=0 counter=-1
+OK 2 x 15 event arguments -1, 0..13. Only -1 increments Flow.CurrentProfileMap and requests both continuations. No sample advance. Continuation calls recorded only.
+OK type 0 7 -> 10, delay 2000.0 first query on update 2001 [('ready-query', 1), ('ready-query', 0), ('state', -1, 10), ('world', 1, 10)] -> 13, cursor 7
+OK type 1 7 -> 10, delay 2000.0 first query on update 2001 [('ready-query', 1), ('ready-query', 0), ('state', -1, 10), ('world', 1, 10)] -> 13, cursor 7
+OK type 2 7 -> 10, delay 2000.0 first query on update 2001 [('ready-query', 1), ('ready-query', 0), ('state', -1, 10), ('world', 1, 10)] -> 13, cursor 7
+OK type 3 7 -> 10, delay -1.0 first query on update 1 [('ready-query', 1), ('ready-query', 0), ('state', -1, 10), ('world', 1, 10)] -> 13, cursor 7
+OK type 4 7 -> 10, delay -1.0 first query on update 1 [('ready-query', 1), ('ready-query', 0), ('state', -1, 10), ('world', 1, 10)] -> 13, cursor 7
+OK state 5 with both delegates bound, 2002 updates, no module query or broadcast. No game, network or exit invoked. Virtual results and sinks synthetic.

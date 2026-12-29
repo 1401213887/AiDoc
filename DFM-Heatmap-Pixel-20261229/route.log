@@ -1,0 +1,193 @@
+=== route-lab.log ===
+Build ID 8cbb29a1d7283485daf2afc5f257fefb76e96b13
+External stop vs admission of next Tick. Offline ARM64 sections. Synthetic table, scene, config lookup, file and command sinks. No game or network.
+ELF .data (-1, 10, 2, 512, -1, 1)
+default case 0 ((30, 30, 1, 42, 0), 6.176557582580216e-08)
+default case 1 ((8, 0, 0, 0, 2), 7.170626181718376e-08)
+default case 2 ((2, 0, 0, 0, 0), 4.5006756987930885e-08)
+default case 3 ((30, 30, 1, 42, 0), 6.176557582580216e-08)
+default case 4 ((0, 0, 0, 0, 0), 0)
+{'hd': True, 'stride': 4} ((5, 18, 1, 42, 0), 6.176557582580216e-08) [((0, 25, 0), (-15, 0, 0)), ((0, 25, 0), (15, 90, 0)), ((200, 25, 14), (-15, 180, 0)), ((400, 25, 28), (-15, 0, 0)), ((400, 25, 28), (15, 90, 0))]
+{'oc': True} ((6, 6, 1, 12, 0), 6.176557582580216e-08) [((0, 25, 0), (-15, 0, 0)), ((0, 25, 0), (-15, 90, 0)), ((0, 25, 0), (-15, 180, 0)), ((0, 25, 0), (15, 0, 0)), ((0, 25, 0), (15, 90, 0))]
+{'debug': 1} ((0, 0, 1, 42, 0), 0) []
+{'debug': 2} ((6, 6, 1, 42, 0), 6.176557582580216e-08) [((0, 25, 0), (-15, 0, 0)), ((0, 25, 0), (-15, 90, 0)), ((0, 25, 0), (-15, 180, 0)), ((0, 25, 0), (15, 0, 0)), ((0, 25, 0), (15, 90, 0))]
+{'area': 'absent'} ((0, 0, 0, 42, 0), 0) []
+PASS 3600 cases 6038 poses, max abs quat component diff 7.170626181718376e-08
+tick 1 kind 0 state 1 poses 30 cursor 0 rows 0 xyz -
+tick 2 kind 0 state 2 poses 30 cursor 0 rows 1 xyz (0.0, 25.0, 0.0)
+tick 1 kind 1 state 1 poses 8 cursor 2 rows 0 xyz -
+tick 2 kind 1 state 2 poses 8 cursor 2 rows 1 xyz (41.0, 9.0, 2.0)
+tick 1 kind 2 state 1 poses 2 cursor 0 rows 0 xyz -
+tick 2 kind 2 state 2 poses 2 cursor 0 rows 1 xyz (1.0, 2.0, 3.0)
+tick 1 kind 3 state 1 poses 30 cursor 0 rows 0 xyz -
+tick 2 kind 3 state 2 poses 30 cursor 0 rows 1 xyz (0.0, 25.0, 0.0)
+tick 1 kind 4 state 1 poses 0 cursor 0 rows 0 xyz -
+tick 2 kind 4 state 6 poses 0 cursor 0 rows 0 xyz -
+
+=== route_extra.log ===
+Build ID 8cbb29a1d7283485daf2afc5f257fefb76e96b13
+External stop vs admission of next Tick. Offline ARM64 sections. Synthetic table, scene, config lookup, file and command sinks. No game or network.
+ELF .data (-1, 10, 2, 512, -1, 1)
+PASS 18 counterfactuals on bounds, declared counts and hydrant data, types 0,1,3 x 2 platform flags. Duplicate and same XY different height preserved before skipping.
+
+=== route_path.log ===
+Build ID 8cbb29a1d7283485daf2afc5f257fefb76e96b13
+External stop vs admission of next Tick. Offline ARM64 sections. Synthetic table, scene, config lookup, file and command sinks. No game or network.
+ELF .data (-1, 10, 2, 512, -1, 1)
+path 0 0 8 30 30 [0, 1, 2, 3, 3, 4, 5, 5, 5, 5, 5] xyz (104.0, 100.0, 30.0) route [('load', (104.0, 100.0, 30.0)), ('poi', (4.0, 95.0, 37.0)), ('perLocation', 16), ('camera', (4.0, 95.0, 37.0))] reads [] pool (1200, 850, 911) counter -2 0
+path 0 1 8 30 30 [0, 1, 2, 3, 3, 4, 5, 5, 5, 5, 5] xyz (104.0, 100.0, 30.0) route [('load', (104.0, 100.0, 30.0)), ('poi', (4.0, 95.0, 37.0)), ('perLocation', 16), ('camera', (4.0, 95.0, 37.0))] reads [] pool (1200, 850, 911) counter -2 0
+path 1 0 5 18 30 [0, 1, 2, 3, 3, 4, 5, 5, 5, 5, 5] xyz (104.0, 100.0, 30.0) route [('load', (104.0, 100.0, 30.0)), ('poi', (4.0, 95.0, 37.0)), ('perLocation', 16), ('camera', (4.0, 95.0, 37.0))] reads [] pool (1200, 850, 911) counter -2 0
+path 1 1 5 18 30 [0, 1, 2, 3, 3, 4, 5, 5, 5, 5, 5] xyz (104.0, 100.0, 30.0) route [('load', (104.0, 100.0, 30.0)), ('poi', (4.0, 95.0, 37.0)), ('perLocation', 16), ('camera', (4.0, 95.0, 37.0))] reads [] pool (1200, 850, 911) counter -2 0
+PASS prepare to state 5, no reads of first-view flags on this path, absolute and relative positions.
+wpix target 0 ['test', '', '', '', '', '']
+wpix target 2 ['test', '', '', '', '', '']
+wpix target 3 ['test', '', '', '', '', '']
+wpix target 4 ['', '', '', '', 'test', '']
+PASS capture metadata prefix only, API string formatting represented with test token. No file I/O.
+
+=== route_ready.log ===
+Build ID 8cbb29a1d7283485daf2afc5f257fefb76e96b13
+External stop vs admission of next Tick. Offline ARM64 sections. Synthetic table, scene, config lookup, file and command sinks. No game or network.
+ELF .data (-1, 10, 2, 512, -1, 1)
+hd 0 entry 0x92db73c 72 cases, 4 decrements each, no reads/writes on tracked ranges
+hd 0 entry 0x933d9c4 72 cases, 4 decrements each, no reads/writes on tracked ranges
+hd 1 entry 0x92db73c 72 cases, 4 decrements each, no reads/writes on tracked ranges
+hd 1 entry 0x933d9c4 72 cases, 4 decrements each, no reads/writes on tracked ranges
+PASS 288 controls, manually preset draw calls/GPU time/18 features/outputs, GPU wait and threshold. No predicted or measured nonzero data implied.
+
+=== route_assets.log ===
+Build ID 8cbb29a1d7283485daf2afc5f257fefb76e96b13
+External stop vs admission of next Tick. Offline ARM64 sections. Synthetic table, scene, config lookup, file and command sinks. No game or network.
+ELF .data (-1, 10, 2, 512, -1, 1)
+bucket 1 sizes (50, 200, 900, 1810, 1810, 1810, 1810, 1810)
+trim 1 910
+bucket 0 sizes (300, 700, 780, 800, 800, 800, 800, 800, 800, 800, 800, 800, 800, 800, 800)
+trim 0 20
+PASS tested size-table builder with supplied texture size responses and original 4-LOD mesh tail sums, plus native clamp.
+
+=== route_cache.log ===
+Build ID 8cbb29a1d7283485daf2afc5f257fefb76e96b13
+first 0 current 0 requests [(0, 16)] failure 0 budget 1000.0
+first 0 current 1 requests [(0, 16)] failure 0 budget 1000.0
+first 0 current 0 requests [(0, 16)] failure 0 budget 1000.0
+first 0 current 0 requests [(0, 16), (1, 16)] failure 0 budget 1100.0
+first 0 current 1 requests [(0, 16), (1, 16)] failure 0 budget 1100.0
+first 0 current 0 requests [(0, 16), (1, 16)] failure 0 budget 1100.0
+first 0 current 0 requests [(0, 16), (1, 16)] failure 1 budget None
+first 0 current 1 requests [(0, 16), (1, 16)] failure 1 budget None
+first 0 current 0 requests [(0, 16), (1, 16)] failure 1 budget None
+first 1 current 1 requests [(0, 56)] failure 0 budget 2000.0
+first 1 current 0 requests [(0, 56)] failure 0 budget 2000.0
+first 1 current 1 requests [(0, 56)] failure 0 budget 2000.0
+first 1 current 1 requests [(0, 56), (1, 56)] failure 0 budget 2100.0
+first 1 current 0 requests [(0, 56), (1, 56)] failure 0 budget 2100.0
+first 1 current 1 requests [(0, 56), (1, 56)] failure 0 budget 2100.0
+first 1 current 1 requests [(0, 56), (1, 56)] failure 1 budget None
+first 1 current 0 requests [(0, 56), (1, 56)] failure 1 budget None
+first 1 current 1 requests [(0, 56), (1, 56)] failure 1 budget None
+PASS map key, first lookup chooses platform, no re-select on cache hit. Repeated group matched, last result wins including null.
+
+=== route_stream.log ===
+Build ID 8cbb29a1d7283485daf2afc5f257fefb76e96b13
+External stop vs admission of next Tick. Offline ARM64 sections. Synthetic table, scene, config lookup, file and command sinks. No game or network.
+OK view 0 Memory bytes 1610612736 DrawCall and GPUTime slots zero, PointLightNum sentinel retained before any later render producer
+OK view 1 Memory bytes 2415919104 DrawCall and GPUTime slots zero, PointLightNum sentinel retained before any later render producer
+OK view 0 Memory bytes 1879048192 DrawCall and GPUTime slots zero, PointLightNum sentinel retained before any later render producer
+OK view 0 Memory bytes 2684354560 DrawCall and GPUTime slots zero, PointLightNum sentinel retained before any later render producer
+OK integrated Memory mobile 1048576 values & RGBA 2 2007
+Vtables 0x1eb3d830 0x1ebf6c20 demo (1200, 850, 911) off (0, 0, 0)
+PASS 500 snapshots incl signed sizes, 16-slot boundaries, presence flag, 9 zero fields, GPUTime & draw calls zero
+after sample RequiredTexturePool mobile 0 True 5 (1200, 850, 911) ['0x92ddb34', '0x1036c19c', '0x1b172214', '0x1b1722bc']
+watch [('sample', 'counter', 'write'), ('sample', 'main', 'read'), ('sample', 'view', 'write'), ('stop', 'main', 'read'), ('stop', 'view', 'read'), ('wait', 'counter', 'read'), ('wait', 'counter', 'write')]
+result RequiredTexturePool mobile 0 True {'pixel': [208, 200], 'index': 205008, 'ring': 0, 'value': 1200.0, 'ratio': 1.2000000476837158, 'RGBA': '#9500DAFF', 'matching_points': [4]} 955303fa18906dacc5703bd13b068c38fe013cb4edde72a49a2b4be71d6e705c
+after sample RequiredTexturePool mobile 1 True 5 (1200, 850, 911) ['0x92ddb34', '0x1036c19c', '0x1b172214', '0x1b1722bc']
+watch [('sample', 'counter', 'write'), ('sample', 'main', 'read'), ('sample', 'view', 'write'), ('stop', 'main', 'read'), ('stop', 'view', 'read'), ('wait', 'counter', 'read'), ('wait', 'counter', 'write')]
+result RequiredTexturePool mobile 1 True {'pixel': [208, 200], 'index': 205008, 'ring': 0, 'value': 1200.0, 'ratio': 1.2000000476837158, 'RGBA': '#9500DAFF', 'matching_points': [4]} 955303fa18906dacc5703bd13b068c38fe013cb4edde72a49a2b4be71d6e705c
+after sample RequiredStaticMeshPool mobile 1 True 5 (1200, 850, 911) ['0x92ddb34', '0x1036c19c', '0x1b172214', '0x1b1722bc']
+watch [('sample', 'counter', 'write'), ('sample', 'main', 'read'), ('sample', 'view', 'write'), ('stop', 'main', 'read'), ('stop', 'view', 'read'), ('wait', 'counter', 'read'), ('wait', 'counter', 'write')]
+result RequiredStaticMeshPool mobile 1 True {'pixel': [208, 200], 'index': 205008, 'ring': 0, 'value': 850.0, 'ratio': 0.8500000238418579, 'RGBA': '#FFFF00FF', 'matching_points': [4]} 1d155666db8f6e2313ef0927a087313522f46cb7c1fb37af40498438fe4d1917
+after sample NumStreamingTexture mobile 1 True 5 (1200, 850, 911) ['0x92ddb34', '0x1036c19c', '0x1b172214', '0x1b1722bc']
+watch [('sample', 'counter', 'write'), ('sample', 'main', 'read'), ('sample', 'view', 'write'), ('stop', 'main', 'read'), ('stop', 'view', 'read'), ('wait', 'counter', 'read'), ('wait', 'counter', 'write')]
+result NumStreamingTexture mobile 1 True {'pixel': [208, 200], 'index': 205008, 'ring': 0, 'value': 0.0, 'ratio': 0.0, 'RGBA': '#00FF00FF', 'matching_points': [4]} 09a59058489caf6cf2dfc27fd980a98446ba1eeff4568fe839d6513fdbb3c14e
+after sample RequiredTexturePool mobile 0 False 5 (0, 0, 0) ['0x92ddb34', '0x1036c19c']
+watch [('sample', 'counter', 'write'), ('sample', 'main', 'read'), ('sample', 'view', 'write'), ('stop', 'main', 'read'), ('stop', 'view', 'read'), ('wait', 'counter', 'read'), ('wait', 'counter', 'write')]
+result RequiredTexturePool mobile 0 False {'pixel': [208, 200], 'index': 205008, 'ring': 0, 'value': 0.0, 'ratio': 0.0, 'RGBA': '#00FF00FF', 'matching_points': [4]} 09a59058489caf6cf2dfc27fd980a98446ba1eeff4568fe839d6513fdbb3c14e
+after sample RequiredTexturePool hd 0 True 5 (1200, 850, 911) ['0x92ddb34', '0x1036c19c', '0x1b172214', '0x1b1722bc']
+watch [('sample', 'counter', 'write'), ('sample', 'main', 'read'), ('sample', 'view', 'write'), ('stop', 'main', 'read'), ('stop', 'view', 'read'), ('wait', 'counter', 'read'), ('wait', 'counter', 'write')]
+result RequiredTexturePool hd 0 True {'pixel': [208, 200], 'index': 205008, 'ring': 0, 'value': 1200.0, 'ratio': 1.2000000476837158, 'RGBA': '#FF0000FF', 'matching_points': [4]} 2d639b0015635afed40094ccf54c1c70f166bc6663aa78aaa992d37fbdc4b56a
+after sample RequiredTexturePool hd 1 True 5 (1200, 850, 911) ['0x92ddb34', '0x1036c19c', '0x1b172214', '0x1b1722bc']
+watch [('sample', 'counter', 'write'), ('sample', 'main', 'read'), ('sample', 'view', 'write'), ('stop', 'main', 'read'), ('stop', 'view', 'read'), ('wait', 'counter', 'read'), ('wait', 'counter', 'write')]
+result RequiredTexturePool hd 1 True {'pixel': [208, 200], 'index': 205008, 'ring': 0, 'value': 1200.0, 'ratio': 1.2000000476837158, 'RGBA': '#FF0000FF', 'matching_points': [4]} 2d639b0015635afed40094ccf54c1c70f166bc6663aa78aaa992d37fbdc4b56a
+after sample RequiredStaticMeshPool hd 1 True 5 (1200, 850, 911) ['0x92ddb34', '0x1036c19c', '0x1b172214', '0x1b1722bc']
+watch [('sample', 'counter', 'write'), ('sample', 'main', 'read'), ('sample', 'view', 'write'), ('stop', 'main', 'read'), ('stop', 'view', 'read'), ('wait', 'counter', 'read'), ('wait', 'counter', 'write')]
+result RequiredStaticMeshPool hd 1 True {'pixel': [208, 200], 'index': 205008, 'ring': 0, 'value': 850.0, 'ratio': 0.8500000238418579, 'RGBA': '#00FF00FF', 'matching_points': [4]} 09a59058489caf6cf2dfc27fd980a98446ba1eeff4568fe839d6513fdbb3c14e
+after sample NumStreamingTexture hd 1 True 5 (1200, 850, 911) ['0x92ddb34', '0x1036c19c', '0x1b172214', '0x1b1722bc']
+watch [('sample', 'counter', 'write'), ('sample', 'main', 'read'), ('sample', 'view', 'write'), ('stop', 'main', 'read'), ('stop', 'view', 'read'), ('wait', 'counter', 'read'), ('wait', 'counter', 'write')]
+result NumStreamingTexture hd 1 True {'pixel': [208, 200], 'index': 205008, 'ring': 0, 'value': 0.0, 'ratio': 0.0, 'RGBA': '#00FF00FF', 'matching_points': [4]} 09a59058489caf6cf2dfc27fd980a98446ba1eeff4568fe839d6513fdbb3c14e
+after sample RequiredTexturePool hd 0 False 5 (0, 0, 0) ['0x92ddb34', '0x1036c19c']
+watch [('sample', 'counter', 'write'), ('sample', 'main', 'read'), ('sample', 'view', 'write'), ('stop', 'main', 'read'), ('stop', 'view', 'read'), ('wait', 'counter', 'read'), ('wait', 'counter', 'write')]
+result RequiredTexturePool hd 0 False {'pixel': [208, 200], 'index': 205008, 'ring': 0, 'value': 0.0, 'ratio': 0.0, 'RGBA': '#00FF00FF', 'matching_points': [4]} 09a59058489caf6cf2dfc27fd980a98446ba1eeff4568fe839d6513fdbb3c14e
+PASS 10 sampling to stop controls, 10485760 values and RGBA. No path to a state-5 successor. Synthetic streaming snapshot, no live renderer.
+
+=== route_predict.log ===
+Build ID 8cbb29a1d7283485daf2afc5f257fefb76e96b13
+External stop vs admission of next Tick. Offline ARM64 sections. Synthetic table, scene, config lookup, file and command sinks. No game or network.
+OK view 0 Memory bytes 1610612736 DrawCall and GPUTime slots zero, PointLightNum sentinel retained before any later render producer
+OK view 1 Memory bytes 2415919104 DrawCall and GPUTime slots zero, PointLightNum sentinel retained before any later render producer
+OK view 0 Memory bytes 1879048192 DrawCall and GPUTime slots zero, PointLightNum sentinel retained before any later render producer
+OK view 0 Memory bytes 2684354560 DrawCall and GPUTime slots zero, PointLightNum sentinel retained before any later render producer
+OK integrated Memory mobile 1048576 values & RGBA 2 2007
+Vtables 0x1eb3d830 0x1ebf6c20 demo (1200, 850, 911) off (0, 0, 0)
+after sample ScenePerformanceGPU mobile 0 True 5 (1200, 850, 911) ['0x92ddb34', '0x1036c19c', '0x1b172214', '0x1b1722bc']
+watch [('sample', 'counter', 'write'), ('sample', 'main', 'read'), ('sample', 'view', 'write'), ('stop', 'main', 'read'), ('stop', 'view', 'read'), ('wait', 'counter', 'read'), ('wait', 'counter', 'write')]
+calls from positions, GPU weights/RT weights/view+record reads inside predictor [[2, 135, 0, 0], [3, 135, 0, 0], [4, 135, 0, 0]]
+result ScenePerformanceGPU mobile 0 True {'pixel': [208, 200], 'index': 205008, 'ring': 0, 'value': 0.0, 'ratio': 0.0, 'RGBA': '#00FF00FF', 'matching_points': [4]} 09a59058489caf6cf2dfc27fd980a98446ba1eeff4568fe839d6513fdbb3c14e
+after sample ScenePerformanceGPU mobile 1 True 5 (1200, 850, 911) ['0x92ddb34', '0x1036c19c', '0x1b172214', '0x1b1722bc']
+watch [('sample', 'counter', 'write'), ('sample', 'main', 'read'), ('sample', 'view', 'write'), ('stop', 'main', 'read'), ('stop', 'view', 'read'), ('wait', 'counter', 'read'), ('wait', 'counter', 'write')]
+calls from positions, GPU weights/RT weights/view+record reads inside predictor [[2, 135, 0, 0], [3, 135, 0, 0], [4, 135, 0, 0]]
+result ScenePerformanceGPU mobile 1 True {'pixel': [208, 200], 'index': 205008, 'ring': 0, 'value': 0.0, 'ratio': 0.0, 'RGBA': '#00FF00FF', 'matching_points': [4]} 09a59058489caf6cf2dfc27fd980a98446ba1eeff4568fe839d6513fdbb3c14e
+after sample ScenePerformanceRT mobile 0 True 5 (1200, 850, 911) ['0x92ddb34', '0x1036c19c', '0x1b172214', '0x1b1722bc']
+watch [('sample', 'counter', 'write'), ('sample', 'main', 'read'), ('sample', 'view', 'write'), ('stop', 'main', 'read'), ('stop', 'view', 'read'), ('wait', 'counter', 'read'), ('wait', 'counter', 'write')]
+calls from positions, GPU weights/RT weights/view+record reads inside predictor [[2, 135, 0, 0], [3, 135, 0, 0], [4, 135, 0, 0]]
+result ScenePerformanceRT mobile 0 True {'pixel': [208, 200], 'index': 205008, 'ring': 0, 'value': 0.0, 'ratio': 0.0, 'RGBA': '#00FF00FF', 'matching_points': [4]} 09a59058489caf6cf2dfc27fd980a98446ba1eeff4568fe839d6513fdbb3c14e
+after sample ScenePerformanceRT mobile 1 True 5 (1200, 850, 911) ['0x92ddb34', '0x1036c19c', '0x1b172214', '0x1b1722bc']
+watch [('sample', 'counter', 'write'), ('sample', 'main', 'read'), ('sample', 'view', 'write'), ('stop', 'main', 'read'), ('stop', 'view', 'read'), ('wait', 'counter', 'read'), ('wait', 'counter', 'write')]
+calls from positions, GPU weights/RT weights/view+record reads inside predictor [[2, 135, 0, 0], [3, 135, 0, 0], [4, 135, 0, 0]]
+result ScenePerformanceRT mobile 1 True {'pixel': [208, 200], 'index': 205008, 'ring': 0, 'value': 0.0, 'ratio': 0.0, 'RGBA': '#00FF00FF', 'matching_points': [4]} 09a59058489caf6cf2dfc27fd980a98446ba1eeff4568fe839d6513fdbb3c14e
+after sample ScenePerformanceGPU hd 0 True 5 (1200, 850, 911) ['0x92ddb34', '0x1036c19c', '0x1b172214', '0x1b1722bc']
+watch [('sample', 'counter', 'write'), ('sample', 'main', 'read'), ('sample', 'view', 'write'), ('stop', 'main', 'read'), ('stop', 'view', 'read'), ('wait', 'counter', 'read'), ('wait', 'counter', 'write')]
+calls from positions, GPU weights/RT weights/view+record reads inside predictor [[2, 135, 0, 0], [3, 135, 0, 0], [4, 135, 0, 0]]
+result ScenePerformanceGPU hd 0 True {'pixel': [208, 200], 'index': 205008, 'ring': 0, 'value': 0.0, 'ratio': 0.0, 'RGBA': '#00FF00FF', 'matching_points': [4]} 09a59058489caf6cf2dfc27fd980a98446ba1eeff4568fe839d6513fdbb3c14e
+after sample ScenePerformanceGPU hd 1 True 5 (1200, 850, 911) ['0x92ddb34', '0x1036c19c', '0x1b172214', '0x1b1722bc']
+watch [('sample', 'counter', 'write'), ('sample', 'main', 'read'), ('sample', 'view', 'write'), ('stop', 'main', 'read'), ('stop', 'view', 'read'), ('wait', 'counter', 'read'), ('wait', 'counter', 'write')]
+calls from positions, GPU weights/RT weights/view+record reads inside predictor [[2, 135, 0, 0], [3, 135, 0, 0], [4, 135, 0, 0]]
+result ScenePerformanceGPU hd 1 True {'pixel': [208, 200], 'index': 205008, 'ring': 0, 'value': 0.0, 'ratio': 0.0, 'RGBA': '#00FF00FF', 'matching_points': [4]} 09a59058489caf6cf2dfc27fd980a98446ba1eeff4568fe839d6513fdbb3c14e
+after sample ScenePerformanceRT hd 0 True 5 (1200, 850, 911) ['0x92ddb34', '0x1036c19c', '0x1b172214', '0x1b1722bc']
+watch [('sample', 'counter', 'write'), ('sample', 'main', 'read'), ('sample', 'view', 'write'), ('stop', 'main', 'read'), ('stop', 'view', 'read'), ('wait', 'counter', 'read'), ('wait', 'counter', 'write')]
+calls from positions, GPU weights/RT weights/view+record reads inside predictor [[2, 135, 0, 0], [3, 135, 0, 0], [4, 135, 0, 0]]
+result ScenePerformanceRT hd 0 True {'pixel': [208, 200], 'index': 205008, 'ring': 0, 'value': 0.0, 'ratio': 0.0, 'RGBA': '#00FF00FF', 'matching_points': [4]} 09a59058489caf6cf2dfc27fd980a98446ba1eeff4568fe839d6513fdbb3c14e
+after sample ScenePerformanceRT hd 1 True 5 (1200, 850, 911) ['0x92ddb34', '0x1036c19c', '0x1b172214', '0x1b1722bc']
+watch [('sample', 'counter', 'write'), ('sample', 'main', 'read'), ('sample', 'view', 'write'), ('stop', 'main', 'read'), ('stop', 'view', 'read'), ('wait', 'counter', 'read'), ('wait', 'counter', 'write')]
+calls from positions, GPU weights/RT weights/view+record reads inside predictor [[2, 135, 0, 0], [3, 135, 0, 0], [4, 135, 0, 0]]
+result ScenePerformanceRT hd 1 True {'pixel': [208, 200], 'index': 205008, 'ring': 0, 'value': 0.0, 'ratio': 0.0, 'RGBA': '#00FF00FF', 'matching_points': [4]} 09a59058489caf6cf2dfc27fd980a98446ba1eeff4568fe839d6513fdbb3c14e
+PASS 8 full 1024-square special image controls via SaveProfileData; 24 predictor calls. Test supplies non-zero per-view inputs before waiting.
+
+=== route_join.log ===
+Build ID 8cbb29a1d7283485daf2afc5f257fefb76e96b13
+External stop vs admission of next Tick. Offline ARM64 sections. Synthetic table, scene, config lookup, file and command sinks. No game or network.
+ELF .data (-1, 10, 2, 512, -1, 1)
+single hd [('stop', 5), ('end', 5), ('save', 5), ('image', 5), ('transition', 7), ('destructor', 7), ('free', 7)] budget refs [(0, 56)]
+COMBINED 4 independent first views hd budget 2000 target {'pixel': [208, 200], 'index': 205008, 'ring': 0, 'value': 1200.0, 'ratio': 0.6000000238418579, 'RGBA': '#00FF00FF', 'matching_points': [3]} png df6d27cc805ab6007d6f6b52f600bace0220513e2f934bece215f3a42076bf69
+single mobile [('stop', 5), ('end', 5), ('save', 5), ('image', 5), ('transition', 7), ('destructor', 7), ('free', 7)] budget refs [(0, 16)]
+COMBINED 4 independent first views mobile budget 1000 target {'pixel': [208, 200], 'index': 205008, 'ring': 0, 'value': 1200.0, 'ratio': 1.2000000476837158, 'RGBA': '#9500DAFF', 'matching_points': [3]} png 66283d280d534793f085f409222809cb2e92d917c47791c7d3f1c5c945a010e0
+PASS one-location external stop: image entry, no image buffer. Four separately sampled views joined by lab: two exact full buffers and encoded PNGs.
+
+=== route_angles.log ===
+Build ID 8cbb29a1d7283485daf2afc5f257fefb76e96b13
+External stop vs admission of next Tick. Offline ARM64 sections. Synthetic table, scene, config lookup, file and command sinks. No game or network.
+ELF .data (-1, 10, 2, 512, -1, 1)
+combined mobile 1 n 30 positions 5 target [(-15, 0), (-15, 90), (-15, 180), (15, 0), (15, 90), (15, 180)] {'pixel': [208, 200], 'index': 205008, 'ring': 0, 'value': 1200.0, 'ratio': 1.2000000476837158, 'RGBA': '#9500DAFF', 'matching_points': [2]}
+combined mobile 4 n 8 positions 5 target [(-15, 0), (15, 90)] {'pixel': [208, 200], 'index': 205008, 'ring': 0, 'value': 1200.0, 'ratio': 1.2000000476837158, 'RGBA': '#9500DAFF', 'matching_points': [2]}
+combined hd 1 n 18 positions 3 target [(-15, 0), (-15, 90), (-15, 180), (15, 0), (15, 90), (15, 180)] {'pixel': [208, 200], 'index': 205008, 'ring': 0, 'value': 1200.0, 'ratio': 1.2000000476837158, 'RGBA': '#FF0000FF', 'matching_points': [1]}
+combined hd 4 n 5 positions 3 target [(-15, 180)] {'pixel': [208, 200], 'index': 205008, 'ring': 0, 'value': 600.0, 'ratio': 0.6000000238418579, 'RGBA': '#00FF00FF', 'matching_points': [1]}
+PASS sampled poses and held inputs, merged by lab, 4 full value and RGBA controls. No claim of natural advancement.

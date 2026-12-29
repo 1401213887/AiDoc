@@ -1,0 +1,90 @@
+{
+  "outer_RT": {
+    "elapsed": 17000,
+    "exclude": 4000,
+    "subtracted": true,
+    "ticks": 13000,
+    "ms": 13.0
+  },
+  "outer_GPU": {
+    "path": [
+      0,
+      3
+    ],
+    "chosen": 3,
+    "delta": 12000340,
+    "ticks": 12000,
+    "ms": 12.0
+  },
+  "default_state5": {
+    "state": 5,
+    "counter": -94,
+    "admitted": 96,
+    "cursor": 7,
+    "step": 0,
+    "first": [
+      2,
+      1,
+      0,
+      -1,
+      -2
+    ]
+  },
+  "per_rule": {
+    "Static:": 19,
+    "BatchStatic H0:": 5,
+    "BatchStatic H1:": 0,
+    "BatchStatic H2:": 0,
+    "BatchStatic H3:": 0,
+    "Instanced:": 5,
+    "Hierarchical (Tree):": 11,
+    "Hierarchical (Bush):": 0,
+    "Hierarchical (Grass):": 0,
+    "Hierarchical (Others):": 0,
+    "Skeletal:": 8,
+    "Static(Des):": 0,
+    "Rocks:": 12,
+    "Landscape:": 0,
+    "ProxyMesh:": 2
+  },
+  "ordinary_from_supplied_inner": {
+    "value": 0.0,
+    "ratio": 0.0,
+    "RGBA": "#00FF00FF"
+  },
+  "manual_copy_control": {
+    "value": 12.0,
+    "ratio": 1.2000000476837158,
+    "RGBA": "#9500DAFF"
+  },
+  "single_metric_control": {
+    "ratio": 1.2000000476837158,
+    "exceeded": 0.20000000298023224,
+    "reached": false
+  },
+  "default_special": {
+    "GPU": {
+      "value": 0.0,
+      "ratio": 0.0,
+      "RGBA": "#00FF00FF"
+    },
+    "RT": {
+      "value": 0.0,
+      "ratio": 0.0,
+      "RGBA": "#00FF00FF"
+    }
+  },
+  "artificial_pairs_last_wins": {
+    "GPU": {
+      "value": 9.0,
+      "ratio": 0.8999999761581421,
+      "RGBA": "#FEFF00FF"
+    },
+    "RT": {
+      "value": 11.0,
+      "ratio": 1.100000023841858,
+      "RGBA": "#FF0000FF"
+    }
+  },
+  "limits": "外层计时、分类、主视角与预测分别计算。复制与非零预测均为人工对照。"
+}

@@ -1,0 +1,10 @@
+Build ID 8cbb29a1d7283485daf2afc5f257fefb76e96b13
+OK PerfGear 256 sets + 2560 synthetic config overrides, input->stored internal->visible [(0, 0), (1, 1), (2, 2), (3, 3), (4, 4), (12, 5), (7, 6), (8, 7), (9, 8), (5, 9), (10, 10), (11, 11), (12, 5)]
+OK static special names and 60 actual FAnalyseInfo keys initialized, copied, compared to CSV
+OK cached map lookup with actual row conversion, duplicate first, exact key ignores ASCII case, two missing keys
+Build ID 8cbb29a1d7283485daf2afc5f257fefb76e96b13
+Synthetic numeric JSON API and container adapters, no runtime files, network or device. Fixed fields only.
+Nested 0/1/2/4 views, both platform flags. Only HD requests ScenePerformanceGPU and ScenePerformanceRT. PrimitiveComponentNum queried twice per view and set twice to identical values.
+Synthetic positive two-view records at (32,32). 60 position values invariant. 84 second-view values all varied at once. 146 flat numbers identical. Flat path supplied XY externally. No automatic sampling or actual game budget.
+Native cached metric lookup, 64x64 supplied bounds, radius 20. Budgets differ by metric, fixed between its three runs. No model or network.
+OK 144 fixed metrics x 3 readers x 4096 pixels, exact scalar and RGBA. 1769472 pixels. Position equal: 60 view loss: 84

@@ -1,0 +1,158 @@
+{
+  "raw": {
+    "static_actors": [
+      [
+        {
+          "type": 0,
+          "filter_word3": 0
+        },
+        {
+          "type": 1,
+          "filter_word3": 1
+        },
+        {
+          "type": 2,
+          "filter_word3": 2
+        },
+        {
+          "type": 3,
+          "filter_word3": 3
+        },
+        {
+          "type": 4,
+          "filter_word3": 3,
+          "query_ok": true,
+          "returned_type": 4,
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "rotation_xyzw": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "mesh": {
+            "faces": 104,
+            "vertices": 24
+          }
+        }
+      ],
+      [
+        {
+          "type": 4,
+          "filter_word3": 7,
+          "query_ok": true,
+          "returned_type": 4,
+          "scale": [
+            0,
+            1,
+            1
+          ],
+          "rotation_xyzw": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "mesh": {
+            "faces": 104,
+            "vertices": 24
+          }
+        },
+        {
+          "type": 6,
+          "filter_word3": 0
+        }
+      ]
+    ],
+    "dynamic_actors": [
+      [
+        {
+          "type": 5,
+          "filter_word3": 11,
+          "query_ok": true,
+          "returned_type": 5,
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "rotation_xyzw": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "mesh": {
+            "faces": 105,
+            "vertices": 25
+          }
+        },
+        {
+          "type": 5,
+          "filter_word3": 3,
+          "query_ok": true,
+          "returned_type": 5,
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "rotation_xyzw": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "mesh": {
+            "faces": 105,
+            "vertices": 25
+          }
+        },
+        {
+          "type": 5,
+          "filter_word3": 0,
+          "query_ok": true,
+          "returned_type": 5,
+          "scale": [
+            1,
+            1,
+            1
+          ],
+          "rotation_xyzw": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "mesh": null
+        }
+      ]
+    ],
+    "active_actors": 1,
+    "active_transforms": 1
+  },
+  "fields": {
+    "PhysicsNumStaticActors": 2,
+    "PhysicsNumDynamicActors": 1,
+    "PhysicsNumActors": 3,
+    "NumActiveActors": 1,
+    "NumActiveTransforms": 1,
+    "PhysicsNumShapes": 10,
+    "PhysicsNumSimpleAndComplexShapes": 5,
+    "PhysicsNumSphereShapes": 1,
+    "PhysicsNumPlaneShapes": 1,
+    "PhysicsNumCapsuleShapes": 1,
+    "PhysicsNumBoxShapes": 1,
+    "PhysicsNumConvexShapes": 2,
+    "PhysicsNumTriangleMeshShapes": 3,
+    "PhysicsNumHeightFieldShapes": 1,
+    "PhysicsNumConvexFaces": 104,
+    "PhysicsNumConvexVertices": 24,
+    "PhysicsNumTriangleFaces": 105,
+    "PhysicsNumTriangleVertices": 25
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "note": "合成数据。四个时间戳槽按物理编号排列，null 表示查询尚未就绪。人工提供的两组预测值只用于验证专项配色。",
+  "rt": {"previous": 0, "begin": 14000, "end": 17000, "waits": [100, 200, 700]},
+  "gl": {"slots": [[1000, null], [1000, 24001340], [1000, 19001340], [1000, 12001340]], "current": 0, "issued": 4, "frequency": 1000000000},
+  "state5": {"soc": 2, "ticks": 96, "cursor": 7, "stop": 0, "step": 0, "capture": -1},
+  "counts": {
+    "StaticMeshComponent": 10,
+    "StaticMeshComponent_Rocks": 7,
+    "StaticMeshComponent_ProxyMesh": 2,
+    "GeneBatchHLODInstancedStaticMeshComponent_H0_Rocks": 5,
+    "OpenWorldTreeMeshComponent": 11,
+    "OpenWorldTreeMeshComponent_Extra": 50,
+    "SkeletalMeshComponent": 8
+  },
+  "budget": 10,
+  "palette": "mobile",
+  "inner_GPUTime": 0,
+  "supplied_prediction_pairs": [[18,14],[9,11]]
+}

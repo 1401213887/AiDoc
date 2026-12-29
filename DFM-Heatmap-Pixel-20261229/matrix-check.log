@@ -1,0 +1,7 @@
+Build ID 8cbb29a1d7283485daf2afc5f257fefb76e96b13
+64x64 supplied buffer and bounds [0,64], not automatic resolution. Synthetic samples after the documented producer steps. Input stored as typed field in records.
+OK 52 fields x 4096 values and colors, nontransparent 87412 total 212992
+OK BasePassDrawCallNum mobile 85 records, 64 direct, 4032 filled, 0 blank, distinct values 54 colors 4 diff=0
+OK GPUTime hd 85 records, 64 direct, 4032 filled, 0 blank, distinct values 56 colors 5 diff=0
+OK LoadedLevelNum mobile 85 records, 64 direct, 4032 filled, 0 blank, distinct values 55 colors 4 diff=0
+OK Memory hd 85 records, 64 direct, 4032 filled, 0 blank, distinct values 54 colors 5 diff=0

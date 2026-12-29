@@ -1,0 +1,1883 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DFM · 从读数到热力图像素</title>
+<style>
+*{box-sizing:border-box}body{background:#f5f6f8;color:#182738;margin:0;font:16px/1.75 system-ui,"Microsoft Yahei",sans-serif}
+main{width:min(1140px,94%);margin:auto;padding:30px 0 80px}h1,h2,h3{line-height:1.35;letter-spacing:-.02em;text-wrap:balance}h1{font-size:clamp(25px,4vw,39px);margin:.45em 0}
+h2{margin:2.2em 0 .75em;padding-top:12px;border-top:2px solid #204c58}h3{margin-top:2em}a{color:#006b7a;text-underline-offset:3px;overflow-wrap:anywhere}
+p,li,td{overflow-wrap:anywhere}li{margin:.7em 0}strong{color:#0a4a53}
+nav{display:flex;gap:8px 20px;flex-wrap:wrap;margin:16px 0;padding:12px 0;border-block:1px solid #d5dce3;font-weight:600}
+small,.muted{color:#52647a}small{font-size:14px}.label{font:700 13px/1.6 Consolas,monospace;letter-spacing:.11em;color:#05786e}
+.lab{border:1px solid #dce2e6;border-radius:16px;background:white;padding:22px;display:grid;grid-template-columns:1.03fr 1fr;gap:24px}
+.lab h3{margin:0 0 12px;font-size:21px}.heat{position:relative;outline:1px solid #ced6df;border-radius:10px;overflow:hidden}
+canvas{display:block;width:100%;cursor:crosshair;image-rendering:pixelated;background-color:#eef2f5;background-image:conic-gradient(#e4e9ed 25%,transparent 0 50%,#e4e9ed 0 75%,transparent 0);background-size:16px 16px}
+input,select,button{font:inherit;color:#182738;background:#f6f8fb;border:1px solid #ccd5de;border-radius:7px;padding:6px 9px;max-width:100%;min-width:0}
+input,select{width:100%}button{cursor:pointer;background:#ecf8f6;color:#005952;border-color:#b7dbd6;font-size:14px;font-weight:600}
+button:hover,button:focus{background:#d0f3ec}.sm{display:flex;gap:6px;flex-wrap:wrap;margin:.45em 0}.row{display:grid;grid-template-columns:1fr 1fr;gap:7px 12px;margin:8px 0}label{font-size:14px;color:#44596c}
+#res{padding:13px 16px;background:#102537;color:#ecfaff;border-radius:10px;min-height:122px;font-size:15px;line-height:1.8;font-variant-numeric:tabular-nums;margin:12px 0 6px;overflow-wrap:anywhere}
+#res b{font:600 18px/1.6 Consolas,monospace}#dot{border-radius:4px;display:inline-block;width:17px;height:17px;vertical-align:middle;margin-right:8px;outline:1px solid white}.toolbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:12px 0}
+tr:nth-child(even){background:#f5f9fc}tr:hover{background:#ecf6fa}table{border-collapse:collapse;background:white;width:100%;line-height:1.65;font-size:15px}
+td,th{text-align:left;padding:12px;border:1px solid #d8e0e6;vertical-align:top}th{color:white;background:#1d4052;white-space:nowrap}
+td:first-child{min-width:140px}code{font: .93em/1.6 Consolas,monospace;background:#e5ebef;padding:.1em .23em;border-radius:4px;color:#1e485a}
+.scroll{overflow:auto;max-width:100%}.scroll table{min-width:690px}.catalog{max-height:540px;scrollbar-gutter:stable}.catalog th{position:sticky;top:0}
+.catalog td{font-size:13px;padding:10px;min-width:85px}.catalog td:nth-child(2){min-width:195px;font-family:Consolas,monospace}.catalog td:nth-child(5){min-width:180px}.catalog td:nth-child(6){min-width:220px}
+#filter{width:min(460px,65%);background:#fff}#count{font-size:14px;color:#294558}.back{float:right;font-size:.58em;font-weight:400}
+@media(max-width:780px){main{width:92%;padding-top:14px}.lab{grid-template-columns:1fr;gap:10px;padding:14px}h2{font-size:21px}body{font-size:15px}li{margin-left:-14px}.row{gap:6px}.sm button{font-size:13px}.lab label{font-size:13px}.lab h3{font-size:19px}.toolbar{flex-wrap:wrap}}
+#states ~ .scroll td code{overflow-wrap:anywhere}
+#states + p + p + .scroll td:nth-child(2){min-width:230px}
+#states + p + p + .scroll td:nth-child(3){min-width:250px}
+#p0res{padding:16px;background:#102537;color:#e6f4fc;border-radius:10px;min-height:135px;line-height:1.8;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}#p0res b{font:600 18px/1.7 Consolas,monospace;color:white}#p0res i{display:inline-block;vertical-align:middle;width:22px;height:22px;border:1px solid white;border-radius:4px;margin-right:8px}#p0state{font-weight:600;color:#0a4a53;margin:16px 0 7px}#p0calc p{font-size:15px}
+</style></head><body><main id="top">
+<div class="label">DFM　/　OPEN WORLD SCENE PROFILER　·　1.201.37119.49</div>
+<h1><span style="white-space:nowrap">从一组读数到</span><wbr><span style="white-space:nowrap">热力图上的一个像素</span></h1>
+<p>这是对国服 Android 客户端的离线复算。可从配置复算采样顺序，从系统内存读数或流送快照算到热力图颜色。两张合成整图由四次独立首视角拼接。<strong>原始渲染计数、状态 5 的后继和启用版预测仍未核实。</strong></p>
+<nav><a href="#buildproof">状态 5 与灯光来源</a><a href="#route">采样、统计与 HD</a><a href="#validity">空视角与绿色率</a><a href="#stopproof">状态 5 主动停止与成功日志</a><a href="#relay">同批复算与图片回调</a><a href="#p0lab">P0 分段实验</a><a href="#p0">P0 取证</a><a href="#rules">15 条分类</a><a href="#pair">非零对照</a><a href="#lab">像素演算</a><a href="#states">13 个状态</a><a href="#catalog">144 项指标</a><a href="#producer">52 项写入</a><a href="#math">投影与补洞</a><a href="#score">预测与评分</a><a href="#report">报告与反馈</a><a href="#more">方法与字段</a><a href="#overlay">底图叠加</a><a href="#batch">反馈字段</a><a href="#examples">报告复算</a><a href="#validation">验证边界</a></nav>
+<p><strong>只改第二个朝向，平铺数据不变，712 个像素变色。</strong> 点击下方「B 高」和「B 低」看同一位置如何从红变黄，再切到首视角比较。预算与读数均为合成输入。</p>
+<section id="lab" class="lab">
+<div><h3>读数如何影响一个像素</h3>
+<div class="heat"><canvas id="grid" width="630" height="630" aria-label="可点击的合成热力图，横纵轴范围均为 173 至 235"></canvas></div>
+<div id="delta" aria-live="polite" style="font-weight:600;color:#075c65;margin-top:9px"></div>
+<small>全图 1024 × 1024。这里放大横纵坐标 173–235。白圈标出采样源，方框为所选像素，棋盘格表示透明。点击任意位置查看来源。</small>
+</div>
+<div>
+<div class="row"><label>合成输入<select id="mode"><option value="rss">Memory · VmRSS (kB)</option><option value="dc">BasePass 绘制次数</option></select></label><label>色表<select id="kind"><option value="mobile">HintColors</option><option value="hd">HintColors_HD</option></select></label></div>
+<div class="row" id="numbers"></div>
+<label>取数方式<select id="viewmode"><option value="all">全部视角 · 逐字段取大</option><option value="first">仅首视角 · 平铺投影</option></select></label>
+<div class="sm"><button id="high">B 高 · 2.25 GiB</button><button id="low">B 低 · 1.625 GiB</button><button id="loss">首视角丢峰值</button></div>
+<div class="row"><label>像素 X<input id="xx" type="number" min="0" max="1023" value="204"></label><label>像素 Y<input id="yy" type="number" min="0" max="1023" value="200"></label></div>
+<div class="sm"><button data-p="200,200">直接点</button><button data-p="201,200">最近源</button><button data-p="204,200">等距</button><button data-p="228,220">第 20 圈</button><button data-p="229,220">圈外</button><button id="reset">重置</button></div>
+<div id="res" aria-live="polite"></div><small id="why"></small>
+</div></section>
+<p><strong>读图提示</strong>　上面采用同版普通指标规则，预算和坐标是演示输入。A、B 来自位置 (100,100)，C 来自 (100.1,100.1)，D 来自 (104,100)。完整记录先合并 A 和 B，首视角投影仅保留 A。两种取法都要再与 C 比较。D 落在右边 8 个像素处。切换绘制次数例还会加入两个固定源，左边 240、下方 0。</p>
+<p><a href="Perf-Heatmap-Stop-20261229.md">外部停止与正常收尾专题</a>　<a href="DFM-stop-comparison.csv">2,160 条分支记录</a>　<a href="dfm_stop.py">收尾复验脚本</a></p>
+<p><a href="Perf-Heatmap-Relay-20261229.md">同批复算专题</a>　<a href="Memory-native-lab.png">B 高 PNG</a>　<a href="Memory-second-low.png">B 低 PNG</a>　<a href="relay-collision.json">只改 B 的反例</a>　<a href="relay-sample.json">平铺对照</a>　<a href="relay-image-fields.json">图片字段</a>　<a href="dfm_relay.py">逐像素复验</a>　<a href="DFM-view-comparison.csv">144 项视角对照</a>　<a href="DFM-GDOC-2024.csv">2024 历史标准</a></p>
+<details><summary>本轮离线实验日志</summary><p><a href="relay-sampling.log">状态 4 到 5</a>　<a href="relay-events.log">开始与结束</a>　<a href="relay-predict.log">专项覆写</a>　<a href="relay-report.log">预算与报告</a>　<a href="relay-collision.log">平铺相同、图不同</a>　<a href="relay-round.log">编码</a>　<a href="relay-decode.log">解码</a>　<a href="relay-payload.log">图片字段与读回</a>　<a href="relay-queue.log">队列</a>　<a href="relay-feedback.log">回调</a>　<a href="relay-matrix.log">逐指标读回</a>　<a href="relay-extra.log">扩展统计名</a>　<a href="relay-merge.log">JSON 合并</a>　<a href="test_relay.py">11 项回归</a></p></details>
+<p><a href="dfm_pixel.py">Python 复算器</a>　<a href="memory.json">内存样例</a>　<a href="memory-status.json">系统文本样例</a>　<a href="producer_inputs.json">52 组输入</a>　<a href="example.json">绘制次数样例</a>　<a href="rss/trace.json">逐点结果</a>　<a href="DFM-metrics.csv">指标 CSV</a>　<a href="integrated-check.log">内存采集至出图</a>　<a href="compare.log">对照日志</a>　<a href="README.md">运行说明</a></p>
+<p><a href="DFM-methods.csv">76 个方法</a>　<a href="DFM-fields.csv">194 个字段</a>　<a href="DFM-weights.csv">18 项权重</a>　<a href="state-check.log">状态与回调对照</a>　<a href="extra-check.log">采集与后处理对照</a>　<a href="dfm_overlay.py">底图公式</a>　<a href="Perf-Heatmap-Pixel-20261229.md">合并版报告</a></p>
+<p><a href="DFM-pixel-cases.csv">逐项颜色与参考值</a>　<a href="physics-input.json">物理场景样例</a>　<a href="report-example.json">两视角报告样例</a>　<a href="dfm_report.py">报告转换</a>　<a href="report-check.log">报告对照</a>　<a href="matrix-check.log">密集图对照</a></p>
+<p><a href="levels-check.log">关卡对照</a>　<a href="physics-check.log">物理对照</a>　<a href="lightmaps-check.log">光照图对照</a></p>
+<h2 id="p0lab">P0 分段实验 <a href="#top" class="back">返回顶部</a></h2>
+<section id="p0calc" class="lab">
+<div>
+<h3>两处 GPU 读数，哪个会改变颜色？</h3>
+<p>独立采集器的外层 GPU 计时与热力图使用的视角字段分开存放。请先改左侧的计时，再试一次手动复制。</p>
+<div class="row"><label>外层 GPU 计时（ms）<input id="outer" min="0" max="60000" step="any" type="number" value="12"></label><label>主视角 GPUTime（ms）<input id="inner" min="0" max="60000" step="any" type="number" value="0"></label>
+<label>合成预算（ms）<input type="number" id="budget" value="10" min="0.001" max="60000" step="any"></label>
+<label>普通指标色表<select id="p0pal"><option value="mobile">移动</option><option value="hd">HD</option></select></label></div>
+<div class="sm"><button id="copygpu">手动复制到视角</button><button id="clearcase">还原样例</button></div>
+<small>复制仅为人工对照。预算为合成输入，未发现两者自动同步。</small></div>
+<div><h3>直接采样点 (32,32)</h3>
+<div id="p0res" aria-live="polite"></div>
+<div class="row"><label>进入状态 5 时的计数<input id="soc" type="number" value="2" min="0" max="99999"></label>
+<label>有效更新次数<input id="ticks" type="number" value="96" min="0" max="99999"></label></div>
+<div id="p0state" aria-live="polite"></div>
+<small>默认分发，无暂停或游标强制覆盖。计数过零也不会自动换点。</small>
+</div></section>
+<p><a href="Perf-Heatmap-P0-20261229.md">P0 专题</a>　<a href="dfm_p0.py">分段复算器</a>　<a href="p0-input.json">输入</a>　<a href="p0-output.json">预期输出</a>　<a href="DFM-stat-rules.csv">分类规则 CSV</a>　<a href="p0-check.log">本版指令对照</a>　<a href="test_p0.py">7 项回归</a></p>
+
+<p><strong>能复算这一版客户端的无底图颜色缓冲。完整客户端还没有摸透。</strong> 已将普通指标的合并、边界、补洞、色带和两个专项分支逐像素对上同版出图指令。对于 Memory 可以从 Android 的 VmRSS 数字起算。对于 BasePassDrawCallNum 和 GPUTime，目前只能从已经写好的视角读数起算。状态 5 退出、预测模型启用版、同轮真实预算和报告实物仍缺证据。</p>
+<p>样本为国服 Android 1.201.37119.49，Build ID 为 <code>8cbb29a1d7283485daf2afc5f257fefb76e96b13</code>。以下 0x 地址均为同版 <a href="file:///F:/dfm-re-kit.tar/dfm-re-kit/binaries/1.201.37119.49/libUE4.fix.so">libUE4.fix.so</a> 静态虚拟地址。状态号按本版跳转表排列，所列方法是进入该分支后调用或内联的方法，未推定枚举原名。表中省略可选的外部分发覆盖。说明“为什么”时只讲计算的直接效果，设计动机无源码注释佐证。所有点位、读数和预算均为合成输入。</p>
+<p><strong>本轮新增。</strong> 仅改第二视角，三个位置各 146 个平铺数字键都相同，712 格由红变黄。144 个固定名从记录到像素的三组对照、合成 PNG 及图片回调见 <a href="Perf-Heatmap-Relay-20261229.md">同批复算专题</a>。状态 5 主动停止也能出图，成功日志不能证明完成采集。详见<a href="Perf-Heatmap-Stop-20261229.md">收尾专题</a>。全部独立回归共 38 项。</p>
+<p><strong>P0 补充。</strong> 计时器有 12 ms 的样本，主视角仍可能为零。两个预测入口的默认返回、外部分发条件及 15 条类名规则见文末 P0 专题。复算包另有 7 项 P0 回归。</p>
+<h2>先算一例，为什么没站过的位置也会变紫<a class="back" href="#top">返回顶部</a></h2>
+<p><code>memory.json</code> 选用 Memory，假设移动端第 2 档参考值为 2,147,483,648 字节。位置 (0,0) 和 (512,512) 确定全图范围。每轴跨度 512，放大系数 2，图为 1024 × 1024。边界两个点只参与求范围。没有交换 XY，也没有把 Y 翻转。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>处理</th>
+<th>代入原始输入</th>
+<th>得到什么以及为什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>从系统取数</td>
+<td>两个视角的 VmRSS 分别为 1,572,864 和 2,359,296 kB</td>
+<td>每项左移 10 位，得 1,610,612,736 和 2,415,919,104 字节。Memory 使用字节，与参考值单位一致</td>
+</tr>
+<tr>
+<td>合并视角</td>
+<td>位置 (100,100)</td>
+<td>该字段单独取大，保留 2,415,919,104。其他字段的最大值可来自另一个朝向</td>
+</tr>
+<tr>
+<td>投影与冲突</td>
+<td>(100.1,100.1) 的读数为 2,097,152 kB</td>
+<td>两点都落到 (200,200)，索引 205000。新值为 2,147,483,648，无法压低原来的较大值</td>
+</tr>
+<tr>
+<td>相邻热点</td>
+<td>(104,100) 为 2,621,440 kB</td>
+<td>像素 (208,200) 为 2,684,354,560 字节。直接点不会被补洞覆盖</td>
+</tr>
+<tr>
+<td>数值补洞</td>
+<td>(201,200) 距两个源分别为 1、7，(204,200) 距两源均为 4</td>
+<td>前者先遇到左源，后者同环取大选右源。补的是标量，尚未着色</td>
+</tr>
+<tr>
+<td>普通配色</td>
+<td>左侧 1.125，右侧 1.25</td>
+<td>(200,200) 与 (201,200) 为 <code>#FF0000FF</code>，(204,200) 与 (208,200) 为 <code>#9500DAFF</code>。最后两位是 alpha</td>
+</tr>
+<tr>
+<td>支持范围</td>
+<td>(228,220) 距右源 20，(229,220) 距右源 21</td>
+<td>前者仍为紫色，后者保留 −1 和 <code>#00000000</code>。透明不代表达标</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>内存复算的加强对照。</strong> <code>integrated-check.log</code> 以 <code>memory-status.json</code> 里的文本、坐标、色表和五档假设参考值为输入。0x92E59E4–0x92E5C90 从位姿数组建立位置，0x92DDB34 按类型 0 采集，0x19593BCC 经 0x19593C84–0x19593D2C 在合成文本中查找 VmRSS 行，0x19593B5C 解析数值，0x92DDC00 写入 Memory。0x92DDCBC–0x92DDD08 把视角明细追加到最后一个位置，0x92AD754 复制前 388 字节。0x92EC040–0x92EC09C 从这些记录求范围，0x92EC21C 算尺寸，0x92EC280 直接进入同版出图循环。整张图与独立 Python 复算逐格相同。此项重测上面的 Memory 样例，不重复计入五张图的统计。</p>
+<p>这些阶段按采样顺序分别调用。输入输出、容器分配、旋转转换、位置层系统统计和表查询由测试环境提供。关闭可选分发和流送统计接口，早期实验未自动换点或编码。后续单独验证了编码和图片队列，详见同批复算专题。检查同一批明细时，绘制次数和 GPUTime 在这一刻为零，PointLightNum 仍是测试预填值。不能把这个时刻的数据当作渲染线程已回填后的统计。</p>
+<p>第二例 <code>example.json</code> 从已写入的 BasePassDrawCallNum 开始。位置内 210 与 330 取 330，另一个位置同像素 270 仍保留 330。预算 300，比例为单精度 1.10000002384，输出红色。右邻原始点 360 除 300 恰好命中紫色下界。另两个源 240 和 0 分别是黄、绿。五条内部位置记录合并为 4 个源，补出 2,661 个格，剩余 1,045,911 个格透明。参考值 300 是演算输入。即使提示配置也出现 300，仍不能代替出图表行。</p>
+<h2 id="catalog">指标，读出一个字段和采集到有效样本差在哪里<a class="back" href="#top">返回顶部</a></h2>
+<p><code>DFM-metrics.csv</code> 逐行列出 60 个位置字段和 84 个视角字段的类型、偏移、采集证据、读出指令、视角循环、像素写入和三份报告字段引用。0x9253D4C 有 85 处静态指标名引用，PrimitiveComponentNum 两处指向同一字段。共 144 个不同固定字段，其中 52 个有采集、部分运算或复制记录，其中 9 个在本版默认路径只复制零值。其余 92 个尚缺有效值的生产端。这个计数不能代替启用指标数或系统完成度。</p><div class="toolbar"><input aria-label="筛选指标" id="filter" placeholder="筛选指标名、层级或地址"/><span id="count">144 / 144 项</span></div><div class="scroll catalog"><table><thead><tr><th>层级</th><th>指标</th><th>相对偏移</th><th>类型</th><th>采集写入证据</th><th>覆盖边界</th><th>按名读出</th><th>逐视角取大</th><th>像素取大</th><th>嵌套字段引用</th><th>平铺字段引用A</th><th>平铺字段引用B</th><th>原始类型</th><th>字段名槽</th><th>偏移槽</th><th>单条视角构造时</th><th>输入演算</th><th>合成像素 RGBA</th></tr></thead><tbody><tr><td>位置</td><td>AvailablePhysical</td><td>16</td><td>u64</td><td>0x92E5ADC–92E5B38 / 0x12468D88 / 0x12469140–1246915C</td><td>MemAvailable 转字节，零时有 MemFree 与 Cached 相加并取上限的分支</td><td>0x9272E54</td><td>—</td><td>0x92EF198</td><td>0x9263520</td><td>0x9268B4C</td><td>0x926CBA0</td><td>uint64</td><td>0x1BD64400</td><td>0x1BD64410</td><td>—</td><td>见 producer_inputs.json</td><td>#00FF00FF</td></tr><tr><td>位置</td><td>UsedPhysical</td><td>24</td><td>u64</td><td>0x92E5ADC–92E5B38 / 0x12468F74 / 0x124690B4–124690C0</td><td>位置创建时读取 VmRSS 并左移 10 位，可由 ue4.getUsedMemory 覆盖</td><td>0x9272E80</td><td>—</td><td>0x92EF198</td><td>0x926359C</td><td>0x9268BB4</td><td>0x926CC18</td><td>uint64</td><td>0x1BD64418</td><td>0x1BD64428</td><td>—</td><td>见 producer_inputs.json</td><td>#FFFF00FF</td></tr><tr><td>位置</td><td>LoadedLevelNum</td><td>32</td><td>u32</td><td>0x92DF0D0 / 0x92DE010–92DE104 / 0x10791540–10791550 / 0x92DFD34</td><td>PersistentLevel 与同时满足可见性请求、已加载、实际可见的 LoadedLevel 按对象去重。SP+1416 减 SP+1460</td><td>0x9272E88</td><td>—</td><td>0x92EF198</td><td>0x9263618</td><td>0x9268C1C</td><td>0x926CC90</td><td>uint32</td><td>0x1BD64430</td><td>0x1BD64440</td><td>—</td><td>见 producer_inputs.json</td><td>#FF0000FF</td></tr><tr><td>位置</td><td>LevelPVSCullingCount</td><td>36</td><td>u32</td><td>0x92DFD10–92DFD34 / 0x1BD6B510 / 0x1BD6B528</td><td>GNumPVSCulledInvisibleLevels + GNumPVSCulledUnloadedLevels，按 32 位相加</td><td>0x9272E94</td><td>—</td><td>0x92EF198</td><td>0x9263694</td><td>0x9268C84</td><td>0x926CD08</td><td>uint32</td><td>0x1BD64448</td><td>0x1BD64458</td><td>—</td><td>见 producer_inputs.json</td><td>#9500DAFF</td></tr><tr><td>位置</td><td>StreamingTime</td><td>40</td><td>f32</td><td>0x92E622C–92E6244 / 0x92E6758–92E6788</td><td>首次通过可见性检查且起点有效时，两个单精度世界时间相减</td><td>0x9272E9C</td><td>—</td><td>0x92EF198</td><td>0x9263710</td><td>0x9268CEC</td><td>0x926CD80</td><td>float</td><td>0x1BD64460</td><td>0x1BD64470</td><td>—</td><td>见 producer_inputs.json</td><td>#9500DAFF</td></tr><tr><td>位置</td><td>MaterialNum</td><td>44</td><td>u32</td><td>0x92E0BA8–92E0BAC</td><td>工作区 SP+1016 减 SP+1060，集合总槽数与空槽数之差</td><td>0x9272EA4</td><td>—</td><td>0x92EF198</td><td>0x9263790</td><td>0x9268D58</td><td>0x926CDFC</td><td>uint32</td><td>0x1BD64478</td><td>0x1BD64488</td><td>—</td><td>见 producer_inputs.json</td><td>#00FF00FF</td></tr><tr><td>位置</td><td>MaterialInstanceNum</td><td>48</td><td>u32</td><td>0x92E0BA8–92E0BAC</td><td>取 SP+432 的数组计数。未确认重复材质实例的处理</td><td>0x9272EB0</td><td>—</td><td>0x92EF198</td><td>0x9263810</td><td>0x9268DC4</td><td>0x926CE78</td><td>uint32</td><td>0x1BD64490</td><td>0x1BD644A0</td><td>—</td><td>见 producer_inputs.json</td><td>#00FF00FF</td></tr><tr><td>位置</td><td>BatchMaterialInstanceNum</td><td>52</td><td>u32</td><td>0x92E0BA8–92E0BAC</td><td>取 SP+416 的数组计数。未确认重复材质实例的处理</td><td>0x9272EB8</td><td>—</td><td>0x92EF198</td><td>0x9263888</td><td>0x9268E28</td><td>0x926CEEC</td><td>uint32</td><td>0x1BD644A8</td><td>0x1BD644B8</td><td>—</td><td>见 producer_inputs.json</td><td>#FFFF00FF</td></tr><tr><td>位置</td><td>StaticMeshNum</td><td>56</td><td>u32</td><td>0x92DFCF4–92DFD14</td><td>同世界、关卡在集合、通过加载位检查的组件所引用的去重 Mesh 对象数。SP+480</td><td>0x9272EC0</td><td>—</td><td>0x92EF198</td><td>0x9263908</td><td>0x9268E94</td><td>0x926CF68</td><td>uint32</td><td>0x1BD644C0</td><td>0x1BD644D0</td><td>—</td><td>见 producer_inputs.json</td><td>#FF0000FF</td></tr><tr><td>位置</td><td>BatchStaticMeshNum</td><td>60</td><td>u32</td><td>0x92DFCF4–92DFD14</td><td>去重静态资产中名称包含 GeneBatch 的子集，ASCII 忽略大小写。SP+464</td><td>0x9272EC8</td><td>—</td><td>0x92EF198</td><td>0x9263984</td><td>0x9268EFC</td><td>0x926CFE0</td><td>uint32</td><td>0x1BD644D8</td><td>0x1BD644E8</td><td>—</td><td>见 producer_inputs.json</td><td>#0000FFFF</td></tr><tr><td>位置</td><td>StaticMeshComponentNum</td><td>64</td><td>u32</td><td>0x92DFCF4–92DFD14</td><td>同世界、关卡在集合、Mesh 非空且通过虚表 +256 的组件数。基类实现要求 +662 低两位至少一个置位</td><td>0x9272ED0</td><td>—</td><td>0x92EF198</td><td>0x92639FC</td><td>0x9268F60</td><td>0x926D054</td><td>uint32</td><td>0x1BD644F0</td><td>0x1BD64500</td><td>—</td><td>见 producer_inputs.json</td><td>#00FF00FF</td></tr><tr><td>位置</td><td>HISMComponentNum</td><td>68</td><td>u32</td><td>0x92DFD74 / 0x92DFE88 / 0x92E0104–92E0124 / 0x92E2358–92E2378</td><td>加一需要实例数大于零且对应标志最低位为零，标志上游待核</td><td>0x9272ED8</td><td>—</td><td>0x92EF198</td><td>0x9263A78</td><td>0x9268FC8</td><td>0x926D0CC</td><td>uint32</td><td>0x1BD64508</td><td>0x1BD64518</td><td>—</td><td>见 producer_inputs.json</td><td>#FFFF00FF</td></tr><tr><td>位置</td><td>HISMComponentTreeNum</td><td>72</td><td>u32</td><td>—</td><td>0x92DFD74–92DFD7C 写零，正值来源待核</td><td>0x9272EF8</td><td>—</td><td>0x92EF198</td><td>0x9263C54</td><td>0x9269154</td><td>0x926D298</td><td>uint32</td><td>0x1BD64520</td><td>0x1BD64530</td><td>—</td><td>需已写字段</td><td>—</td></tr><tr><td>位置</td><td>HISMComponentGrassNum</td><td>76</td><td>u32</td><td>—</td><td>0x92DFD74–92DFD7C 写零，正值来源待核</td><td>0x9272F00</td><td>—</td><td>0x92EF198</td><td>0x9263CD0</td><td>0x92691BC</td><td>0x926D310</td><td>uint32</td><td>0x1BD64538</td><td>0x1BD64548</td><td>—</td><td>需已写字段</td><td>—</td></tr><tr><td>位置</td><td>HISMComponentBushNum</td><td>80</td><td>u32</td><td>—</td><td>0x92DFD74–92DFD7C 写零，正值来源待核</td><td>0x9272F08</td><td>—</td><td>0x92EF198</td><td>0x9263D4C</td><td>0x9269224</td><td>0x926D388</td><td>uint32</td><td>0x1BD64550</td><td>0x1BD64560</td><td>—</td><td>需已写字段</td><td>—</td></tr><tr><td>位置</td><td>HISMPCGComponentNum</td><td>84</td><td>u32</td><td>—</td><td>0x92DFD74–92DFD7C 写零，正值来源待核</td><td>0x9272EE0</td><td>—</td><td>0x92EF198</td><td>0x9263AF0</td><td>0x926902C</td><td>0x926D140</td><td>uint32</td><td>0x1BD64568</td><td>0x1BD64578</td><td>—</td><td>需已写字段</td><td>—</td></tr><tr><td>位置</td><td>NearFoliageTypeNum</td><td>88</td><td>u32</td><td>—</td><td>0x92DFD74–92DFD7C 写零，正值来源待核</td><td>0x9272EE8</td><td>—</td><td>0x92EF198</td><td>0x9263B68</td><td>0x9269090</td><td>0x926D1B4</td><td>uint32</td><td>0x1BD64580</td><td>0x1BD64590</td><td>—</td><td>需已写字段</td><td>—</td></tr><tr><td>位置</td><td>HISMInstanceNum</td><td>92</td><td>u32</td><td>0x92DFD74 / 0x92DFE88 / 0x92E0104–92E0124 / 0x92E2358–92E2378</td><td>只累加正实例数，先加再检查控制组件计数的标志。组件筛选范围待核</td><td>0x9272EF0</td><td>—</td><td>0x92EF198</td><td>0x9263BE0</td><td>0x92690F4</td><td>0x926D228</td><td>uint32</td><td>0x1BD64598</td><td>0x1BD645A8</td><td>—</td><td>见 producer_inputs.json</td><td>#FF0000FF</td></tr><tr><td>位置</td><td>TextureNum</td><td>96</td><td>u32</td><td>0x92E0E34–92E0E50</td><td>0x92DF194–92DF19C 初始化，0x92E0BF0–92E0C14 可选分发后取数组计数。默认路径未确认填充</td><td>0x9272F10</td><td>—</td><td>0x92EF198</td><td>0x9263DC8</td><td>0x926928C</td><td>0x926D400</td><td>uint32</td><td>0x1BD645B0</td><td>0x1BD645C0</td><td>—</td><td>见 producer_inputs.json</td><td>#9500DAFF</td></tr><tr><td>位置</td><td>Texture2DNum</td><td>100</td><td>u32</td><td>0x92E0E34–92E0E50</td><td>0x92DF194–92DF19C 初始化，0x92E0BF0–92E0C14 可选分发后取数组计数。默认路径未确认填充</td><td>0x9272F18</td><td>—</td><td>0x92EF198</td><td>0x9263E40</td><td>0x92692F0</td><td>0x926D474</td><td>uint32</td><td>0x1BD645C8</td><td>0x1BD645D8</td><td>—</td><td>见 producer_inputs.json</td><td>#9500DAFF</td></tr><tr><td>位置</td><td>BatchTexture2DNum</td><td>104</td><td>u32</td><td>0x92E0E34–92E0E50</td><td>0x92DF194–92DF19C 初始化，0x92E0BF0–92E0C14 可选分发后取数组计数。默认路径未确认填充</td><td>0x9272F20</td><td>—</td><td>0x92EF198</td><td>0x9263EBC</td><td>0x9269358</td><td>0x926D4EC</td><td>uint32</td><td>0x1BD645E0</td><td>0x1BD645F0</td><td>—</td><td>见 producer_inputs.json</td><td>#00FF00FF</td></tr><tr><td>位置</td><td>DestructibleTypeNum</td><td>108</td><td>u32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9272F28</td><td>—</td><td>0x92EF198</td><td>0x9263F38</td><td>0x92693C0</td><td>0x926D564</td><td>uint32</td><td>0x1BD645F8</td><td>0x1BD64608</td><td>—</td><td>需已写字段</td><td>—</td></tr><tr><td>位置</td><td>DestructibleConcernedTypeNum</td><td>112</td><td>u32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9272F30</td><td>—</td><td>0x92EF198</td><td>0x9263FB0</td><td>0x9269424</td><td>0x926D5D8</td><td>uint32</td><td>0x1BD64610</td><td>0x1BD64620</td><td>—</td><td>需已写字段</td><td>—</td></tr><tr><td>位置</td><td>DestructibleTotalNum</td><td>116</td><td>u32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9272F38</td><td>—</td><td>0x92EF198</td><td>0x9264034</td><td>0x9269494</td><td>0x926D658</td><td>uint32</td><td>0x1BD64628</td><td>0x1BD64638</td><td>—</td><td>需已写字段</td><td>—</td></tr><tr><td>位置</td><td>DestructibleRangeNum</td><td>120</td><td>u32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9272F40</td><td>—</td><td>0x92EF198</td><td>0x92640B0</td><td>0x92694FC</td><td>0x926D6D0</td><td>uint32</td><td>0x1BD64640</td><td>0x1BD64650</td><td>—</td><td>需已写字段</td><td>—</td></tr><tr><td>位置</td><td>TreeInstanceNum</td><td>124</td><td>u32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9272F48</td><td>—</td><td>0x92EF198</td><td>0x926412C</td><td>0x9269564</td><td>0x926D748</td><td>uint32</td><td>0x1BD64658</td><td>0x1BD64668</td><td>—</td><td>需已写字段</td><td>—</td></tr><tr><td>位置</td><td>BushInstanceNum</td><td>128</td><td>u32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9272F50</td><td>—</td><td>0x92EF198</td><td>0x92641A0</td><td>0x92695C4</td><td>0x926D7B8</td><td>uint32</td><td>0x1BD64670</td><td>0x1BD64680</td><td>—</td><td>需已写字段</td><td>—</td></tr><tr><td>位置</td><td>GrassInstanceNum</td><td>132</td><td>u32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9272F58</td><td>—</td><td>0x92EF198</td><td>0x9264214</td><td>0x9269624</td><td>0x926D828</td><td>uint32</td><td>0x1BD64688</td><td>0x1BD64698</td><td>—</td><td>需已写字段</td><td>—</td></tr><tr><td>位置</td><td>ParticleCompNum</td><td>136</td><td>u32</td><td>0x92DFCF4–92DFD14</td><td>工作区 SP+1096 减 SP+1140，统计范围待核</td><td>0x9272F60</td><td>—</td><td>0x92EF198</td><td>0x926428C</td><td>0x9269688</td><td>0x926D89C</td><td>uint32</td><td>0x1BD646A0</td><td>0x1BD646B0</td><td>—</td><td>见 producer_inputs.json</td><td>#00FF00FF</td></tr><tr><td>位置</td><td>LightMapNum</td><td>140</td><td>u32</td><td>0x1267FB1C / 0x92DE96C / 0x92E0C18–92E0E5C</td><td>按对象去重的非空 LightMapTexture2D 数</td><td>0x9272F68</td><td>—</td><td>0x92EF198</td><td>0x9264300</td><td>0x92696E8</td><td>0x926D90C</td><td>uint32</td><td>0x1BD646B8</td><td>0x1BD646C8</td><td>—</td><td>见 producer_inputs.json</td><td>#FFFF00FF</td></tr><tr><td>位置</td><td>LightMapSize</td><td>144</td><td>u64</td><td>0x1267FB1C / 0x92DE96C / 0x92E0C18–92E0E5C</td><td>先对每个唯一对象算宽×高，按 mip 差每层右移两位，累加后右移 20 位。像素量</td><td>0x9272F70</td><td>—</td><td>0x92EF198</td><td>0x9264378</td><td>0x926974C</td><td>0x926D980</td><td>uint64</td><td>0x1BD646D0</td><td>0x1BD646E0</td><td>—</td><td>见 producer_inputs.json</td><td>#FF0000FF</td></tr><tr><td>位置</td><td>TextureSize</td><td>152</td><td>u64</td><td>—</td><td>0x92E0E58 写零。未确认后续有效写入</td><td>0x9272F78</td><td>—</td><td>0x92EF198</td><td>0x92643F8</td><td>0x92697B8</td><td>0x926D9FC</td><td>uint64</td><td>0x1BD646E8</td><td>0x1BD646F8</td><td>—</td><td>需已写字段</td><td>—</td></tr><tr><td>位置</td><td>BatchTextureSize</td><td>160</td><td>u64</td><td>—</td><td>0x92E0E58 写零。未确认后续有效写入</td><td>0x9272F80</td><td>—</td><td>0x92EF198</td><td>0x9264478</td><td>0x9269824</td><td>0x926DA78</td><td>uint64</td><td>0x1BD64700</td><td>0x1BD64710</td><td>—</td><td>需已写字段</td><td>—</td></tr><tr><td>位置</td><td>TotleMemorySize</td><td>168</td><td>u64</td><td>0x92E3B68–92E3B9C / HD 0x92E1884–92E18F0 / 0x92E3B9C</td><td>移动网格、碰撞、原 SP+208 和其他小计之和右移 20 位。HD 新建位置写零。仍需其他小计</td><td>0x9272F88</td><td>—</td><td>0x92EF198</td><td>0x92644F0</td><td>0x9269888</td><td>0x926DAEC</td><td>uint64</td><td>0x1BD64718</td><td>0x1BD64728</td><td>—</td><td>见 producer_inputs.json</td><td>#9500DAFF</td></tr><tr><td>位置</td><td>MeshMemorySize</td><td>176</td><td>u64</td><td>0x92E3B68–92E3B9C / HD 0x92E1884–92E18F0 / 0x92E3B9C</td><td>移动静态资产逐个计 max(G,R)+CPU，再加骨骼尾部小计，右移 10 位。HD 新建位置写零</td><td>0x9272F90</td><td>—</td><td>0x92EF198</td><td>0x9264564</td><td>0x92698E8</td><td>0x926DB5C</td><td>uint64</td><td>0x1BD64730</td><td>0x1BD64740</td><td>—</td><td>见 producer_inputs.json</td><td>#00FF00FF</td></tr><tr><td>位置</td><td>MeshLODCount</td><td>184</td><td>u64</td><td>0x92E2FC0 / HD 0x92E1884–92E18F0 / 0x92E3B9C</td><td>移动按去重静态资产累加已选 LOD 数低字节，HD 新建位置为零。可选由需求快照复算</td><td>0x9272F98</td><td>—</td><td>0x92EF198</td><td>0x92645E0</td><td>0x9269950</td><td>0x926DBD4</td><td>uint64</td><td>0x1BD64748</td><td>0x1BD64758</td><td>—</td><td>见 producer_inputs.json</td><td>#FFFF00FF</td></tr><tr><td>位置</td><td>LightMemoryMB</td><td>192</td><td>i32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9272FA0</td><td>—</td><td>0x92EF198</td><td>0x926465C</td><td>0x92699B8</td><td>0x926DC4C</td><td>int32</td><td>0x1BD64760</td><td>0x1BD64770</td><td>—</td><td>需已写字段</td><td>—</td></tr><tr><td>位置</td><td>PhysicsNumStaticActors</td><td>196</td><td>u32</td><td>0x92E0420–92E0A5C</td><td>场景接口提供静态、动态、活动对象数和活动变换数。总数取静态加动态。假设物理开关已启用，对象稳定</td><td>0x9272FAC</td><td>—</td><td>0x92EF198</td><td>0x92646D8</td><td>0x9269A20</td><td>0x926DCC4</td><td>uint32</td><td>0x1BD64778</td><td>0x1BD64788</td><td>—</td><td>见 producer_inputs.json</td><td>#FF0000FF</td></tr><tr><td>位置</td><td>PhysicsNumDynamicActors</td><td>200</td><td>u32</td><td>0x92E0420–92E0A5C</td><td>场景接口提供静态、动态、活动对象数和活动变换数。总数取静态加动态。假设物理开关已启用，对象稳定</td><td>0x9272FB4</td><td>—</td><td>0x92EF198</td><td>0x9264754</td><td>0x9269A88</td><td>0x926DD3C</td><td>uint32</td><td>0x1BD64790</td><td>0x1BD647A0</td><td>—</td><td>见 producer_inputs.json</td><td>#9500DAFF</td></tr><tr><td>位置</td><td>PhysicsNumActors</td><td>204</td><td>u32</td><td>0x92E0420–92E0A5C</td><td>场景接口提供静态、动态、活动对象数和活动变换数。总数取静态加动态。假设物理开关已启用，对象稳定</td><td>0x9272FBC</td><td>—</td><td>0x92EF198</td><td>0x92647D0</td><td>0x9269AF0</td><td>0x926DDB4</td><td>uint32</td><td>0x1BD647A8</td><td>0x1BD647B8</td><td>—</td><td>见 producer_inputs.json</td><td>#9500DAFF</td></tr><tr><td>位置</td><td>NumActiveActors</td><td>208</td><td>u32</td><td>0x92E0420–92E0A5C</td><td>场景接口提供静态、动态、活动对象数和活动变换数。总数取静态加动态。假设物理开关已启用，对象稳定</td><td>0x9272FC4</td><td>—</td><td>0x92EF198</td><td>0x9264848</td><td>0x9269B54</td><td>0x926DE28</td><td>uint32</td><td>0x1BD647C0</td><td>0x1BD647D0</td><td>—</td><td>见 producer_inputs.json</td><td>#00FF00FF</td></tr><tr><td>位置</td><td>NumActiveTransforms</td><td>212</td><td>u32</td><td>0x92E0420–92E0A5C</td><td>场景接口提供静态、动态、活动对象数和活动变换数。总数取静态加动态。假设物理开关已启用，对象稳定</td><td>0x9272FCC</td><td>—</td><td>0x92EF198</td><td>0x92648BC</td><td>0x9269BB4</td><td>0x926DE98</td><td>uint32</td><td>0x1BD647D8</td><td>0x1BD647E8</td><td>—</td><td>见 producer_inputs.json</td><td>#00FF00FF</td></tr><tr><td>位置</td><td>PhysicsNumShapes</td><td>216</td><td>u32</td><td>0x92E0420–92E0A5C</td><td>各对象的形状数相加。假设物理开关已启用，对象稳定</td><td>0x9272FD4</td><td>—</td><td>0x92EF198</td><td>0x9264940</td><td>0x9269C24</td><td>0x926DF18</td><td>uint32</td><td>0x1BD647F0</td><td>0x1BD64800</td><td>—</td><td>见 producer_inputs.json</td><td>#FFFF00FF</td></tr><tr><td>位置</td><td>PhysicsNumSimpleAndComplexShapes</td><td>220</td><td>u32</td><td>0x92E0420–92E0A5C</td><td>接口 +184 返回的 x1 高半部最低两位均为 1。假设物理开关已启用，对象稳定</td><td>0x9272FDC</td><td>—</td><td>0x92EF198</td><td>0x92649BC</td><td>0x9269C8C</td><td>0x926DF90</td><td>uint32</td><td>0x1BD64808</td><td>0x1BD64818</td><td>—</td><td>见 producer_inputs.json</td><td>#FF0000FF</td></tr><tr><td>位置</td><td>PhysicsNumSphereShapes</td><td>224</td><td>u32</td><td>0x92E0420–92E0A5C</td><td>每个形状接口 +56 返回类型 0 即计一次，早于网格有效性检查。假设物理开关已启用，对象稳定</td><td>0x9272FE4</td><td>—</td><td>0x92EF198</td><td>0x9264A2C</td><td>0x9269CE8</td><td>0x926DFFC</td><td>uint32</td><td>0x1BD64820</td><td>0x1BD64830</td><td>—</td><td>见 producer_inputs.json</td><td>#0000FFFF</td></tr><tr><td>位置</td><td>PhysicsNumPlaneShapes</td><td>228</td><td>u32</td><td>0x92E0420–92E0A5C</td><td>每个形状接口 +56 返回类型 1 即计一次，早于网格有效性检查。假设物理开关已启用，对象稳定</td><td>0x9272FEC</td><td>—</td><td>0x92EF198</td><td>0x9264AA8</td><td>0x9269D50</td><td>0x926E074</td><td>uint32</td><td>0x1BD64838</td><td>0x1BD64848</td><td>—</td><td>见 producer_inputs.json</td><td>#00FF00FF</td></tr><tr><td>位置</td><td>PhysicsNumCapsuleShapes</td><td>232</td><td>u32</td><td>0x92E0420–92E0A5C</td><td>每个形状接口 +56 返回类型 2 即计一次，早于网格有效性检查。假设物理开关已启用，对象稳定</td><td>0x9272FF4</td><td>—</td><td>0x92EF198</td><td>0x9264B24</td><td>0x9269DB8</td><td>0x926E0EC</td><td>uint32</td><td>0x1BD64850</td><td>0x1BD64860</td><td>—</td><td>见 producer_inputs.json</td><td>#FFFF00FF</td></tr><tr><td>位置</td><td>PhysicsNumBoxShapes</td><td>236</td><td>u32</td><td>0x92E0420–92E0A5C</td><td>每个形状接口 +56 返回类型 3 即计一次，早于网格有效性检查。假设物理开关已启用，对象稳定</td><td>0x9272FFC</td><td>—</td><td>0x92EF198</td><td>0x9264BA4</td><td>0x9269E20</td><td>0x926E164</td><td>uint32</td><td>0x1BD64868</td><td>0x1BD64878</td><td>—</td><td>见 producer_inputs.json</td><td>#FF0000FF</td></tr><tr><td>位置</td><td>PhysicsNumConvexShapes</td><td>240</td><td>u32</td><td>0x92E0420–92E0A5C</td><td>每个形状接口 +56 返回类型 4 即计一次，早于网格有效性检查。假设物理开关已启用，对象稳定</td><td>0x9273004</td><td>—</td><td>0x92EF198</td><td>0x9264C28</td><td>0x9269E90</td><td>0x926E1E4</td><td>uint32</td><td>0x1BD64880</td><td>0x1BD64890</td><td>—</td><td>见 producer_inputs.json</td><td>#9500DAFF</td></tr><tr><td>位置</td><td>PhysicsNumTriangleMeshShapes</td><td>244</td><td>u32</td><td>0x92E0420–92E0A5C</td><td>每个形状接口 +56 返回类型 5 即计一次，早于网格有效性检查。假设物理开关已启用，对象稳定</td><td>0x927300C</td><td>—</td><td>0x92EF198</td><td>0x9264CA4</td><td>0x9269EF8</td><td>0x926E25C</td><td>uint32</td><td>0x1BD64898</td><td>0x1BD648A8</td><td>—</td><td>见 producer_inputs.json</td><td>#9500DAFF</td></tr><tr><td>位置</td><td>PhysicsNumHeightFieldShapes</td><td>248</td><td>u32</td><td>0x92E0420–92E0A5C</td><td>每个形状接口 +56 返回类型 6 即计一次，早于网格有效性检查。假设物理开关已启用，对象稳定</td><td>0x9273014</td><td>—</td><td>0x92EF198</td><td>0x9264D28</td><td>0x9269F68</td><td>0x926E2DC</td><td>uint32</td><td>0x1BD648B0</td><td>0x1BD648C0</td><td>—</td><td>见 producer_inputs.json</td><td>#00FF00FF</td></tr><tr><td>位置</td><td>PhysicsNumConvexFaces</td><td>252</td><td>u32</td><td>0x92E0420–92E0A5C</td><td>凸包按原始缩放，验证四元数、缩放和对象后累加面数。假设物理开关已启用，对象稳定</td><td>0x927301C</td><td>—</td><td>0x92EF198</td><td>0x9264DA8</td><td>0x9269FD4</td><td>0x926E358</td><td>uint32</td><td>0x1BD648C8</td><td>0x1BD648D8</td><td>—</td><td>见 producer_inputs.json</td><td>#00FF00FF</td></tr><tr><td>位置</td><td>PhysicsNumConvexVertices</td><td>256</td><td>u32</td><td>0x92E0420–92E0A5C</td><td>凸包按原始缩放，验证四元数、缩放和对象后累加顶点数。假设物理开关已启用，对象稳定</td><td>0x9273024</td><td>—</td><td>0x92EF198</td><td>0x9264E24</td><td>0x926A03C</td><td>0x926E3D0</td><td>uint32</td><td>0x1BD648E0</td><td>0x1BD648F0</td><td>—</td><td>见 producer_inputs.json</td><td>#FFFF00FF</td></tr><tr><td>位置</td><td>PhysicsNumTriangleFaces</td><td>260</td><td>u32</td><td>0x92E0420–92E0A5C</td><td>三角网格按缩放绝对值，验证四元数、缩放和对象后累加面数。假设物理开关已启用，对象稳定</td><td>0x927302C</td><td>—</td><td>0x92EF198</td><td>0x9264EA4</td><td>0x926A0A8</td><td>0x926E44C</td><td>uint32</td><td>0x1BD648F8</td><td>0x1BD64908</td><td>—</td><td>见 producer_inputs.json</td><td>#FF0000FF</td></tr><tr><td>位置</td><td>PhysicsNumTriangleVertices</td><td>264</td><td>u32</td><td>0x92E0420–92E0A5C</td><td>三角网格按缩放绝对值，验证四元数、缩放和对象后累加顶点数。假设物理开关已启用，对象稳定</td><td>0x9273034</td><td>—</td><td>0x92EF198</td><td>0x9264F20</td><td>0x926A110</td><td>0x926E4C4</td><td>uint32</td><td>0x1BD64910</td><td>0x1BD64920</td><td>—</td><td>见 producer_inputs.json</td><td>#0000FFFF</td></tr><tr><td>位置</td><td>PRTCpuMemoryAllMB</td><td>268</td><td>f32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x927303C</td><td>—</td><td>0x92EF198</td><td>0x9264FAC</td><td>0x926A188</td><td>0x926E54C</td><td>float</td><td>0x1BD64928</td><td>0x1BD64938</td><td>—</td><td>需已写字段</td><td>—</td></tr><tr><td>位置</td><td>PRTCpuMemoryAtfMB</td><td>272</td><td>f32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9273044</td><td>—</td><td>0x92EF198</td><td>0x9265028</td><td>0x926A1F0</td><td>0x926E5C4</td><td>float</td><td>0x1BD64940</td><td>0x1BD64950</td><td>—</td><td>需已写字段</td><td>—</td></tr><tr><td>位置</td><td>PRTCpuMemoryDenseMB</td><td>276</td><td>f32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x927304C</td><td>—</td><td>0x92EF198</td><td>0x92650A0</td><td>0x926A254</td><td>0x926E638</td><td>float</td><td>0x1BD64958</td><td>0x1BD64968</td><td>—</td><td>需已写字段</td><td>—</td></tr><tr><td>位置</td><td>PRTCpuMemoryDVFMB</td><td>280</td><td>f32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9273054</td><td>—</td><td>0x92EF198</td><td>0x9265124</td><td>0x926A2C4</td><td>0x926E6B8</td><td>float</td><td>0x1BD64970</td><td>0x1BD64980</td><td>—</td><td>需已写字段</td><td>—</td></tr><tr><td>位置</td><td>PRTCpuMemoryProbeMB</td><td>284</td><td>f32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x927305C</td><td>—</td><td>0x92EF198</td><td>0x92651A0</td><td>0x926A32C</td><td>0x926E730</td><td>float</td><td>0x1BD64988</td><td>0x1BD64998</td><td>—</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>Memory</td><td>8</td><td>u64</td><td>0x92DDBF8–92DDC00 / 0x19593BCC / 0x19593B5C</td><td>视角读取，优先 ue4.getUsedMemory，否则 VmRSS。有效 kB 数字左移 10 位</td><td>0x9255704</td><td>0x9259A34</td><td>0x92EF2B4</td><td>0x92653CC</td><td>0x926A46C</td><td>0x926E89C</td><td>uint64</td><td>0x1BD63A00</td><td>0x1BD63A10</td><td>清零</td><td>见 producer_inputs.json</td><td>#00FF00FF</td></tr><tr><td>视角</td><td>UsedVideoMemory</td><td>16</td><td>u32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9255928</td><td>0x925A628</td><td>0x92EF2B4</td><td>0x92659CC</td><td>0x926BE80</td><td>0x92705B0</td><td>uint32</td><td>0x1BD63A18</td><td>0x1BD63A28</td><td>清零</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>UsedSystemMemory</td><td>20</td><td>u32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9255930</td><td>0x925A658</td><td>0x92EF2B4</td><td>0x92659D8</td><td>0x926BEE0</td><td>0x927061C</td><td>uint32</td><td>0x1BD63A30</td><td>0x1BD63A40</td><td>清零</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>BasePassDrawCallNum</td><td>24</td><td>u32</td><td>—</td><td>有构造清零和读出，缺非零渲染回填及跨帧口径</td><td>0x925573C</td><td>0x9259A8C</td><td>0x92EF2B4</td><td>0x9265358</td><td>0x926A548</td><td>0x926E990</td><td>uint32</td><td>0x1BD63A48</td><td>0x1BD63A58</td><td>清零</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>BPStaticMeshDrawCallNum</td><td>28</td><td>u32</td><td>—</td><td>两张 HD 权重表均引用。未确认渲染采集与模型调用</td><td>0x9255744</td><td>0x9259ABC</td><td>0x92EF2B4</td><td>0x9265368</td><td>0x926A5AC</td><td>0x926EA00</td><td>uint32</td><td>0x1BD63A60</td><td>0x1BD63A70</td><td>清零</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>BPBatchH0DrawCallNum</td><td>32</td><td>u32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x925574C</td><td>0x9259AEC</td><td>0x92EF2B4</td><td>0x9265370</td><td>0x926A614</td><td>0x926EA74</td><td>uint32</td><td>0x1BD63A78</td><td>0x1BD63A88</td><td>清零</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>BPBatchH1DrawCallNum</td><td>36</td><td>u32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9255754</td><td>0x9259B1C</td><td>0x92EF2B4</td><td>0x9265380</td><td>0x926A67C</td><td>0x926EAE8</td><td>uint32</td><td>0x1BD63A90</td><td>0x1BD63AA0</td><td>清零</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>BPBatchH2DrawCallNum</td><td>40</td><td>u32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9255760</td><td>0x9259B4C</td><td>0x92EF2B4</td><td>0x9265388</td><td>0x926A6E4</td><td>0x926EB5C</td><td>uint32</td><td>0x1BD63AA8</td><td>0x1BD63AB8</td><td>清零</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>BPBatchH3DrawCallNum</td><td>44</td><td>u32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9255768</td><td>0x9259B7C</td><td>0x92EF2B4</td><td>0x9265390</td><td>0x926A74C</td><td>0x926EBD0</td><td>uint32</td><td>0x1BD63AC0</td><td>0x1BD63AD0</td><td>清零</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>BPFoliageDrawCallNum</td><td>48</td><td>u32</td><td>—</td><td>两张 HD 权重表均引用。未确认渲染采集与模型调用</td><td>0x9255770</td><td>0x9259BAC</td><td>0x92EF2B4</td><td>0x92653A0</td><td>0x926A7B4</td><td>0x926EC44</td><td>uint32</td><td>0x1BD63AD8</td><td>0x1BD63AE8</td><td>清零</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>BPRocksDrawCallNum</td><td>52</td><td>u32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9255780</td><td>0x9259C0C</td><td>0x92EF2B4</td><td>0x92653B8</td><td>0x926A88C</td><td>0x926ED34</td><td>uint32</td><td>0x1BD63AF0</td><td>0x1BD63B00</td><td>清零</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>BPTreeDrawCallNum</td><td>56</td><td>u32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9255788</td><td>0x9259C3C</td><td>0x92EF2B4</td><td>0x92653C4</td><td>0x926A8F0</td><td>0x926EDA4</td><td>uint32</td><td>0x1BD63B08</td><td>0x1BD63B18</td><td>清零</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>BPBushDrawCallNum</td><td>60</td><td>u32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9255790</td><td>0x9259C6C</td><td>0x92EF2B4</td><td>0x92653D4</td><td>0x926A958</td><td>0x926EE18</td><td>uint32</td><td>0x1BD63B20</td><td>0x1BD63B30</td><td>清零</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>BPGrassDrawCallNum</td><td>64</td><td>u32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9255798</td><td>0x9259C9C</td><td>0x92EF2B4</td><td>0x9265564</td><td>0x926A9BC</td><td>0x926EE88</td><td>uint32</td><td>0x1BD63B38</td><td>0x1BD63B48</td><td>清零</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>BPSkeletalMeshDrawCallNum</td><td>68</td><td>u32</td><td>—</td><td>两张 HD 权重表均引用。未确认渲染采集与模型调用</td><td>0x9255778</td><td>0x9259BDC</td><td>0x92EF2B4</td><td>0x92653AC</td><td>0x926A81C</td><td>0x926ECB8</td><td>uint32</td><td>0x1BD63B50</td><td>0x1BD63B60</td><td>清零</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>BPDesStaticMeshDrawCallNum</td><td>72</td><td>u32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9255838</td><td>0x925A05C</td><td>0x92EF2B4</td><td>0x9265760</td><td>0x926B1F4</td><td>0x926F7B0</td><td>uint32</td><td>0x1BD63B68</td><td>0x1BD63B78</td><td>清零</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>AllPassTriNum</td><td>80</td><td>u32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x92557A0</td><td>0x9259CCC</td><td>0x92EF2B4</td><td>0x9265580</td><td>0x926AA20</td><td>0x926EEF8</td><td>uint32</td><td>0x1BD63B98</td><td>0x1BD63BA8</td><td>清零</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>BasePassTriNum</td><td>84</td><td>u32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x92557A8</td><td>0x9259CFC</td><td>0x92EF2B4</td><td>0x92655AC</td><td>0x926AA88</td><td>0x926EF6C</td><td>uint32</td><td>0x1BD63BB0</td><td>0x1BD63BC0</td><td>清零</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>BPStaticMeshTriNum</td><td>88</td><td>u32</td><td>—</td><td>两张 HD 权重表均引用。未确认渲染采集与模型调用</td><td>0x92557B0</td><td>0x9259D2C</td><td>0x92EF2B4</td><td>0x92655C4</td><td>0x926AAF0</td><td>0x926EFE0</td><td>uint32</td><td>0x1BD63BC8</td><td>0x1BD63BD8</td><td>清零</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>BPFoliageTriNum</td><td>92</td><td>u32</td><td>—</td><td>两张 HD 权重表均引用。未确认渲染采集与模型调用</td><td>0x92557B8</td><td>0x9259D5C</td><td>0x92EF2B4</td><td>0x92655D4</td><td>0x926AB54</td><td>0x926F050</td><td>uint32</td><td>0x1BD63BE0</td><td>0x1BD63BF0</td><td>清零</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>BPTreeTriNum</td><td>96</td><td>u32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x92557C0</td><td>0x9259D8C</td><td>0x92EF2B4</td><td>0x92655E8</td><td>0x926ABB4</td><td>0x926F0BC</td><td>uint32</td><td>0x1BD63BF8</td><td>0x1BD63C08</td><td>清零</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>BPBushTriNum</td><td>100</td><td>u32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x92557C8</td><td>0x9259DBC</td><td>0x92EF2B4</td><td>0x9265604</td><td>0x926AC1C</td><td>0x926F130</td><td>uint32</td><td>0x1BD63C10</td><td>0x1BD63C20</td><td>清零</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>BPGrassTriNum</td><td>104</td><td>u32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x92557D0</td><td>0x9259DEC</td><td>0x92EF2B4</td><td>0x926561C</td><td>0x926AC84</td><td>0x926F1A4</td><td>uint32</td><td>0x1BD63C28</td><td>0x1BD63C38</td><td>清零</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>BPSkeletalMeshTriNum</td><td>108</td><td>u32</td><td>—</td><td>两张 HD 权重表均引用。未确认渲染采集与模型调用</td><td>0x92557D8</td><td>0x9259E1C</td><td>0x92EF2B4</td><td>0x9265634</td><td>0x926ACEC</td><td>0x926F218</td><td>uint32</td><td>0x1BD63C40</td><td>0x1BD63C50</td><td>清零</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>BPDesStaticMeshTriNum</td><td>112</td><td>u32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9255840</td><td>0x925A08C</td><td>0x92EF2B4</td><td>0x926577C</td><td>0x926B260</td><td>0x926F828</td><td>uint32</td><td>0x1BD63C58</td><td>0x1BD63C68</td><td>清零</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>RequiredTexturePool</td><td>120</td><td>u32</td><td>0x92DDC34–92DDC54</td><td>0x1B172214 按资源类别累加。接口 +344 返回块偏移 +0，取低 32 位。先通过接口 +160 的检查</td><td>0x92557E0</td><td>0x9259E4C</td><td>0x92EF2B4</td><td>0x926564C</td><td>0x926AD54</td><td>0x926F28C</td><td>uint32</td><td>0x1BD63C88</td><td>0x1BD63C98</td><td>清零</td><td>见 producer_inputs.json</td><td>#FFFF00FF</td></tr><tr><td>视角</td><td>RequiredStaticMeshPool</td><td>124</td><td>u32</td><td>0x92DDC34–92DDC54</td><td>类型 1 的两路需求取大，查末 k 级大小，+344 按类累加后取 +8 的低 32 位。见需求实验</td><td>0x92557E8</td><td>0x9259E7C</td><td>0x92EF2B4</td><td>0x9265660</td><td>0x926ADC4</td><td>0x926F308</td><td>uint32</td><td>0x1BD63CA0</td><td>0x1BD63CB0</td><td>清零</td><td>见 producer_inputs.json</td><td>#FF0000FF</td></tr><tr><td>视角</td><td>NumStreamingTexture</td><td>132</td><td>u32</td><td>0x92DDC80–92DDCB4</td><td>本版 +352 为 0x1B1722BC 直接返回，默认仅复制零。非零输入只测下游。接口 +352 返回块偏移 +0，取低 32 位。先通过接口 +160 的检查</td><td>0x92557F0</td><td>0x9259EAC</td><td>0x92EF2B4</td><td>0x926567C</td><td>0x926AE2C</td><td>0x926F37C</td><td>uint32</td><td>0x1BD63CD0</td><td>0x1BD63CE0</td><td>清零</td><td>见 producer_inputs.json</td><td>#9500DAFF</td></tr><tr><td>视角</td><td>NumStreamingStaticMesh</td><td>136</td><td>u32</td><td>0x92DDC80–92DDCB4</td><td>本版 +352 为 0x1B1722BC 直接返回，默认仅复制零。非零输入只测下游。接口 +352 返回块偏移 +8，取低 32 位。先通过接口 +160 的检查</td><td>0x92557F8</td><td>0x9259EDC</td><td>0x92EF2B4</td><td>0x9265690</td><td>0x926AE9C</td><td>0x926F3F8</td><td>uint32</td><td>0x1BD63CE8</td><td>0x1BD63CF8</td><td>清零</td><td>见 producer_inputs.json</td><td>#9500DAFF</td></tr><tr><td>视角</td><td>ResidentMeshMem</td><td>144</td><td>u64</td><td>0x92DDC80–92DDCB4</td><td>本版 +352 为 0x1B1722BC 直接返回，默认仅复制零。非零输入只测下游。接口 +352 返回块偏移 +40，保留 64 位。先通过接口 +160 的检查</td><td>0x9255800</td><td>0x9259F0C</td><td>0x92EF2B4</td><td>0x92656AC</td><td>0x926AF04</td><td>0x926F46C</td><td>uint64</td><td>0x1BD63D00</td><td>0x1BD63D10</td><td>清零</td><td>见 producer_inputs.json</td><td>#00FF00FF</td></tr><tr><td>视角</td><td>ResidentTextureMem</td><td>152</td><td>u64</td><td>0x92DDC80–92DDCB4</td><td>本版 +352 为 0x1B1722BC 直接返回，默认仅复制零。非零输入只测下游。接口 +352 返回块偏移 +48，保留 64 位。先通过接口 +160 的检查</td><td>0x9255808</td><td>0x9259F3C</td><td>0x92EF2B4</td><td>0x92656C0</td><td>0x926AF64</td><td>0x926F4D8</td><td>uint64</td><td>0x1BD63D18</td><td>0x1BD63D28</td><td>清零</td><td>见 producer_inputs.json</td><td>#00FF00FF</td></tr><tr><td>视角</td><td>NonStreamingTextureSize</td><td>160</td><td>u64</td><td>0x92DDC80–92DDCB4</td><td>本版 +352 为 0x1B1722BC 直接返回，默认仅复制零。非零输入只测下游。接口 +352 返回块偏移 +56，保留 64 位。先通过接口 +160 的检查</td><td>0x9255810</td><td>0x9259F6C</td><td>0x92EF2B4</td><td>0x92656D4</td><td>0x926AFD4</td><td>0x926F554</td><td>uint64</td><td>0x1BD63D30</td><td>0x1BD63D40</td><td>清零</td><td>见 producer_inputs.json</td><td>#FFFF00FF</td></tr><tr><td>视角</td><td>NonStreamingMeshSize</td><td>168</td><td>u64</td><td>0x92DDC80–92DDCB4</td><td>本版 +352 为 0x1B1722BC 直接返回，默认仅复制零。非零输入只测下游。接口 +352 返回块偏移 +64，保留 64 位。先通过接口 +160 的检查</td><td>0x9255818</td><td>0x9259F9C</td><td>0x92EF2B4</td><td>0x92656F0</td><td>0x926B03C</td><td>0x926F5C8</td><td>uint64</td><td>0x1BD63D48</td><td>0x1BD63D58</td><td>清零</td><td>见 producer_inputs.json</td><td>#FF0000FF</td></tr><tr><td>视角</td><td>NumNonStreamingTexture</td><td>176</td><td>u32</td><td>0x92DDC80–92DDCB4</td><td>本版 +352 为 0x1B1722BC 直接返回，默认仅复制零。非零输入只测下游。接口 +352 返回块偏移 +72，取低 32 位。先通过接口 +160 的检查</td><td>0x9255820</td><td>0x9259FCC</td><td>0x92EF2B4</td><td>0x926570C</td><td>0x926B0A4</td><td>0x926F63C</td><td>uint32</td><td>0x1BD63D60</td><td>0x1BD63D70</td><td>清零</td><td>见 producer_inputs.json</td><td>#0000FFFF</td></tr><tr><td>视角</td><td>NumNonStreamingStaticMesh</td><td>180</td><td>u32</td><td>0x92DDC80–92DDCB4</td><td>本版 +352 为 0x1B1722BC 直接返回，默认仅复制零。非零输入只测下游。接口 +352 返回块偏移 +80，取低 32 位。先通过接口 +160 的检查</td><td>0x9255828</td><td>0x9259FFC</td><td>0x92EF2B4</td><td>0x9265728</td><td>0x926B10C</td><td>0x926F6B0</td><td>uint32</td><td>0x1BD63D78</td><td>0x1BD63D88</td><td>清零</td><td>见 producer_inputs.json</td><td>#00FF00FF</td></tr><tr><td>视角</td><td>NumNonStreamingSkeletalMesh</td><td>184</td><td>u32</td><td>0x92DDC80–92DDCB4</td><td>本版 +352 为 0x1B1722BC 直接返回，默认仅复制零。非零输入只测下游。接口 +352 返回块偏移 +88，取低 32 位。先通过接口 +160 的检查</td><td>0x9255830</td><td>0x925A02C</td><td>0x92EF2B4</td><td>0x9265744</td><td>0x926B17C</td><td>0x926F72C</td><td>uint32</td><td>0x1BD63D90</td><td>0x1BD63DA0</td><td>清零</td><td>见 producer_inputs.json</td><td>#FFFF00FF</td></tr><tr><td>视角</td><td>BPDesStaticMeshInView</td><td>188</td><td>u32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9255848</td><td>0x925A0BC</td><td>0x92EF2B4</td><td>0x9265798</td><td>0x926B2C8</td><td>0x926F89C</td><td>uint32</td><td>0x1BD63DA8</td><td>0x1BD63DB8</td><td>清零</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>PVSCullingCount</td><td>192</td><td>u32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9255850</td><td>0x925A0EC</td><td>0x92EF2B4</td><td>0x92657B4</td><td>0x926B330</td><td>0x926F910</td><td>uint32</td><td>0x1BD63DC0</td><td>0x1BD63DD0</td><td>清零</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>GPUTime</td><td>196</td><td>f32</td><td>—</td><td>有构造清零和读出，缺非零渲染回填及跨帧口径</td><td>0x9255920</td><td>0x925A5FC</td><td>0x92EF2B4</td><td>0x92659BC</td><td>0x926BE20</td><td>0x9270544</td><td>float</td><td>0x1BD63DD8</td><td>0x1BD63DE8</td><td>清零</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>TotalVertexNum</td><td>200</td><td>u32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9255858</td><td>0x925A11C</td><td>0x92EF2B4</td><td>0x92657C8</td><td>0x926B390</td><td>0x926F97C</td><td>uint32</td><td>0x1BD63DF0</td><td>0x1BD63E00</td><td>清零</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>FoliageVertexNum</td><td>204</td><td>u32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9255860</td><td>0x925A14C</td><td>0x92EF2B4</td><td>0x92657E4</td><td>0x926B3F8</td><td>0x926F9F0</td><td>uint32</td><td>0x1BD63E08</td><td>0x1BD63E18</td><td>清零</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>RocksVertexNum</td><td>208</td><td>u32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9255868</td><td>0x925A17C</td><td>0x92EF2B4</td><td>0x92657F4</td><td>0x926B45C</td><td>0x926FA60</td><td>uint32</td><td>0x1BD63E20</td><td>0x1BD63E30</td><td>清零</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>SocOccluderNum</td><td>212</td><td>u32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9255870</td><td>0x925A1AC</td><td>0x92EF2B4</td><td>0x9265810</td><td>0x926B4C4</td><td>0x926FAD4</td><td>uint32</td><td>0x1BD63E38</td><td>0x1BD63E48</td><td>清零</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>SocOccludeeNum</td><td>216</td><td>u32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9255878</td><td>0x925A1DC</td><td>0x92EF2B4</td><td>0x9265828</td><td>0x926B52C</td><td>0x926FB48</td><td>uint32</td><td>0x1BD63E50</td><td>0x1BD63E60</td><td>清零</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>SocProcessTrisNum</td><td>220</td><td>u32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9255880</td><td>0x925A20C</td><td>0x92EF2B4</td><td>0x9265840</td><td>0x926B594</td><td>0x926FBBC</td><td>uint32</td><td>0x1BD63E68</td><td>0x1BD63E78</td><td>清零</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>MeshDecalNum</td><td>224</td><td>u32</td><td>—</td><td>两张 HD 权重表均引用。未确认渲染采集与模型调用</td><td>0x9255888</td><td>0x925A23C</td><td>0x92EF2B4</td><td>0x9265850</td><td>0x926B5FC</td><td>0x926FC30</td><td>uint32</td><td>0x1BD63E80</td><td>0x1BD63E90</td><td>清零</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>DecalComponentNum</td><td>228</td><td>u32</td><td>—</td><td>两张 HD 权重表均引用。未确认渲染采集与模型调用</td><td>0x9255890</td><td>0x925A26C</td><td>0x92EF2B4</td><td>0x926586C</td><td>0x926B664</td><td>0x926FCA4</td><td>uint32</td><td>0x1BD63E98</td><td>0x1BD63EA8</td><td>清零</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>DecalMemoryComponentNum</td><td>232</td><td>u32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9255898</td><td>0x925A29C</td><td>0x92EF2B4</td><td>0x92653E4</td><td>0x926B6CC</td><td>0x926FD18</td><td>uint32</td><td>0x1BD63EB0</td><td>0x1BD63EC0</td><td>清零</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>PointLightNum</td><td>236</td><td>u32</td><td>—</td><td>两张 HD 权重表均引用。未确认渲染采集与模型调用</td><td>0x92558A0</td><td>0x925A2CC</td><td>0x92EF2B4</td><td>0x926587C</td><td>0x926B734</td><td>0x926FD8C</td><td>uint32</td><td>0x1BD63EC8</td><td>0x1BD63ED8</td><td>保留原存储</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>RectLightNum</td><td>240</td><td>u32</td><td>—</td><td>两张 HD 权重表均引用。未确认渲染采集与模型调用</td><td>0x92558A8</td><td>0x925A2FC</td><td>0x92EF2B4</td><td>0x92658AC</td><td>0x926B79C</td><td>0x926FE00</td><td>uint32</td><td>0x1BD63EE0</td><td>0x1BD63EF0</td><td>保留原存储</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>SpotLightNum</td><td>244</td><td>u32</td><td>—</td><td>两张 HD 权重表均引用。未确认渲染采集与模型调用</td><td>0x92558B0</td><td>0x925A32C</td><td>0x92EF2B4</td><td>0x92658C4</td><td>0x926B804</td><td>0x926FE74</td><td>uint32</td><td>0x1BD63EF8</td><td>0x1BD63F08</td><td>保留原存储</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>PointLightCastShadowNum</td><td>248</td><td>u32</td><td>—</td><td>两张 HD 权重表均引用。离线曾复制采样 X 的浮点位型。没有确认渲染写入或启用预测</td><td>0x92558B8</td><td>0x925A35C</td><td>0x92EF2B4</td><td>0x92653F0</td><td>0x926B86C</td><td>0x926FEE8</td><td>uint32</td><td>0x1BD63F10</td><td>0x1BD63F20</td><td>保留原存储</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>RectLightCastShadowNum</td><td>252</td><td>u32</td><td>—</td><td>两张 HD 权重表均引用。离线曾复制采样 Y 的浮点位型。没有确认渲染写入或启用预测</td><td>0x92558C0</td><td>0x925A38C</td><td>0x92EF2B4</td><td>0x92653FC</td><td>0x926B8D4</td><td>0x926FF5C</td><td>uint32</td><td>0x1BD63F28</td><td>0x1BD63F38</td><td>保留原存储</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>SpotLightCastShadowNum</td><td>256</td><td>u32</td><td>—</td><td>两张 HD 权重表均引用。离线曾复制采样 Z 的浮点位型。没有确认渲染写入或启用预测</td><td>0x92558C8</td><td>0x925A3BC</td><td>0x92EF2B4</td><td>0x9265404</td><td>0x926B93C</td><td>0x926FFD0</td><td>uint32</td><td>0x1BD63F40</td><td>0x1BD63F50</td><td>保留原存储</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>LightComplexity</td><td>260</td><td>u32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x92558D0</td><td>0x925A3EC</td><td>0x92EF2B4</td><td>0x9265914</td><td>0x926B9A4</td><td>0x9270044</td><td>uint32</td><td>0x1BD63F58</td><td>0x1BD63F68</td><td>保留原存储</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>BPAllStaticMeshDrawCallNum</td><td>272</td><td>u32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x92558D8</td><td>0x925A41C</td><td>0x92EF2B4</td><td>0x926540C</td><td>0x926BA04</td><td>0x92700B0</td><td>uint32</td><td>0x1BD63FA0</td><td>0x1BD63FB0</td><td>保留原存储</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>SumOfMeshDecalAndStaticMesh</td><td>276</td><td>u32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x92558E0</td><td>0x925A44C</td><td>0x92EF2B4</td><td>0x926541C</td><td>0x926BA70</td><td>0x9270128</td><td>uint32</td><td>0x1BD63FB8</td><td>0x1BD63FC8</td><td>保留原存储</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>PrimitiveComponentNum</td><td>280</td><td>u32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9255730</td><td>0x925A47C</td><td>0x92EF2B4</td><td>0x9265350</td><td>0x926A4D8</td><td>0x926E914</td><td>uint32</td><td>0x1BD63FD0</td><td>0x1BD63FE0</td><td>清零</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>PrimitiveComponentsBeforeOCNum</td><td>284</td><td>u32</td><td>—</td><td>两张 HD 权重表均引用。未确认渲染采集与模型调用</td><td>0x92558E8</td><td>0x925A4AC</td><td>0x92EF2B4</td><td>0x92654C4</td><td>0x926BB3C</td><td>0x927020C</td><td>uint32</td><td>0x1BD63FE8</td><td>0x1BD63FF8</td><td>保留原存储</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>MeshActiveParticlesNum</td><td>288</td><td>u32</td><td>—</td><td>两张 HD 权重表均引用。未确认渲染采集与模型调用</td><td>0x92558F0</td><td>0x925A4DC</td><td>0x92EF2B4</td><td>0x9265428</td><td>0x926BBAC</td><td>0x9270288</td><td>uint32</td><td>0x1BD64000</td><td>0x1BD64010</td><td>保留原存储</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>SpriteActiveParticlesNum</td><td>292</td><td>u32</td><td>—</td><td>两张 HD 权重表均引用。未确认渲染采集与模型调用</td><td>0x92558F8</td><td>0x925A50C</td><td>0x92EF2B4</td><td>0x9265434</td><td>0x926BC14</td><td>0x92702FC</td><td>uint32</td><td>0x1BD64018</td><td>0x1BD64028</td><td>保留原存储</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>GPUActiveParticlesNum</td><td>296</td><td>u32</td><td>—</td><td>两张 HD 权重表均引用。未确认渲染采集与模型调用</td><td>0x9255900</td><td>0x925A53C</td><td>0x92EF2B4</td><td>0x9265444</td><td>0x926BC80</td><td>0x9270374</td><td>uint32</td><td>0x1BD64030</td><td>0x1BD64040</td><td>保留原存储</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>NumParticleDrawCalls</td><td>300</td><td>u32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9255908</td><td>0x925A56C</td><td>0x92EF2B4</td><td>0x926544C</td><td>0x926BCE8</td><td>0x92703E8</td><td>uint32</td><td>0x1BD64048</td><td>0x1BD64058</td><td>保留原存储</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>StationaryLightCastShadowNum</td><td>304</td><td>u32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9255910</td><td>0x925A59C</td><td>0x92EF2B4</td><td>0x92654FC</td><td>0x926BD50</td><td>0x927045C</td><td>uint32</td><td>0x1BD64060</td><td>0x1BD64070</td><td>保留原存储</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>StationaryMovableLightNoCastShadowNum</td><td>308</td><td>u32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9255918</td><td>0x925A5CC</td><td>0x92EF2B4</td><td>0x9267850</td><td>0x926BDC4</td><td>0x92704DC</td><td>uint32</td><td>0x1BD64078</td><td>0x1BD64088</td><td>保留原存储</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>LightRendering</td><td>312</td><td>f32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9255938</td><td>0x925A688</td><td>0x92EF2B4</td><td>0x92659E8</td><td>0x926BF44</td><td>0x927068C</td><td>float</td><td>0x1BD64090</td><td>0x1BD640A0</td><td>保留原存储</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>CachedPrebakeShadowmapMemory</td><td>316</td><td>u32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9255940</td><td>0x925A6B4</td><td>0x92EF2B4</td><td>0x926552C</td><td>0x926BFAC</td><td>0x9270700</td><td>uint32</td><td>0x1BD640A8</td><td>0x1BD640B8</td><td>保留原存储</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>CompressedPrebakeShadowDepthMemory</td><td>320</td><td>u32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9255948</td><td>0x925A6E4</td><td>0x92EF2B4</td><td>0x9267ADC</td><td>0x926C020</td><td>0x9270780</td><td>uint32</td><td>0x1BD640C0</td><td>0x1BD640D0</td><td>保留原存储</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>NumLightsUsingStandardDeferred</td><td>324</td><td>f32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9255950</td><td>0x925A714</td><td>0x92EF2B4</td><td>0x926558C</td><td>0x926C07C</td><td>0x92707E8</td><td>float</td><td>0x1BD640D8</td><td>0x1BD640E8</td><td>保留原存储</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>NumLightsUsingTiledDeferred</td><td>328</td><td>f32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9255958</td><td>0x925A744</td><td>0x92EF2B4</td><td>0x926545C</td><td>0x926C0EC</td><td>0x9270864</td><td>float</td><td>0x1BD640F0</td><td>0x1BD64100</td><td>保留原存储</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>NumLightsUsingSimpleTiledDeferred</td><td>332</td><td>f32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9255960</td><td>0x925A774</td><td>0x92EF2B4</td><td>0x9267C40</td><td>0x926C168</td><td>0x92708EC</td><td>float</td><td>0x1BD64108</td><td>0x1BD64118</td><td>保留原存储</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>NumUnshadowedLights</td><td>336</td><td>f32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9255968</td><td>0x925A7A4</td><td>0x92EF2B4</td><td>0x9265A30</td><td>0x926C1C4</td><td>0x9270954</td><td>float</td><td>0x1BD64120</td><td>0x1BD64130</td><td>保留原存储</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>NumShadowedLights</td><td>340</td><td>f32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9255970</td><td>0x925A7D4</td><td>0x92EF2B4</td><td>0x9265A44</td><td>0x926C234</td><td>0x92709D0</td><td>float</td><td>0x1BD64138</td><td>0x1BD64148</td><td>保留原存储</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>WholeSceneShadows</td><td>344</td><td>f32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9255978</td><td>0x925A804</td><td>0x92EF2B4</td><td>0x9265A54</td><td>0x926C29C</td><td>0x9270A44</td><td>float</td><td>0x1BD64150</td><td>0x1BD64160</td><td>保留原存储</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>InvalidWholeSceneShadows</td><td>348</td><td>f32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9255980</td><td>0x925A834</td><td>0x92EF2B4</td><td>0x92654A0</td><td>0x926C300</td><td>0x9270AB4</td><td>float</td><td>0x1BD64168</td><td>0x1BD64178</td><td>保留原存储</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>PreShadows</td><td>352</td><td>f32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9255988</td><td>0x925A864</td><td>0x92EF2B4</td><td>0x9265A64</td><td>0x926C370</td><td>0x9270B30</td><td>float</td><td>0x1BD64180</td><td>0x1BD64190</td><td>保留原存储</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>CachedPreShadows</td><td>356</td><td>f32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9255990</td><td>0x925A894</td><td>0x92EF2B4</td><td>0x9265A80</td><td>0x926C3DC</td><td>0x9270BA8</td><td>float</td><td>0x1BD64198</td><td>0x1BD641A8</td><td>保留原存储</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>PerObjectShadows</td><td>360</td><td>f32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x9255998</td><td>0x925A8C4</td><td>0x92EF2B4</td><td>0x9265468</td><td>0x926C440</td><td>0x9270C18</td><td>float</td><td>0x1BD641B0</td><td>0x1BD641C0</td><td>保留原存储</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>PrebakeShadows</td><td>364</td><td>f32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x92559A0</td><td>0x925A8F4</td><td>0x92EF2B4</td><td>0x9265474</td><td>0x926C4A4</td><td>0x9270C88</td><td>float</td><td>0x1BD641C8</td><td>0x1BD641D8</td><td>保留原存储</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>GPU_VolumetricFog</td><td>368</td><td>f32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x92559A8</td><td>0x925A924</td><td>0x92EF2B4</td><td>0x9265480</td><td>0x926C50C</td><td>0x9270CFC</td><td>float</td><td>0x1BD641E0</td><td>0x1BD641F0</td><td>保留原存储</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>GPU_ShadowDepths</td><td>372</td><td>f32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x92559B0</td><td>0x925A954</td><td>0x92EF2B4</td><td>0x9265488</td><td>0x926C574</td><td>0x9270D70</td><td>float</td><td>0x1BD641F8</td><td>0x1BD64208</td><td>保留原存储</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>GPU_ShadowProjection</td><td>376</td><td>f32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x92559B8</td><td>0x925A984</td><td>0x92EF2B4</td><td>0x92654E0</td><td>0x926C5D8</td><td>0x9270DE0</td><td>float</td><td>0x1BD64210</td><td>0x1BD64220</td><td>保留原存储</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>GPU_Lights</td><td>380</td><td>f32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x92559C0</td><td>0x925A9B4</td><td>0x92EF2B4</td><td>0x9265A90</td><td>0x926C640</td><td>0x9270E54</td><td>float</td><td>0x1BD64228</td><td>0x1BD64238</td><td>保留原存储</td><td>需已写字段</td><td>—</td></tr><tr><td>视角</td><td>GPU_LightsAndShadows</td><td>384</td><td>f32</td><td>—</td><td>只证实可读取，未确认有效采集</td><td>0x92556FC</td><td>0x925A9E4</td><td>0x92EF2B4</td><td>0x9265548</td><td>0x926C6A4</td><td>0x9270EC4</td><td>float</td><td>0x1BD64240</td><td>0x1BD64250</td><td>保留原存储</td><td>需已写字段</td><td>—</td></tr></tbody></table></div>
+<ol>
+<li><strong>位置层。</strong> 0x92E5B00–0x92E5B28 从步长 48 的位姿记录 +16、+20、+24 拿 XYZ。0x92E5BC8–0x92E5C80 分配步长 304 的输出，开头放 XYZ，+16 为 FAnalyseInfo，内部 +0 是明细数组。0x92E42E0 仅对类型 0、2、3 且分析器 +276 为真执行 0x92DEFF8，之后清掉该标记。位置开销无需按朝向反复累计。</li>
+<li><strong>视角层。</strong> 0x92DDB34 对类型 0、2、3 从位姿前 16 字节换算角度。0x92DDBEC 构造明细，0x92DDBF4 写 Pitch 和 Yaw。0x92DDCBC–0x92DDD08 取最后一个外层记录，在它的数组中追加 664 字节明细，0x92AD748 拷贝其中前 388 字节。0x92DDD44–0x92DDD5C 把 GFrameNumber 放入日志，不能由日志推导出帧窗口。</li>
+<li><strong>系统内存。</strong> 位置创建时 0x92E5ADC 经 0x12468B48 读取统计块。AvailablePhysical 取 +64，MemAvailable 乘 1024，零时有 min(MemFree + Cached 转字节，物理上限) 分支，见 0x12468D88、0x12469140。UsedPhysical 取 +80，来自 VmRSS 或覆盖值，见 0x12468F74、0x124690B4。视角 Memory 在 0x92DDBF8 经 0x19593BCC 再读，优先分支取 ue4.getUsedMemory 返回值左移 10 位，否则在 /proc/self/status 读 VmRSS，0x19593B5C 解析 kB 后左移 10 位，失败有零值。这两种采样时刻不同。</li>
+<li><strong>流送时长。</strong> 0x92E622C–0x92E6244 将 World +1552 的 double 转 float 存为开始时间，清结束时间。类型非 4、开始时间大于零、结束仍为零且状态 3 通过进度和可见性时，0x92E6758–0x92E6788 把当时的时钟先转 float 再做差，写外层 +56 即位置 +40。后面的额外等待和队列排空不计入这次差值。</li>
+<li><strong>可继续追溯的统计块。</strong> 0x92DDC14 的接口条件通过后，+344 返回项写明细 +120、+124，+352 直接返回，预清零缓冲映射到 +132、+136、+144 至 +184。位置的光照图像素量 0x92E0E28 右移 20 位，0x92E3B68–0x92E3B9C 两个累计量分别右移 20 和 10 位写 TotleMemorySize 与 MeshMemorySize。保留二进制里的拼法。物理数据见 0x92E0A38–0x92E0A5C。各自的过滤、资源去重及计数母集仍需进一步确认。</li>
+<li><strong>缺失的渲染回填。</strong> 0x925B254 能证明 BasePassDrawCallNum +24 和 GPUTime +196 在构造时清零。两者分别经 0x9259A8C、0x925A5FC 的循环及 0x925573C、0x9255920 的字段读取。没有确认清零之后谁把该帧的有效渲染统计写回，也无法断言 0 是实测零。0x93BE998、0x93BE9EC 的 CollectGameThreadData、CollectRenderThreadData 属于相邻自动化开关，暂未证明与这个状态机相连。FPS 在 0x92DB840–0x92DB854 由更新间隔倒数转整数供进度日志使用。</li>
+<li><strong>固定名之外。</strong> 0x92559C8–0x9255C90 能查 +392 和 +472 的整型与浮点表，查不到可返回 −1。0x925AB00、0x925AE04 有按键比较取大。0x9258060 在默认路径返回空名称数组。动态键、额外统计组和 +552 的 GPUSMetricsFloat 的用途未全核，故复算器只接收已核固定名和两个专项名。</li>
+</ol>
+<h2 id="states">13 个分发入口与转换条件<a class="back" href="#top">返回顶部</a></h2>
+<p>入口 0x92D9DA8 检查 UCustomWorldComposition +2776 的 ProfilerConfig，缺失时返回失败。0x92DA2F0 置 0，0x92DA348 从配置 +184 即 SOCWiatFrameCount 写分析器 +4，以下记为 N。+188 另有 GpuTimeWaitFrameCount，未证实这个倒计时取它。0x92DB858 调度 0x92DB94C。r.ProfileStop 等于 1 且 r.ProfileStep 小于 1 时本次跳过。另有正数全局值覆写 +48 游标。0x92DBA10–0x92DBA30 读取 +24，无符号大于 12 跳过。入口 = 0x92DBA34 + 4 × 字节表 0x3A18076[状态]。0x92DC254 对相同状态直接返回，其余记录耗时并在 0x92DC4B0 写状态。</p>
+<p>记普通游标 i 为 +48，总数 n 为 +40，详情游标 j 为 +72，详情数 m 为 +64，倒计时 c 为 +272，类型 T 为 +184。表中 6 的区域计数在全局对象中，与实例的 j 不同。请求完成条件为 +280 非零且与 +284 相等。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>状态与跳转地址</th>
+<th>进入后执行</th>
+<th>等待或转换条件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0 · 0x92DBA34</td>
+<td><code>ProfilePrepareData</code>　0x92E49B4 清数组、重建点位，重置 i 和 j。T=1 可用 DFMPSO.StartSampleIndex</td>
+<td>0x92E57C8 → 1</td>
+</tr>
+<tr>
+<td>1 · 0x92DBB50</td>
+<td><code>AnalyseStreaming</code>　0x92E5854 校验 i，T≠4 建位置记录并置 +276。T=4 跳过建记录</td>
+<td>0≤i&lt;n → 2，否则 → 6。含 0x92E59D4 尾调</td>
+</tr>
+<tr>
+<td>2 · 0x92DBB10</td>
+<td><code>ProfileBeginLoad</code>　0x92E5C98 定位、处理 POI 变化并记时。+76 自增，旧值≥100 时走额外阈值检查，设置全局引擎对象的标志和时间并清计数</td>
+<td>常规和额外分支都到 0x92E6340 → 3。此处 100 不是等待 100 帧的条件</td>
+</tr>
+<tr>
+<td>3 · 0x92DBB1C</td>
+<td><code>ProfileTickLoading</code>　0x92E64DC 检查进度、可见性、额外时间和队列，详见下文</td>
+<td>任一门槛未过就本轮返回，全部通过时 0x92E683C → 4</td>
+</tr>
+<tr>
+<td>4 · 0x92DBAD4</td>
+<td><code>ProfileSample</code>　T=4 令 c=N，清 +20。其余分发采样委托并执行 0x92E42E0 与 0x92E68CC</td>
+<td>T=4 → 9。T=2 → 8 并清 +20。其余走 0x92E6E08 令 c=N → 5，T=1 另做 PSO 操作并跳过追加</td>
+</tr>
+<tr>
+<td>5 · 0x92DBB5C</td>
+<td><code>CollectRenderThreadProfileData</code>　0x92DBBB0–0x92DBBB8 令 c=c−1。0x933D9C4 的独立入口也只递减</td>
+<td><strong>普通更新仍未找到通往下一点的边。</strong> 另有主动停止路径，从 5 保存后按区域写 0 或 7，再清理对象。 两处都没有 c≤0 改状态或加 i 的本地分支。不能把 9 的后继套给 5</td>
+</tr>
+<tr>
+<td>6 · 0x92DBBFC</td>
+<td><code>OnEndProfile / PrintStatValues</code>　0x92DB1CC 对 T=0、2、3 到 0x92DCE78，T=1 到 0x92DD5A8，T=4 到 0x92DD830。随后还调用 0x92E75BC</td>
+<td>0x92DB4EC 递增全局区域号，仍有区域 → 0，否则 → 7 并写 +16 为 2000.0</td>
+</tr>
+<tr>
+<td>7 · 0x92DBB28</td>
+<td><code>OnUpdateClientProfile 内联</code>　T=3、4 将 +16 改为 −1，其余保留</td>
+<td>0x92DBB48 → 10</td>
+</tr>
+<tr>
+<td>8 · 0x92DBD90</td>
+<td><code>OnCaptureGPUFrame</code>　0x92E7248 以 +20 防重复请求，清回执并安排 PixWin 帧捕获</td>
+<td>请求未完成则等，完成清请求对，0x92E7468 采明细，c=N → 5，再经 0x92EC8A8 关联捕获文件</td>
+</tr>
+<tr>
+<td>9 · 0x92DBB04</td>
+<td><code>OnCollectProfileDataPIX</code>　0x92E6E84 先 c−−，旧 c&gt;0 等。+20 保证只安排一次捕获，等回执匹配后重置 c、关联文件、i++</td>
+<td>按 0x92E711C–0x92E7158 顺序，结束且 0≤j&lt;m → 11，结束 → 6，未结束且位置变化 → 1，位置不变 → 4</td>
+</tr>
+<tr>
+<td>10 · 0x92DBC9C</td>
+<td><code>OnUpdateClientProfile 内联</code>　+16 每次减 1.0，结果≥0 时等。0x92DBCB8 取 UploadToolsModule 相关对象</td>
+<td>虚表 +8 取主文件队列与暂存队列长度之和。非零等待，零时依次发 −1 和世界委托再置 13。元数据可晚于 13 返回</td>
+</tr>
+<tr>
+<td>11 · 0x92DBAC8</td>
+<td><code>OnStartDumpRenderDetail</code>　0x92E7D78 取详情点，构造 DumpRenderDetail 和 r.RHIThread.Enable 0 指令，c=N</td>
+<td>0x92E85DC → 12</td>
+</tr>
+<tr>
+<td>12 · 0x92DBAF8</td>
+<td><code>OnDumpingRenderDetail</code>　0x92E8678 先减 c，<strong>新值</strong>大于零则等，否则 j++</td>
+<td>0x92ED64C 仍满足详情条件 → 11，否则构造 r.RHIThread.Enable 1 → 6</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>状态 3。</strong> 0x92E6714 取 +2580 起的第 2 号 int，即 PercentageProgresses.Z，要求 &gt;99。0x92E8A30 要求世界存在，遍历 UWorld.StreamingLevels，跳过空条目。若 LoadedLevel 为空，实际可见位取 0，否则用 +484 的 bit 5。该位必须与流送对象虚表 +624 的布尔结果一致。0x92E6790 要求当前世界时钟减 +180 达到 OpenWorld.SceneProfilerAfterStreamingGapTime。0x92E67B8 检查队列对象，存在则要求 +104≤0、+176≤+220、+16≤0、+108≤0。r.BatchingTaskQueueSize 存在且 &gt;0 也等待。没有证据可把这四个偏移全部命名为具体队列。</p>
+<p><strong>状态 8 和 9。</strong> 0x92E7394、0x92E6FE4 注册时传 2.0。委托表槽 0x1BD60E90、0x1BD60F70 指向 0x930BDA0、0x930C050，写请求号并构造 PixWin.SetRequestId 与 PixWin.CaptureFrame。0x92D9B94 写回执号。类型 4 的 0x92ECA60 走另一列表，普通捕获 0x92ECC08 写最后一条明细的 +632。0x92ED76C 的“结束”是正的 OpenWorld.ProfileSampleLimit 已达到，或 i 越界。0x92ED998–0x92ED9E0 的“位置变化”是相邻 XYZ 差的平方和大于单精度 0.0001。9 先比较旧计数，12 比较新计数，切勿抹平一帧差异。</p>
+<p><strong>状态 5 的证据边界。</strong> 全部代码段指向 0x92DC254 的直接 B 或 BL 共 15 处。0x92DBB48 是共用调用位置，后继需看调用前参数。0x92DBB5C 与 0x933D9C4 在可选前后分发 662、663 之间都只做倒计时。全段直接调用扫描无法排除间接调用、其他模块直接写字段、可选覆盖或构建时裁剪。已核实 CollectRenderThreadProfileData 的方法表和函数体。离线连续分发使计数从 2 走到 −2，状态始终为 5。见文末方法补证。</p>
+<h2 id="math">从位置记录到像素的精确规则<a class="back" href="#top">返回顶部</a></h2>
+<h3>选表、预算和分辨率</h3>
+<ul>
+<li><strong>表行。</strong> 0x928316C、0x928336C 按地图名和平台标志选 +16 移动表或 +56 HD 表。0x9282908 将原行转换为 56 字节内部行，0x9283C88 比对 MetricName。0x92EEF64–0x92EEFC4 在找不到行、画质不在 0 至 4、参考值小于零时退出。0 至 4 对应 VeryLow、Low、Medium、High、VeryHigh，转成内部行的 +52、+48、+44、+40、+36。配置文件列出六份表路径。离线资产引用清单第 1226–1231 行的 same_name_objects 全为零。没有读到这些表的实际行。</li>
+<li><strong>几何。</strong> 0x92EA9EC 调 0x92EBFEC 遍历 304 字节记录求 XY 极值，包含后来被剔除的边界记录。0x92EAA68 给底图传空指针，0x92EAA94 调 0x92EC10C。这里走 0x92EC21C–0x92EC280，取原始范围。另一份扩张范围与 0.7 或 0.3 混合系数不进入这个分支。另有传底图时的尺寸、灰度或彩色转换、混合和裁切代码 0x92EC294–0x92EC898，独立底图计算见文末，未确认其他调用者实际启用。</li>
+<li><strong>尺寸。</strong> 两轴做单精度减法得 dx、dy。<code>k = trunc(max(f32(1024/dx), f32(1024/dy)))</code>，<code>W = trunc(dx) × k</code>，<code>H = trunc(dy) × k</code>。先分别截断再乘。若两轴都大于 1024，k 可能为 0。0x92EAAA8 检查双零结果并进入失败分支。不能靠猜测把坐标除以 100 或强制 k 至少为 1。真实输入单位及大范围任务的有效边界仍待样本确认。</li>
+<li><strong>落点。</strong> 0x92EF0E8–0x92EF16C。令 F 表示向 IEEE 754 单精度舍入。仅 <code>minX &lt; x &lt; maxX</code> 且 <code>minY &lt; y &lt; maxY</code> 通过。<code>px = floor(F(F(x−minX) × F(W/dx)))</code>，py 同理。检查 <code>0 ≤ py×W+px &lt; W×H</code>。以 XY 定位会合并不同高度的读数。边界不能直接落点，但可被邻域填色。</li>
+<li><strong>两层合并。</strong> 0x92EF020 取位置键列表。位置字段由 0x9271D6C 读取。其余先走 0x925985C，非空明细在 0x9259A24–0x925AA0C 对各字段单独以零起步找最大值，再由 0x9253D4C 转为 float。无明细的固定字段走清零路径。0x92EF198 和 0x92EF2B4 对普通指标保留同像素较大值，起点为 −1。不统计持续时间、出现次数或分位数。各指标各自选最大视角，不能把它们拼成一帧真实负载。</li>
+</ul>
+<h3>空白区域为什么出现色块</h3>
+<p>0x92EF368–0x92EF374 调 0x92EE61C，半径 20 来自 0x92EAA6C。0x92EE6DC 起只收原始非负格为源。0x92EE790–0x92EE8CC 每轮构造正方形外环。0x92EE9E0–0x92EEA24 先检查候选 XY 是否越界，已非负的不改。0x92EEBA4–0x92EEBD0 同轮同格取大，0x92EEC68–0x92EEC84 轮末一次性回写。0x92EED8C–0x92EEDA8 无候选或达到半径就停。</p>
+<p>等价求法为每个格找 <code>d = min(max(|Δx|, |Δy|))</code>。当 d≤20 时只取这个最近距离上的源，再取最大值。原始格优先，距离相等偏向高值。单个内部源最多覆盖 41 × 41 格。无源时浮点槽仍是 −1。0x92EF378–0x92EF400 将新颜色缓冲清零，只给非负格赋色，因此未填格为透明黑，数值零也会填色。复算器用同步八邻域实现，另以原始方环指令和穷举最近源核验。</p>
+<h3>普通配色和专项配色</h3>
+<p>普通图 0x92EF4BC → 0x9282A2C。0x9282C78 执行 <code>q = F(value / reference)</code>。0x9282D90 和 0x9282F80 比较 <code>F(lo × scale) ≤ q &lt; F(hi × scale)</code>，命中后 0x928303C 或 0x9283044 整色返回。默认调用 scale=1。没命中取最大上界的颜色。参考值为零没被负数检查挡住，有限非负读数产生 +∞ 或 NaN，在本次色表测试中均取末色。不能把这类颜色当有效超标。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>色表</th>
+<th>区间与 RGB，左闭右开</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>HintColors</td>
+<td>[0,0.8) <code>#00FF00</code>， [0.8,1) <code>#FFFF00</code>， [1,1.2) <code>#FF0000</code>， [1.2,100) <code>#9500DA</code></td>
+</tr>
+<tr>
+<td>HintColors_HD</td>
+<td>[−1,1) <code>#00FF00</code>， [1,1.2) <code>#FFFF00</code>， [1.2,1.4) <code>#FF0000</code>， [1.4,2) <code>#FF00FF</code>， [2,100) <code>#0000FF</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>专项名 ScenePerformanceGPU 和 ScenePerformanceRT 由 0x930FE24–0x930FF08 初始化。0x92EF19C–0x92EF274 在普通写入之后再次检查名字。GPU 取返回寄存器 s0，RT 取 s1，直接覆盖当前槽。相同像素后来的专项结果可以覆盖前值。0x92EF4C4–0x92EF534 先除参考值，再除正缩放值，非正缩放改为 1。</p>
+<p><strong>特别容易算错的是分母。</strong> 0x92E9A0C → 0x92E9C70。按本版色表顺序，起始上一色为绿。未命中时，用迄今最大上界对应的色更新上一色及兜底色。命中 [lo,hi) 时，0x92E9E24 和 0x92E9E28 分别算 q−lo 与 hi−q。0x92E9E38 做除法。结果为 <code>t = F(F(q−lo) / F(hi−q))</code>。每个 RGB 通道执行一次单精度融合乘加 <code>previous + t × (current−previous)</code>，以 FCVTZS 转有符号 32 位整数，再以 STRB 保留低 8 位。0x92E9E54–0x92E9E9C 没有普通颜色插值常见的 [0,1] 钳位。举例，人工给专项配色器 270 / 300，单精度的 t 略小于 1，得到 <code>#FEFF00</code>。给普通配色器则为 <code>#FFFF00</code>。这是独立配色测试，不代表预测器在本版能产生 270。</p>
+<h3 id="score">预测和综合评分到哪里为止</h3>
+<p>0x92E95B8、0x92E97EC 两个入口均有相同失败路径。0x92E970C 和 0x92E9930 取设置 +232 即 FinalMetricsGPUWeights_HD，调用 0x92F74FC 复制容器。0x92E973C 和 0x92E9960 从 0x200BF138 取两个浮点数。0x19627D74 清 d0，0x19627E44 将 d0 存在那里。0x92E975C 引用 <code>GetScenePerformanceColorValues Failed Macro ORT_API_MANUAL_INIT Was Not Defined</code>。无外部覆盖时 0x92E97D4–0x92E97D8 返回 (0,0)。日志输出还受级别开关控制。正预算且有有效落点时两个专项层此路径都可呈绿，不能解释成 GPU 或渲染线程零耗时。</p>
+<p>配置里两张 HD 权重表分别列出 18 个三元组。没有核实本版按这三元组做点积、归一化、回归推理或 GPU 与 RT 融合的指令。两张键表和报告字段也没有证明存在第三个综合总分。GPUTime 是单独的明细字段。0x92E9608、0x92E9780 可选前后分发的运行时覆盖状态未知。需要实际启用模型的实现或可验证的特征输入、预处理和模型输出，才能讨论启用版的计算公式。</p>
+<h2 id="report">报告结构、保存行为和反馈<a class="back" href="#top">返回顶部</a></h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>方向</th>
+<th>同版证据</th>
+<th>可解释的字段与限制</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>嵌套读入</td>
+<td>0x92632FC，0x9263400–0x92634D8，0x926521C，0x9268254、0x92682D4</td>
+<td>X、Y、Z，60 个位置字段，DetailInfos 数组。明细引用 CameraPitch、CameraYaw、84 个固定值、GPUCaptureFile、ProfileGPUFile、ScenePerformanceGPU、ScenePerformanceRT。HD 分支的两个专项名对应的读入目标在明细 +264、+268。读入成功与字段必填性要分别核验</td>
+</tr>
+<tr>
+<td>单视角写出</td>
+<td>0x9268A4C，0x9268AB8、0x9268B14、0x926A490、0x926C6D8–0x926CA94</td>
+<td>无明细时直接返回。取首条视角，与位置固定字段平铺写出。另遍历 +392 和 +472 表，文件名非空才写。该函数未见写 XYZ 或两个预测名，不能用它替代多视角的逐字段最大值</td>
+</tr>
+<tr>
+<td>单视角读入</td>
+<td>0x926CAA8，0x926E76C，0x9271398–0x92713AC</td>
+<td>平铺位置和视角字段，构造并追加一个明细。字段级引用见 CSV。嵌套读取、平铺写出、平铺读取的可调用包装分别见 0x9329F88、0x932A0FC、0x932A398</td>
+</tr>
+<tr>
+<td>结束与 JSON</td>
+<td>0x92DCF4C–0x92DCF74，0x92DD120、0x92DD288、0x92DD538</td>
+<td>T=0 或 3 构造 MapAnalyse_*.json，T=2 分开处理。路径移入栈 +48，后续只观察到析构。另建的 24 字节名称加参考值列表也被释放。此函数未证明写盘、报告根对象或统一总分</td>
+</tr>
+<tr>
+<td>其他输出</td>
+<td>0x92E7640、0x92E7768、0x92ECA2C、0x92ECBB8、0x92EDA10</td>
+<td>统计容器非空才走 PrintStatValues.txt。另见 MapAnalyse_<em>.wpix、ProfileGPU_</em>.txt 文件名处理。分支依赖类型和捕获任务</td>
+</tr>
+<tr>
+<td>图片</td>
+<td>0x92DD4B0–0x92DD4DC，0x92EA904、0x92EB1E8、0x92EB314–0x92EB324、0x92EB3E8</td>
+<td>内部行 +32 的 bNeedUpload 和分析器首字节同时为真才进入本保存路径。描述名长度不足时用指标名。ProfileImages、Quality_%d、.png。0x92EB584–0x92EB5F0 提供 W、H、4WH 字节、格式参数 1、8 位和压缩参数 100，再交给写入对象。同版编码与合成 PNG 的独立解码已比对，实机 PNG 待核</td>
+</tr>
+<tr>
+<td>提交</td>
+<td>0x92EF7E4、0x930C304、0x92EBC28、0x92EBC68、0x9067960、0x9068DD8</td>
+<td>DWorldUpload 经回调写首字节。DWorldTools 的图片描述含 camera、worldname、pic_name，批次含 platform、version、pics，外层带 tag 和 data。元数据模板不能当作完整文件上传协议</td>
+</tr>
+<tr>
+<td>响应</td>
+<td>0x906D8E4、0x9067C4C、0x906DD18</td>
+<td>可见响应成功和失败处理。0x9067CA0–0x9067CB0 读旧计数后加一，旧值≥5 进入超限分支。0x906DE8C 另有次数判断。不能直接相加当成送达次数。状态 10 仅查询两个文件队列。终态 13 可以先于元数据回调</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="validation">验证到哪一层</h3>
+<p>用本地同版 ARM64 指令进行离线计算对照。Build ID、采样数据和预算分开记录。没有启动游戏、采集设备数据或访问反馈平台。</p>
+<ul>
+<li>144 项按名读出和 84 项逐视角最大值逐项校验，覆盖 0、1、3、8 条明细。对 144 项另以 8 × 8 测试缓冲逐项从名称进入出图函数，轮换五档与两套色表。</li>
+<li>7 组范围和尺寸，5 个可用范围各 28 个点，含四条边界。25 组补洞以原生方环、同步八邻域、穷举最近源三种算法比对。834 组 RGBA 对照含两套色表、阈值相邻单精度数、零参考值和专项异常分母。</li>
+<li>从 0x92EEE80 到 0x92EF554 跑了 BasePassDrawCallNum、Memory、StreamingTime、ScenePerformanceGPU、ScenePerformanceRT 五张 1024 × 1024 合成图。5,242,880 个标量和对应颜色全部一致。测试提供已写记录、表行、位置名表、默认零向量和分配好的存储，替代内存、容器、设置查询等外部调用。专项只测无覆盖的双零路径。独立的 Python 复算器有 14 组回归测试。该实验检验记录到颜色，不检验运行时采集、参数是否真实启用、编码器或上传服务。</li>
+<li>下一次验收需要同轮记录。优先核对一条可见度已满足的点，两个不同朝向的原始渲染统计、帧号、明细写入和状态 5 前后序列，再核对同版表行与原始 PNG。单视角 JSON 不保留所有峰值。验证启用版评分还需要真正执行推理的实现。后端接收需另有同一 ReportTag 的回执。</li>
+</ul>
+<h3>本机复核入口</h3>
+<ul>
+<li><a href="file:///F:/dfm-re-kit.tar/dfm-re-kit/artifacts/pak/DeltaForce/Config/DefaultOpenWorldSettings.ini#L287">原始设置与色表</a> 第 287–294 行。<a href="file:///F:/dfm-workspace/derived/asset-references-1.201.37119.49.tsv#L1226">资产引用清单</a> 第 1226–1231 行。</li>
+<li><a href="file:///F:/dfm-re-kit.tar/dfm-re-kit/resources/andueprober/dfm-1.201.37119.49/SDK/Packages/OpenWorldStreaming.hpp#L1756">OpenWorldStreaming.hpp</a> 第 1157–1167、1754–1758、2755–2766、2791–2795 行。<a href="file:///F:/dfm-re-kit.tar/dfm-re-kit/resources/andueprober/dfm-1.201.37119.49/SDK/Packages/Engine.hpp#L29479">Engine.hpp</a> 第 29479、29647、52706 行。</li>
+<li><a href="file:///F:/dfm-workspace/reports/Perf-Heatmap-20261229.md#L44">原始取证报告</a> 保留之前的判断和反馈追踪。<a href="file:///D:/GR_DevTest/.planning/2026-12-29-dfm-heatmap-aidoc/dfm-pixel/compare.log">本轮计算与验证目录</a> 包含原始对照日志。</li>
+</ul>
+<h2 id="more">方法与字段重定位补证<a class="back" href="#top">返回顶部</a></h2>
+<p><strong>状态 5 在默认分发中不会自行退出。</strong> 国服 Android 1.201.37119.49 的 <code>OnUpdateClientProfile</code> 和 <code>CollectRenderThreadProfileData</code> 都已单独执行验证。初值为 2，连续调用四次，计数依次为 1、0、−1、−2，状态始终为 5，采样游标始终为 7。没有由此得出真机任务会卡死的结论。是否另有更新者、覆盖逻辑或不同构建仍待核实。</p>
+<p>同版 Build ID 为 <code>8cbb29a1d7283485daf2afc5f257fefb76e96b13</code>。以下地址均为静态虚拟地址。2026 年 12 月 29 日的补证更新了早先“只见方法名”的判断。实验使用离线指令与合成对象，不依赖设备、外网或真实反馈平台。</p>
+<h3>怎么从方法表核对状态号</h3>
+<p>从重定位记录读取 76 个方法条目，其中 58 个属于 FOpenWorldSceneProfiler。另读到 194 个实例字段。先按原始名称、入口和返回类型配对，再跟踪包装入口的直接跳转或调用。带前后置分发的方法还可以用 BS 与 ES 的编号交叉检查。编号读取自名称槽前 8 字节的整数，不能简单假设两个编号连续。144 个固定指标的名称、类型和偏移与按名读出的指令一致。参见交付包中的 <code>DFM-methods.csv</code>、<code>DFM-fields.csv</code> 和 <code>DFM-metrics.csv</code>。方法槽和字段槽的地址用于复核本版。</p>
+<ul>
+<li><code>OnTick</code> 由 0x933D32C 跳往 0x92DB73C。0x92DB858 调用 <code>OnUpdateClientProfile</code>，方法表入口 0x933DAAC 跳往 0x92DB94C。其 667、669 两个分发点之间是 13 项跳转表，已逐项实际分发，并核验 13 跳过分发表。</li>
+<li>方法名槽 0x1BD6A958 指向 <code>CollectRenderThreadProfileData</code>，紧邻的 0x1BD6A960 指向 0x933D9C4。分发表 0x1F020E98 和 0x1F020EA8 对应 662 和 663。0x933DA40–0x933DA48 与状态 5 的 0x92DBBB0–0x92DBBB8 都只减 <code>FrameCounter</code>。调度器本身还会递增 <code>AllProfileFrameCount</code>。仅在调用调度器时该总计数从 0 走到 4，直接调用采集方法时仍是 0。</li>
+<li>另一组 658、659 属于 <code>DumpRenderThreadProfileData</code>。方法槽 0x1BD6A870 指向 0x933D90C，默认执行后传入的 664 字节没有变化。0x930C600 先做位置统计、构造临时明细，再检查 658、659，随后释放临时对象。两个名字相近的入口均未给出有效的渲染统计回填。</li>
+<li>状态 9 由 <code>OnCollectProfileDataPIX</code> 处理。在 0x92E711C 从 i 已经自增处开始，八组输入分别测到 4、1、11、6 四种结果。单轴差值 0.01 时仍到 4，0.011 时到 1。正上限已到时优先看详情游标。旧计数为 1 时 9 等待、12 前进。状态 8 与 9 均测过请求回执 (0,0)、(3,0)、(3,1)、(3,3)，仅最后一组通过。对应 <code>CurCapturingRequestId</code> 和 <code>FinishedCaptureRequestId</code>。</li>
+<li>状态 1 测过 5 个类型与 4 个游标的组合。状态 3 测了 6 个加载可见性组合及 8 个时钟和队列门槛组合。状态 4、6、7 均按 5 个类型核对分支。状态 10 的 <code>DelayFinishedTime</code> 以每次 1.0 递减，2000.0 要到第 2001 次调度才首次低于零，测试了 2000、1、0、−1。其他入口对照写入前的状态参数。这些测试把前置操作与状态条件分开，没有执行实际传送、抓帧、命令、存图或请求。</li>
+</ul>
+<h3 id="producer">52 个指标能从哪一步开始复算</h3>
+<p>40 个位置指标和 3 个视角指标有不同程度的上游依据，另 9 个视角指标在本版默认路径只复制零值，另外 20 个位置和 72 个视角指标只有读出等证据。复算器的 <code>raw</code> 参数接受的起点各不相同。提供统计块时，已经假定前置筛选通过。不能由这个计数推算有多少项能在正式包中收到真实数据。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>输入层级</th>
+<th>这一层复算的内容</th>
+<th>仍需的上游信息</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>系统内存、世界时钟</td>
+<td>Memory 从 <code>VmRSS</code> 文本行开始。UsedPhysical、AvailablePhysical 取系统数字。StreamingTime 在首次满足可见条件时，先分别降为单精度再相减</td>
+<td>真机当次究竟走回调还是系统文本，读取时刻，是否恰好满足可见条件</td>
+</tr>
+<tr>
+<td>13 个容器及 PVS 计数</td>
+<td>0x92DFCD8–0x92DFD34、0x92E0B84–0x92E0BAC、0x92E0E34–0x92E0E50。直接取 8 个数组长度，另有 4 项做两个计数之差。LevelPVSCullingCount 是两个全局量 GNumPVSCulledInvisibleLevels 与 GNumPVSCulledUnloadedLevels 的和，见 0x1BD6B510、0x1BD6B528</td>
+<td>关卡选择见下文场景采集对照。其他资源的筛选和去重仍有缺口</td>
+</tr>
+<tr>
+<td>18 个物理统计</td>
+<td>0x92E0420 检查 bProfileScenePhysic。掩码 1 和 2 分别取静态与动态数，相加写总数。+176 与 +168 两个虚表接口分别填活动对象及变换数量。对象数组为空时形状及几何计数写零。0x92E09F8–0x92E0A5C 逐字段写入</td>
+<td>对象列表和网格接口返回值需提供，枚举计算见下文物理对照</td>
+</tr>
+<tr>
+<td>11 个流送统计</td>
+<td>0x92DDC14–0x92DDCB4。先通过接口 +160，+344 按资源快照统计两项，+352 直接返回，另外九项默认仅复制零。宽度为 32 位的字段只留低 32 位</td>
+<td>资源池统计的时刻、内部过滤和单位</td>
+</tr>
+<tr>
+<td>3 个大小、2 个 HISM 计数、1 个 LOD 计数</td>
+<td>LightMapSize 与 TotleMemorySize 右移 20 位，MeshMemorySize 右移 10 位。0x92E0100–0x92E0124 对正实例数先加实例，标志最低位为零再加组件。另一处分支在 0x92E2350–0x92E2378。0x92E2DB4 按低 8 位累加 LOD 输入，0x92E2FA8 做符号扩展</td>
+<td>传入的是已筛选对象或小计。HISM 存在重置路径，须给最后一次重置以后的贡献</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>三项旁证解释了为什么要区分字段和可出图指标。</strong> 明细还有 BPCDLODMeshDrawCallNum、BPCDLODMeshTriNum 和 RequiredSkeletalMeshPool。第三项确实在 0x92DDC58 和 0x92DDC68 取 +344 接口的偏移 16 并写明细 +128。三者均未进入 84 项固定读出和逐项取大。位置的 TextureSize、BatchTextureSize 在 0x92E0E58 明确清零，未确认后续有效值。发现写操作本身不能说明值可用。</p>
+<p>动态字段的原名分别为 +392 AdditionalMetrics、+472 AdditionalMetricsFloat、+552 GPUSMetricsFloat。前两个参与按名查询，默认整型扩展名数组为空。0x92580C0 的浮点扩展名称初始化可见 Prepass、ShadowDepths、Basepass、TAA、Lights 等名字，其中 TAA 是 0x925838C–0x92583A4 的立即数。0x9258870 的 GPU 统计名解析还引用 StatsNames、AddStatsNames、AddNames。未证实这批名字在本次任务中启用或全部被最终输出。</p>
+<h3 id="predictors">两个预测入口是否使用了 18 个指标</h3>
+<p>两组重载的返回类型都是 FVector2D。0x933EA38 跳往 0x92E95B8，编号 676、677。0x933EC34 跳往 0x92E97EC，编号 678、679。出图实际调用前者，0x92EF254 取第二分量作 RT，0x92EF26C 取第一分量作 GPU。0x92682A8、0x9268314 读入 JSON 后把同名字段写到明细 +264、+268。出图分支并未直接拿这两个存量值着色。</p>
+<p>两张 HD 配置表使用完全相同的 18 个视角指标，均属于缺少有效渲染写入的 72 项。按原文十进制相加，GPU 三列和为 (1.000004, 0.998000, 0)，RT 为 (1.000000, 0.998700, 0)。这些数值可以解释加权猜想的来源，不能确定 X 和 Y 的语义，也不能确定特征的单位转换和归一化。逐项对照见 <code>DFM-weights.csv</code>。</p>
+<p>关闭可选分发并提供默认零向量，给两入口各传五档、四种内容的合成输入。在替代权重容器复制与释放的条件下，40 次均未读取传入的特征对象，均返回 (0,0)。这与日志列出的 ORT 宏未定义一致。未定位到可用于反算的非零特征到分数映射，无法从常量输出唯一确定模型。没有足够证据说明此处还会产生第三个综合评分。</p>
+<h3 id="overlay">带底图的另一条后处理分支</h3>
+<p>保存主路径 0x92EAA68 传空底图，0x92EC21C 经 0x92EC280 使用采样原始范围。以下规则只适用于 0x92EC208 检测到底图指针的情形。<code>dfm_overlay.py</code> 可以独立计算这部分，不会改动两张默认样例图。</p>
+<ol>
+<li>0x92EC298–0x92EC2C0 从底图平台数据取宽高，用调用方给的世界范围投影，先执行相同的指标合并、补洞和配色。底图对象 +96 等于 7、数据可用时，0x92EC5E4–0x92EC628 处理格式 2 的四字节颜色，或将格式 3 的单字节灰度扩展到 RGB 并置 alpha 为 255。</li>
+<li>0x92EC6C0 判断整个颜色字是否为零。全零格直接复制底图，包括底图透明度。有值格先按 0x1F5A3738 的 256 项表把 RGB 转为线性值。三个通道各算 <code>L = clamp(H + (B−H) × a, 0, 1)</code>，H 为热图线性值，B 为底图线性值，a 为传入的底图权重。没有按非零 alpha 的大小再加权。</li>
+<li>0x92EC724–0x92EC7E4 转回 sRGB。L≤0.0031308 时取 12.92 × L，其余取 1.055 × powf(L,1/2.4) − 0.055。乘单精度 255.999 后向下取整，alpha 为 255。红热图和蓝底图以 0.5 混合得到 <code>#BC00BCFF</code>。查表与标准双精度公式转单精度相比，有 25 项低一个单精度间隔，复算器已逐项校正。局部对照使用本机 powf 适配，极端舍入边界仍需设备核验。</li>
+<li>0x92EC30C 的开关非零才裁切。取采样框的中点，向两侧各扩原框的一整个跨度，映射到底图范围。左上向下取整且不小于 0，右下向上取整且不超过图宽高，按半开区间逐行复制。0x92EC488 返回两端差作为尺寸。复算器只接受有效相交的矩形。状态保存函数预备了类型 2 对应 0.3、其余 0.7 的参数，见 0x92EA9C4–0x92EA9E0 与 0x15AC6A0。空底图主路径不会拿这个参数混色。</li>
+</ol>
+<h3 id="batch">报告里每个名字从哪里来</h3>
+<p><code>FAnalyseDataOutput</code> 是 Location + Data，后者含 AnalyseDetailInfos。0x9329F88、0x932A0FC 和 0x932A398 对应原名 <code>FromJsonObject</code>、<code>ToSingleViewJsonObject</code> 和 <code>FromJSingleViewsonObject</code>，最后一个按原拼写。另有 <code>MergeJsonObjects</code> 指向 0x9271578，0x92718A0 可递归调用。没有证据能据此断言最终磁盘文件一定由它生成。</p>
+<p><code>SaveProfileImage</code> 对每个通过开关的表行构造一次提交对象。0x92EB810 请求 152 字节。其前 16 字节为管理区，0x92EB854、0x92EB858 和 0x92EBC48 传出的是偏移 16 的对象地址。下面的偏移均从这个对象起算。0x92EBC5C 指向的策略对象 0x1F0180A0 经两层重定位到 0x1BCFDAF0、0x9068DD8。位置和名称通过写入端、格式化实参两侧对照。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>数据位置</th>
+<th>交付给描述对象的值</th>
+<th>关键证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>+0</td>
+<td>共享尝试计数，初始为 0</td>
+<td>0x92EB854、0x9067CA0</td>
+</tr>
+<tr>
+<td>+8</td>
+<td>本地 PNG 路径，含 ProfileImages 和图片文件名</td>
+<td>0x92EB420–0x92EB470、0x92EB910–0x92EB948</td>
+</tr>
+<tr>
+<td>+40 的 tag</td>
+<td>ReportTag</td>
+<td>0x1BD6B588、0x92EBC14–0x92EBC24、0x90691A0–0x90691C0</td>
+</tr>
+<tr>
+<td>+88 的 version</td>
+<td>格式化时间串，格式为年、月、日、时、分、秒连续拼接。VersionID 另用于图片文件名</td>
+<td>0x92EAD5C–0x92EAD78、0x92EBA34–0x92EBA6C、0x9069158–0x9069168</td>
+</tr>
+<tr>
+<td>+104 的 platform</td>
+<td>Android</td>
+<td>0x92EB85C、0x92EB8A4–0x92EB8B4、0x9069140–0x9069148</td>
+</tr>
+<tr>
+<td>+120 的 pics</td>
+<td>数组，+128 为数量。单条步长 64，含四个字符串槽。此调用每个新对象追加一条</td>
+<td>0x92EBB2C–0x92EBBF4、0x9068ED4–0x9068F48</td>
+</tr>
+<tr>
+<td>图片项 +0 的 worldname</td>
+<td><code>Profile_</code> + 画质档数字 + <code>_</code> + OpenWorld.ProfileArea</td>
+<td>0x931012C–0x9310134、0x92DCF04–0x92DCF3C、0x92DD4C8、0x92EB688–0x92EB7C8、0x92EBA70–0x92EBAA8</td>
+</tr>
+<tr>
+<td>图片项 +16 的 camera</td>
+<td>MetricName，如 Memory。不能由该字段还原相机变换</td>
+<td>0x92DD4C4、0x92EA940、0x92EBAB0–0x92EBAE8、0x9068F4C–0x9068F84</td>
+</tr>
+<tr>
+<td>图片项 +32 的 pic_name</td>
+<td><code>区域-VersionID-时间串-MetricNameQuality_档号.png</code>。译名参数与这个文件名分开</td>
+<td>0x92EAE38–0x92EB324、0x1BD6B4C8、0x92EBAEC–0x92EBB28</td>
+</tr>
+<tr>
+<td>图片项 +48</td>
+<td>本处空字符串。已见模板使用前 3 个字符串</td>
+<td>0x92EBB34、0x92EBBD4–0x92EBBF0</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>按执行顺序解释反馈。</strong> 0x9067960 把路径和回调交给第一阶段。0x906D90C–0x906D914 要求首阶段结果低位为真且对象存在，才去 0x906DA18 构建元数据提交，初始深度为 0。0x906D918 处还会检查后续委托。这一层返回的成功标志不一定包含后续元数据的服务端处理结果。</p>
+<p>0x9067CA0–0x9067CB0 先取旧共享计数、加一回写，再在旧值小于 5 时继续。0x9067E04 和 0x9067E6C 将当前深度加一写到回调 +40。0x906DD7C 先置回调完成位。若回调报告失败，0x906DE88–0x906DE90 只在深度 ≤2 时再次进入，0x906DF80、0x906DFA4 直接传本次深度。<strong>初始计数为零、只走这条链且每次都回调失败时，元数据最多尝试 3 次，含首次。</strong> 这不能推出实际发包次数、文件重传次数或最终送达。成功分支按回调布尔量选择，未见此处再以响应码和业务内容判定入库。没有对外发起任何请求。</p>
+<h3>验证记录如何使用</h3>
+<ul>
+<li><code>compare.log</code> 的 Memory 整图现从给定的 VmRSS 文本行经 0x19593B5C 开始，接到视角记录，再与独立算法比较。C 库文本函数由本机适配。文件读取、创建游戏对象、实际采样时刻与真实预算没有模拟成真机实测。</li>
+<li><code>extra-check.log</code> 记录 42 个统计块末端写入各 12 组，另 9 个算术分支各 5 组，外加 VmRSS 的 6 个有效数字和 3 个非标准格式。合计覆盖上述 52 项的所述步骤。另有 40 组默认预测、256 个查表值、1,672 个底图混合像素和 100 个裁切框。带底图的分支只测了这些局部步骤。</li>
+<li><code>state-check.log</code> 记录分发、默认方法、状态分支及报告字段次序检查。传入合成对象和可见性布尔结果，停在外部调用之前。复算器 14 组回归测试通过。已保留方法表及字段表以便核对，未随包分发客户端或任何线上凭据。</li>
+</ul>
+<h2 id="examples">从原始场景到字段，再验证报告会丢掉哪些数据<a class="back" href="#top">返回顶部</a></h2>
+<p><strong>同一个点，热力图可以是红色，单视角报告重新出图却是绿色。</strong> 下面的对象、预算和文件名都为演算输入。取证对象仍是国服 Android 1.201.37119.49，Build ID 为 <code>8cbb29a1d7283485daf2afc5f257fefb76e96b13</code>。本节补充前文对关卡、物理、光照图和 JSON 的判断。<code>DFM-pixel-cases.csv</code> 按 52 个字段列出各自的输入结果、单精度值、测试参考值、比例、颜色与对照差异。关联键是指标原名。</p>
+<h3>同一批数据的两种结果</h3>
+<p>同一位置 X=100、Y=100、Z=30，有两个视角。<code>report-example.json</code> 的 nested 与 flat 是研究用的两个对象。这个包装只为方便比较，客户端磁盘文件的根结构仍未知。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>同一位置的输入</th>
+<th style="text-align: right;">BasePassDrawCallNum</th>
+<th style="text-align: right;">读数 ÷ 演示参考值 300</th>
+<th>普通移动色表</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Pitch 5.5，Yaw 0</td>
+<td style="text-align: right;">210</td>
+<td style="text-align: right;">0.70</td>
+<td>绿色 <code>#00FF00FF</code></td>
+</tr>
+<tr>
+<td>Pitch 6.5，Yaw 90</td>
+<td style="text-align: right;">330</td>
+<td style="text-align: right;">1.10</td>
+<td>红色 <code>#FF0000FF</code></td>
+</tr>
+<tr>
+<td>读取两个视角，取本字段最大值</td>
+<td style="text-align: right;">330</td>
+<td style="text-align: right;">1.10</td>
+<td>红色</td>
+</tr>
+<tr>
+<td>先走单视角写出，再把原位置补回</td>
+<td style="text-align: right;">210</td>
+<td style="text-align: right;">0.70</td>
+<td>绿色</td>
+</tr>
+</tbody>
+</table></div>
+<ol>
+<li>0x92632FC、0x926340C–0x92634D8 和 0x9265244–0x92652A8 读取 XYZ 与 DetailInfos。0x9265AF8–0x9265B2C 取各视角对象，0x926879C–0x92687AC 追加明细，0x9268888–0x9268894 每次前进 16 字节。60 个位置字段在位置层，84 个固定视角字段与 CameraPitch、CameraYaw 在每项明细中。</li>
+<li>0x9268204–0x9268214 检查 0x1F5A8214，0x928336C 也用这个平台标志选表。非零的 HD 路径查询两项预测字段，移动路径跳过。对目标槽预填标记值再读，HD 用输入数替换它们，移动路径和单条平铺读取保留标记。<strong>没有读取的分数不能当作有效零。</strong> 最终出图也会重新调用预测入口。</li>
+<li>0x9268AB8–0x9268B14 只取首条明细。固定 146 个不同数字键由 60 个位置值、84 个视角值和 2 个角度组成。0x926A500、0x926BAF4 两次读取相同的 PrimitiveComponentNum，再用同一个键写同一值。额外两张表在 0x926C77C 与 0x926C8EC 遍历。文件名槽长度含结尾字符，0x926C9C4 和 0x926CA34 只在长度至少为 2 时写 GPUCaptureFile 或 ProfileGPUFile。该写出函数未传 XYZ 或两个预测字段。</li>
+<li>0x926CAA8 的平铺读入在 0x9271378–0x92713AC 加入一条明细。<code>report-check.log</code> 对照了 0、1、2、4 个视角，两个平台标志和两项文件名的四个开关组合。替代的是 JSON 容器、字符串管理、数组分配和对象复制。测试对照各键及类型转换，未把真实客户端序列化、落盘或上传算在内。<code>dfm_report.py</code> 仅转换已解码且类型正确的固定字段，复现上表所示的信息损失。</li>
+</ol>
+<h3>关卡和物理对象怎样计数</h3>
+<p><strong>LoadedLevelNum。</strong> 0x92DF0D0–0x92DF0E0 构造关卡集合。0x92DE010–0x92DE0A0 先放 PersistentLevel。随后遍历 StreamingLevels，空条目跳过。0x92DE0C8–0x92DE104 要求虚表 +624 的可见性结果为真、LoadedLevel 有效、实际可见位已置。三个条件同时成立才把对象加入。0x10791540–0x10791550 以对象地址去重，重复槽经 0x9306DC8 释放。0x92DFD18–0x92DFD34 用总槽数减空槽数。Engine.hpp 第 29479、29486、29647、52706 行可核对对象字段。</p>
+<p>样例有常驻 P，流送列表中 A 重复、B 尚不可见、C 未请求可见、D 可见、P 再次出现，还含空对象。最终集合为 P、A、D，结果为 3。这里与状态 3 的“请求值和实际值相等”有区别，两者都假可以通过等待检查，却不会增加计数。<code>levels-check.log</code> 对照 253 组合成列表，提供可见性回调值和预分配空间。</p>
+<p><strong>物理的 18 个字段。</strong> <code>physics-input.json</code> 从物理场景查询结果、对象及形状列表起算。假定 bProfileScenePhysic 开启，计数和枚举期间对象稳定。0x92E0420–0x92E0530 以掩码 1 和 2 取静态、动态数，掩码 3 取对象列表，另外两个接口取活动对象数、变换数。0x92E05F0–0x92E0654 调用形状计数、枚举，再取计数。形状总数是各对象第二次计数之和。</p>
+<ul>
+<li>0x92E0660–0x92E0694 先按接口 +56 返回值计数。0 到 6 依次对应球、平面、胶囊、盒、凸包、三角网格、高度场。0x92E09A4–0x92E09BC 取接口 +184 返回的 x1，两个掩码位都置位才给 PhysicsNumSimpleAndComplexShapes 加一。样例用 <code>filter_word3</code> 表示 x1 的高 32 位，判断 <code>(filter_word3 &amp; 3) == 3</code>。</li>
+<li>只有 4 和 5 再取网格。要求查询成功、返回类型一致、缩放与四元数各分量有限、四元数模长与 1 的绝对差小于单精度 0.0001、三个缩放分量落在单精度 [0.000001, 1000000]、网格对象存在。0x92E06DC–0x92E07DC 对三角网格取缩放绝对值，0x92E0868–0x92E0968 对凸包比较原始值。通过后按对象累加面数和顶点数，不会回退先前的形状数量。</li>
+<li>样例含 2 个静态和 1 个动态对象，10 个形状中 5 个满足双标志。2 个凸包有 1 个缩放为零，3 个三角网格有 1 个旋转无效、1 个没有网格。最后只计 104 个凸包面与 105 个三角面。<code>physics-check.log</code> 以 161 组场景核对 18 项，场景、物理对象和网格接口返回值由样例提供。</li>
+</ul>
+<h3>光照图大小的单位和平台分支</h3>
+<p>0x92DE96C 通过 0xFE54720、0x1267FB1C 取得 LightMapTexture2D 类并枚举。0x92E0C54–0x92E0C9C 跳过空对象，按指针去重。LightMapNum 为唯一对象数。给定枚举结果后，0x92E0CE4–0x92E0DD0 对每个对象计算如下。</p>
+<ol>
+<li>有平台数据时先取宽 × 高，保留低 32 位。没有数据时贡献为零，该对象已计入数量。0x92E0D08–0x92E0D20 在检查通过且 +61 非零时选该字节，否则取虚表 +624 返回值低 8 位，记为 selected。0x92E0D24–0x92E0D54 按虚表 +808 结果从两处之一取 mip 数 m。</li>
+<li>对正常非负层级数，贡献为整数 <code>(width × height) &gt;&gt; (2 × max(0, m − selected))</code>，移完为零即停止。0x92E0E28 对各对象贡献之和整体右移 20 位。<strong>这里统计按 mip 调整后的像素量，每 1,048,576 个记一单位。没有乘每像素字节数，也没有把每一级 mip 相加。</strong></li>
+<li>2048 方图的 m 为 12、selected 为 11，贡献 1,048,576。它重复出现时只算一份。1024 方图的两数相等，贡献也是 1,048,576。最终 LightMapNum=2，LightMapSize=2。<code>lightmaps-check.log</code> 以 252 组枚举验证。未推断未给出的对象列表或 selected 在所有纹理上的含义。</li>
+</ol>
+<p><strong>HD 会跳过一段内存统计。</strong> 0x92DFD20 和 0x92DFD30 先将 +168、+176、+184 清零。0x92E1884–0x92E18F0 检查同一个平台标志。非零时直接走 0x92E3B94，将 TotleMemorySize 和 MeshMemorySize 写零，跳过中间的 MeshLODCount 更新。移动分支的最终移位为 20 位和 10 位。复算器用 <code>hd_collect_fresh</code> 区分该采集分支与读取已有记录。给已写好记录换色表不会触发重新采集。</p>
+<h3>读数缺失和测试覆盖</h3>
+<p>0x925B254 只将 84 个固定视角字段中的 49 项清零，35 项保留了预填值，其中有 10 项在两张 HD 权重表中出现。这个测试仅针对构造函数，不能推断上层缓冲或完整采样后的数值。0x9259984 另清 Memory，0x9259994–0x9259A20 处理没有明细的情况，合起来 84 项才全部为零。非空明细缺项时，复算器拒绝自行补零。</p>
+<p><code>matrix-check.log</code> 使用直接指定的 64 × 64 范围和缓冲，逐字段将 <code>producer_inputs.json</code> 的演算结果装入对应类型的记录，供同版出图循环与独立复算器对照。52 张单源图包含 212,992 格，其中 87,412 格非透明。另对 BasePassDrawCallNum、GPUTime、LoadedLevelNum、Memory 各构造 85 条内部记录，合并为 64 个源，补齐 4,032 格，四张图共 16,384 格，全部有色。两组标量与 RGBA 差异均为零。<strong>这些小图单测直接指定尺寸。</strong> 主路径的实际尺寸规则由前文的尺寸实验和五张 1024 方图另行验证。</p>
+<p>仍缺有效渲染样本与状态 5 的外部推进、启用版推理、同轮表行、原图和反馈回执。合成输入验证已定位的函数，无法确证真实运行是否经过它们。</p>
+<h2 id="p0">P0 追踪结果，为什么 GPU 计时 12 ms，图上却是绿色<a class="back" href="#top">返回顶部</a></h2>
+<p><strong>本版能够复算计时、分类、记录聚合和颜色。仍缺把渲染统计写入主视角的实现、状态 5 的实际后继和非零预测的来源。</strong> 144 个固定名中有 52 项可追到写入，其中 9 项默认复制零，部分仍从中间小计起算。其余 92 项不能因为另找到了计时器或分类表就算作已解决。</p>
+<p>实验针对国服 Android 1.201.37119.49，Build ID 为 <code>8cbb29a1d7283485daf2afc5f257fefb76e96b13</code>。下文以同版 <code>libUE4.fix.so</code> 的静态虚拟地址定位。离线执行原有算术、分支和结构复制，时钟、查询结果、对象、容器空间、平台接口和预算为合成输入。没有启动游戏、连接服务或改动客户端。</p>
+<h3>先看同一个像素的三种来源</h3>
+<p>用 64 × 64 指定缓冲，边界为 (0,0) 和 (64,64)，第 2 档移动色表，合成参考值 10，缩放 1。点 (32,32) 严格在内部，落到第 32 行第 32 列，线性索引 2080。该点直接命中，补洞不会更改它。小图用于隔离变量，实际自动分辨率另有 1024 方图对照。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>对照</th>
+<th style="text-align: right;">实际交给落图函数的值</th>
+<th style="text-align: right;">单精度比例</th>
+<th>RGBA</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>外层 GPU=12 ms，使用构造并复制出来的视角</td>
+<td style="text-align: right;">普通 GPUTime 为 0</td>
+<td style="text-align: right;">0</td>
+<td><code>#00FF00FF</code></td>
+</tr>
+<tr>
+<td>只把视角 +196 手动写为 12，其他输入不动</td>
+<td style="text-align: right;">普通 GPUTime 为 12</td>
+<td style="text-align: right;">1.2000000477</td>
+<td><code>#9500DAFF</code></td>
+</tr>
+<tr>
+<td>两个视角都提供 18 个非零计数，另预填专项字段，无可选覆盖</td>
+<td style="text-align: right;">ScenePerformanceGPU / RT 各为 0</td>
+<td style="text-align: right;">0</td>
+<td><code>#00FF00FF</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>普通色带以左闭右开区间判断。单精度 12/10 与色带的 1.2 下界相等，所以第二行进紫色。第一行是有效零值，空白格用负哨兵标记。第三行来自预测函数的默认返回。<strong>从绿点无法判断 GPU 正常、尚未回填，还是预测缺失。</strong> 读图时必须同时保留指标名、写入来源、预算和是否采到有效值。</p>
+<h3>两个采集对象分别写了什么</h3>
+<ul>
+<li><code>AOpenWorldSceneProfileCollector</code> 的 <code>StatsOutputs</code> 在 +888，元素 <code>FScenePerformanceStats</code> 跨 312 字节。元素 +0 是 RenderThreadTime、+4 是 GPUTime、+8 开始是 FAnalyseDataOutput，元素 +24 是内层视角数组指针。<code>OpenWorldSceneAutommation.hpp</code> 第 99–109 行只给出类与总大小。具体字段由 0x1BD9F728、0x1BD9F740、0x1BD9F758、0x1BD9FCF8 的属性记录核对。</li>
+<li><code>CollectSceneProfileStats</code> 经 0x1BD9FC28、0x93C001C 到 0x93BD4E0。0x93BD52C 构造一条 664 字节明细，0x93BD54C 和 0x93BD5DC 复制。0x93BD664 与 0x93BD684 最后写外层两项毫秒数。换两种 RHI 读取入口各做 44 组，内层 BasePassDrawCallNum 和 GPUTime 仍为零。Collector 构造 0x128251DC 装入虚表，Tick 由 0x93C0010 经 +1120 到 0x93BD4DC 直接返回。20 次 Tick 没新增记录。同类的游戏线程采集、渲染线程采集、保存三个入口 0x93C0020、0x93C0024、0x93C0028 也直接返回。</li>
+<li><code>FOpenWorldSceneProfiler</code> 是另一个对象。+88 的 AnalyseOutputs 里每条位置跨 304 字节，+16 开始是 FAnalyseInfo。0x92DDB34 对类型 0、2、3 构造主视角，0x92DDC00 存系统内存，0x92DDCBC–0x92DDD08 追加明细。GPUTime 是视角 +196。普通图由 0x925985C 先按字段取各朝向最大值，0x9255920 按名读出，0x92EF2B4 同格再取大。两个数组的元素步长、类型与语义不同。</li>
+</ul>
+<p><strong>同场对照。</strong> 在同一套离线对象中，先计算 RT 和 GPU，显式调用 Collector 得到 (13,12) ms。分别从状态 4 的 0x92E6DE8 和状态 8 的 0x92E744C 接着走，两次都执行了主采集函数和状态切换。主视角 Memory 为 1,610,612,736 字节，等于 1,572,864 kB 左移 10 位，GPUTime 为 0。对各自整条 664 字节明细监视后续 96 次 OnTick，均为 0 次写入。将同一条视角显式交给出图循环，得到绿色。此实验验证两个采集入口的写入范围，未验证客户端会自动调用、传递或导出它们。</p>
+<h3>RT 时间与 GPU 查询的来源帧</h3>
+<p><strong>渲染线程。</strong> 0x13554634–0x135546C4 和 0x135549A8–0x13554A88 将单调时钟换成微秒低 32 位。prev 是上次结束，begin 和 end 是这次两个时刻。u32 表示保留低 32 位。三项额外计数分别取 0x20155058、0x2015505C 和 0x10AE2148 返回对象的 +12。前两项可见的累加来源包括查询等待和交换链取图等待，存在多个写入者。下式用的是读取当时的累计值。</p>
+<ol>
+<li><code>elapsed = u32(end − prev)</code>，<code>exclude = u32(end − begin + w0 + w1 + w2)</code>。</li>
+<li>仅在无符号 <code>elapsed &gt; exclude</code> 时相减，其他情况保留整个 elapsed。等于时仍保留，避免把这条分支误算成钳零。0x13554A64 选择扣减量，0x13554A88 写入 0x2015458C。更新 prev 并清理计数。随后 0x13554A94–0x13554AF4 还有独立的 AvgRenderThreadTime 累计与条件上报，Collector 读取前面的单次值。</li>
+<li><code>prev=0, begin=14000, end=17000</code>，另三项为 100、200、700，候选扣除 4000，余 13000。0x195A95DC 初始化秒每单位为 <code>9.999999974752427e-7</code>。两个外层毫秒值均按 <code>float32((secondsPerTick × 1000) × uint32(ticks))</code> 计算，此例得 13 ms。204 组含等号、超额和回绕。</li>
+</ol>
+<p><strong>GPU。</strong> 0x93BD62C–0x93BD640 使用当前 RHI 虚表 +1216。Vulkan 对应 0x1E8E3C08 → 0x195596F4，OpenGL 对应 0x1EF24DA8 → 0x1B72DB30。二者这里都读 0x2045BCB8。Vulkan 见 0x1074AEBC、0x1074CCF8 清零，也见时间戳请求，未确定完整非零写回条件。不能保证 Vulkan 永远返回零，也不能把以下 GL 规则直接移过去。</p>
+<ul>
+<li>GL 构造 0x1B73853C 从 0x15AF970 取容量 4、游标 −1，已发数量 0。0x1B73AC30、0x1B73ACE8 在计时支持且资源有效的测试中，开始时前移一槽并取模，结束时数量最多累到 4。0x1B735388 有清支持位的路径。若查询关闭，0x1B735594 读对象 +232，构造初始 0。</li>
+<li>开启时 0x1B735A7C 给 0x1B73ADA4 传入等待参数 0。当前查询资源无效可直接返回零。有效时从当前槽向旧槽查，先看结束是否就绪，再看开始，要求 endStamp 大于 startStamp。0x1B73B100–0x1B73B1B4 查前 n−1 个槽。最后一个候选另走 0x1B73B21C。未满时只问一次，已满时允许轮询，先等结束再等开始，两段分别有超过 0.5 秒的超时判定。未取得有效差值返零。最终等待分支可向 RT 的附加计数累加等待时间。不能把四槽解释成四帧平均。</li>
+<li>本例槽 0 结束尚未就绪，槽 3 先返回可用的 (1000,12001340)。差为 12000340。0x1B735A80–0x1B735AA8 算 <code>trunc_i32(float32(double(delta) / frequency / secondsPerTick))</code>，0x1B7355A0 写结果。频率 10⁹ 时得 12000 tick，外层 12 ms。此时该值来自上一查询槽，不能仅按 CPU 采样帧号对齐。4,096 组固定就绪组合、10 次开始结束、超时及回退均有离线对照。复算脚本假定查询期间就绪状态不变，真实支持位、时间戳和帧号仍未知。</li>
+</ul>
+<h3>状态 5 究竟在等什么</h3>
+<p><strong>入口命令、分析类型和状态号是三个量。</strong> <code>UCustomWorldComposition::ParseGM</code> 经 0x932B77C 到 0x9245DDC。0x9246570–0x924666C 对 Openworld.ProfileState 的 0 跳过，1–5 在持有者 +2968 为空时创建 472 字节分析器，填弱引用，0x92D9E34 将命令减一写为类型 +184。已有对象则不重复创建。−1 或启动失败走停止、析构和清指针路径。0x932A800 只返回持有者 +2968。命令值 5 选中类型 4，该类型在状态 4 走 9，不能据此断言进入了状态 5。</p>
+<p><strong>装入的数。</strong> 0x12B2C804–0x12B2C80C 将 (2,60,50,100) 写到配置 +184、+188、+192、+196，对应 <code>SOCWiatFrameCount</code>、<code>GpuTimeWaitFrameCount</code>、NearFoliageDistance、ProfileFOV。拼写保留原样，见 OpenWorldStreaming.hpp 第 2779–2782 行。0x92DA340–0x92DA348 将第一项写进分析器 +4。状态 4 和 8 分别在 0x92E6E18、0x92E7478 复制到 +272，0x92DC254 记录前态用时与新状态起点，0x92DC4B0 才将 5 写到 +24。2 和 60 是构造默认，资产覆盖及实际取样窗均未知。</p>
+<p><strong>每次有效更新。</strong> OnTick 检查配置后，0x92DB804–0x92DB858 以两次单调时钟的秒差倒数截为整数写 +464 CurrentFPS，之后调用 OnUpdateClientProfile。这个采样发生在暂停判定之前。合成时刻 1.000、1.016、1.036、1.036 秒得到 2147483647、62、49、2147483647。首个时刻与重复时刻的零间隔会饱和，49 来自双精度时间相减后再截断。这一路可用于状态 4 日志，不能据此把 FPS 当作热力图评分。</p>
+<ol>
+<li>0x92DB9D0 若 <code>r.ProfileStop == 1</code> 且 <code>r.ProfileStep &lt; 1</code> 则跳过。通过时 +288 AllProfileFrameCount 自增，若 CaptureFrame 全局值大于零就强制写到 +48 游标，再按 +24 分发。步数不在这段中扣减。0x930AEC8、0x930AF14 对 CaptureFrame 的参数进行解析。</li>
+<li>默认状态 5 的 0x92DBBB0–0x92DBBB8 和独立方法的 0x933DA40–0x933DA48 都只对 +272 做 32 位减一。2 → 1 → 0 → −1 → −2，零点没有跳转。0x92D9B94 只把 PIX 回执写到 +284。OnProfilingSampling 委托在状态 4 的 0x92DBD9C–0x92DBDE4 分发。状态 9 的 0x92E710C–0x92E7118 才有游标加一，不能套给 5。</li>
+<li>4 种 SOC 值 × 3 种 GPU 等待值 × 两个入 5 分支 × 96 次完整 OnTick 共 2,304 次。使用预分配时间表并执行原生状态切换，插入三次匹配回执，未观察到状态、游标、明细或 ProfileGPUTickCnt 的自行变化。另测 256 组暂停、步进、游标和回绕边界。只说明这套默认更新不足以走完，未推断真机任务必然停住。</li>
+</ol>
+<h3>外部分发对这两个问题有什么影响</h3>
+<p>在 <code>MTModuleManager::HandleStubCall</code> 对应 0x103B3C0C 处可核对模块号、分发号和参数。0x934A210、0x934CDE0、0x934D0A4 都传模块号 106。0x103B3DDC–0x103B3E5C 有按编号查表和间接回调。表中列出总开关和对应项均启用时的行为。以下对照在内存中的合成对象上提供空回调或指定返回值，<strong>没有取到实际运行时的回调实现或开关值</strong>。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>位置</th>
+<th>分发号</th>
+<th>本地调用方如何处理</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>OnTick、OnUpdateClientProfile</td>
+<td>700 / 707、667 / 669</td>
+<td>前置分发标志在回调后为 2 时跳过这一层默认体及其后置项。外层仍按本层条件返回</td>
+</tr>
+<tr>
+<td>状态 5、CollectRenderThreadProfileData</td>
+<td>662 / 663</td>
+<td>前置分发标志在回调后为 2 时跳过减一和 663。否则减一后按开关调用 663。二者收到分析器对象</td>
+</tr>
+<tr>
+<td>GetStatValue</td>
+<td>664 / 665</td>
+<td>可提供 int64 返回值，默认执行类名查找</td>
+</tr>
+<tr>
+<td>位置预测、视角预测</td>
+<td>676 / 677、678 / 679</td>
+<td>前置分发标志在回调后为 2 时直接取回调向量，否则执行默认体。后置分发标志在回调后为 2 时以回调向量覆盖默认返回</td>
+</tr>
+<tr>
+<td>专项配色</td>
+<td>680 / 681</td>
+<td>可选覆盖在 0x92E9A0C，后文配色对照关闭这两个覆盖</td>
+</tr>
+</tbody>
+</table></div>
+<p>216 组更新组合只提供无副作用的回调，证实能跳过递减，均未自行跳到下一状态。32 组预测分发组合给每个编号不同的返回值，证实前置接管、后置覆写与默认双零的优先级。找到可改变结果的接口仍不能证明现场有模块通过它推进或评分。</p>
+<h3 id="rules">15 条分类规则和顶点系数</h3>
+<p>0x92D7624–0x92D94CC 构造并追加 15 条 48 字节规则。字段表从 0x1BD6A4D0 开始。+0 是显示名，+16 是过滤列表，+32、+36 分别为 TriToGPUVertexFactor、VertexToGPUVertexFactor，+40、+41 是精确匹配与动态批次标志。离线实验保留字符串常量、复制循环和追加，七种组件的名字取同版类初始化常量，FName 编号及分配由实验提供。完整过滤串和单精度系数见 <code>DFM-stat-rules.csv</code>。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>类别</th>
+<th>匹配</th>
+<th>三角形系数 / 顶点系数（显示近似值）</th>
+<th>动态批次</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Static、BatchStatic H0–H3、Instanced</td>
+<td>前缀</td>
+<td>1.496 / 1.785</td>
+<td>否</td>
+</tr>
+<tr>
+<td>Hierarchical (Tree)、Hierarchical (Bush)</td>
+<td>精确</td>
+<td>4.812 / 3.688</td>
+<td>是</td>
+</tr>
+<tr>
+<td>Hierarchical (Grass)</td>
+<td>精确</td>
+<td>7.355 / 4.000</td>
+<td>是</td>
+</tr>
+<tr>
+<td>Hierarchical (Others)、Skeletal</td>
+<td>精确</td>
+<td>1.496 / 1.785</td>
+<td>是</td>
+</tr>
+<tr>
+<td>Static(Des)、Rocks、ProxyMesh</td>
+<td>前缀</td>
+<td>1.496 / 1.785</td>
+<td>否</td>
+</tr>
+<tr>
+<td>Landscape</td>
+<td>前缀</td>
+<td>1.496 / 1.785</td>
+<td>是</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>GetStatValue</code> 的参数可由 0x934CAC0 的 <code>FClassNameTitlePairs</code> 和 <code>TMap&lt;FName,int64&gt;</code> 核对。默认精确模式按过滤列表顺序查 FName，相等时在 0x92E467C 覆盖结果，最后命中者生效，无命中为零。前缀模式在 0x92E47A4–0x92E4934 遍历有效项。忽略空前缀，ASCII 字母忽略大小写，每个键在同一条规则中最多相加一次。另一个规则能再次使用同一个键。精确模式的 Python 输入使用规范化后的键名，未模拟引擎的名称池和数字后缀解析。</p>
+<p>例中普通静态 10、静态岩石 7、静态代理 2，Static 得 19。另有 H0 实例岩石 5，BatchStatic H0 与 Instanced 各得 5，Rocks 得 7+5=12。树为 11，带 Extra 后缀的树 50 不能命中精确规则。按 15 条规则直接相加会重复计数。750 次成对测试只改两系数和动态标志，取值保持不变，另有 11 组边界。只在构造处定位到三对常量的直接读，未找到把这些分类结果写回 BP 和顶点字段的确证。不能据名字把系数相乘、相加或接入评分。</p>
+<h3 id="pair">两个预测入口与单项预算</h3>
+<p><strong>本版默认体的闭式结果为 (0,0)。</strong> 能解释这个结果，也能独立计算给定预测值后的像素。现有证据不足以从 18 个计数算出启用模型的非零结果，或定义第三个综合分。</p>
+<ul>
+<li>位置入口 0x92E95B8 接 FString、FAnalyseInfo、unsigned char。视角入口 0x92E97EC 接 FAnalyseDetailInfo、unsigned char。0x92EF254 取位置入口返回的 Y 给 RT，0x92EF26C 取 X 给 GPU。两个调用均到位置入口。0x92EF270–0x92EF274 覆盖当前格，顺序影响结果。给视角 +264、+268 填值不会使默认体直接读取这两个数。</li>
+<li>OpenWorldStreaming.hpp 第 2794–2795 行与 DefaultOpenWorldSettings.ini 第 293–294 行分别给出两张表，每张 18 个 XYZ。类 +312 是默认对象指针，默认对象 +232 和 +312 才是 GPU 与 RT 表。0x92E970C、0x92E9930 都从该对象 +232 取表，0x92F74FC、0x92F7584 复制步长 40 的条目，其中 +16、+20、+24 是 XYZ。0x19627D74–0x19627E44 执行过的初始化将默认向量置零。0x92E973C、0x92E9960 读取该向量。0x92E975C、0x92E9980 引用 <code>ORT_API_MANUAL_INIT Was Not Defined</code>，打印受日志级别控制。</li>
+<li>两个重载 × 五档 × 全零或 18 项单项激活 × 四种权重组合，共 760 次。组合包括 INI、全零和人为放大的向量。执行原有复制循环，逐一核对每个名称和 XYZ，容器的分配、散列表维护和释放由实验适配。每种组合的 190 次调用观测到 GPU 表头读取 8,550 次、条目读取 17,100 次，RT 表头、RT 条目、合成输入特征区域均为 0 次。全部返回 (0,0)。<strong>复制权重不能证明用权重做了推理。</strong> 四种变化都给出同一结果，没有据此拟合系数。</li>
+<li>单项预算可以独立复算。<code>GetReferenceValue</code> 0x933B054 对档位 0–4 依次取 +52、+48、+44、+40、+36，其他低字节返回 −1。令 F 为单精度舍入，V 为当前值，R 为所选参考值。<code>GetRatio</code> 0x933B898 算 <code>F(V/R)</code>。<code>GetExceededRatio</code> 0x933B650 算 <code>F(F(V−R)/R)</code>。<code>IsReferenceValueReached</code> 0x933B408 检查后者 ≤0，遇 NaN 为假。V=12、R=10 得比例 1.2000000477，超额 0.2000000030。若先算比例再减一会得 0.2000000477。294 组对照中有 93 组有限结果受运算顺序影响。未发现此处把不同指标合并。</li>
+</ul>
+<p><strong>给定非零返回值之后。</strong> 在两个位置 (32,32)、(32.25,32.25) 上人为依次提供 (18,14)、(9,11)，两点落到同一格。移动端预算 10 时最后留下 GPU=9、RT=11。专项按 <code>q=F(F(V/R)/scale)</code>，非正 scale 改为 1。区间内 <code>t=F(F(q−lo)/F(hi−q))</code>，颜色按从前一颜色到本区间颜色的单精度融合乘加计算，向零截断后只留低字节。0x92E9E24–0x92E9E9C 的分母和截断解释了部分通道为 254 的现象。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>人工返回顺序</th>
+<th>移动 GPU</th>
+<th>移动 RT</th>
+<th>HD GPU</th>
+<th>HD RT</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>(18,14) 然后 (9,11)</td>
+<td>9 · <code>#FEFF00FF</code></td>
+<td>11 · <code>#FF0000FF</code></td>
+<td>9 · <code>#00FF00FF</code></td>
+<td>11 · <code>#FFFF00FF</code></td>
+</tr>
+<tr>
+<td>(9,11) 然后 (18,14)</td>
+<td>18 · <code>#FE0001FF</code></td>
+<td>14 · <code>#FE0000FF</code></td>
+<td>18 · <code>#FF00FDFF</code></td>
+<td>14 · <code>#FF0000FF</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>16 张非零返回对照图含 65,536 格。另有 20 张默认专项图和 4 张普通 GPUTime 对照图含 98,304 格。两批标量和 RGBA 均与独立计算一致，包含透明区。使用明示的小图范围、预算和合成样本。未计入另外两次同场实验。不能用人工提供的向量倒推出模型精度。</p>
+<h3>证据范围与下一次判定</h3>
+<ol>
+<li>在同版 <code>libUE4.mem.bin</code> 文件快照中复核 Build ID、315 个重定位目标、112 个不同名称前缀和 25 段代码。按 ELF 各段的文件偏移换算。相关分发标志落在没有文件内容的 BSS，不能从这份快照读出现场开关、模型、计时和回执。</li>
+<li>对 .text 的直接 B、BL、ADR 和 5,437,970 条相对重定位做定向查找。OnTick、GetStatValue 的实现只找到相应包装尾跳。对分类表及系数做相邻页寻址指令检索，命中构造、分配及退出清理，未定位独立消费端。间接调用、寄存器跨块传递、动态模块和其他构建仍可能另有实现。可见配置、Lua、资产引用中未找到同轮原始记录、已启用预测模型或实际表行。</li>
+<li><code>PrintStatValues</code> 在 0x92E7640 先判断 +192 的 MapStatValues 有效项数。非空时可见 <code>PrintStatValues.txt</code> 和逐个浮点格式化。0x9313FCC、0x93140AC、0x931418C 三个默认路径函数分别给出空字符串，0x936E5A4 的 LoadAnalyseDataOutput 默认返回假。文件名及保存入口无法确认实际落盘。平铺报告只记录首个朝向，无法补回遗漏视角的峰值。</li>
+<li>验收需要同一构建、同一次任务的原始记录与输出。关键是状态 5 最后一次和后继的状态、计数、游标、实际执行者，两个朝向的采样帧及 GPU 查询槽，主明细 +24、+196 的首次非零写入和统计来源，预测输入、预处理、模型或已启用实现、返回向量，以及真实表行、原始 PNG 和报告回执。只有一张彩色图无法辨认这些步骤。若确认该构建一直使用默认返回，则专项可验收为双零的默认分支，不能据此回答其他构建的非零预测原理。</li>
+</ol>
+<h3>本地复算与日志</h3>
+<p>在复算包目录执行 <code>python -X utf8 dfm_p0.py p0-input.json</code>，对照 <code>p0-output.json</code>。<code>test_p0.py</code> 含 7 项回归，连同 <code>test_pixel.py</code> 共 21 项。<code>p0-check.log</code> 第 3–17 行是状态与外层计时，第 18–36 行是默认预测及出图，第 37–57 行是分类、单项预算及快照，第 58–68 行是人工分发与非零对照，第 69–77 行是 GL 查询和主视角观察。独立脚本仅需本地 CSV 和 NumPy。离线指令对照依赖同版二进制和本机索引，保留在研究目录，交付包不含客户端文件。</p>
+<h2 id="relay">从原始读数到 PNG，为什么同一份平铺数据能画出两张图<a class="back" href="#top">返回顶部</a></h2>
+<p><strong>仅凭平铺报告，不能唯一复算 DFM 热力图。</strong> 本轮固定所有位置、预算、首视角和图像参数，只改一个位置的第二条 VmRSS。三个有样本的位置各自写出的 146 个固定数字键完全相同，但热力图有 712 格从红变黄。相反，有一次丢掉第二视角，712 格数值变了，整张图却没有一个像素变色。验收需要同时核对视角明细、着色前的数值和 PNG。</p>
+<p>范围为国服 Android 1.201.37119.49，Build ID <code>8cbb29a1d7283485daf2afc5f257fefb76e96b13</code>。地址为同版 <code>libUE4.fix.so</code> 静态虚拟地址。用本地同版指令分段执行计算和分支，与独立 Python 实现比对。场景、时钟、系统文本、预算、配置返回、对象和回调由实验提供。未运行客户端、接入设备或访问反馈服务。下文的“同批”表示复用同一批合成记录。历史截图、本版指令和同轮实机输出分别判断。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>P0 问题</th>
+<th>本轮可以确认的结论</th>
+<th>仍然缺什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>状态 5 首次写入者与后继</td>
+<td>已核实采样通知先于位置和视角采集。类型 1 进视角函数却没有追加记录。进入 5 后，默认计数过零仍未换点</td>
+<td>令主视角渲染统计首次非零的生产者、输入帧号、推进者及实际后继</td>
+</tr>
+<tr>
+<td>GPU、RT 与总分</td>
+<td>已带入两组非零原始视角，确认调用收到的数组及专项覆写。默认双零会产生绿色</td>
+<td>实际启用的模型、预处理、输出向量与可能的综合分公式</td>
+</tr>
+<tr>
+<td>同轮数据与反馈</td>
+<td>Memory 从合成状态行到标量、编码 PNG、平铺数字字段、图片任务及异步回调均可逐段复验。终态 13 可能早于元数据回调</td>
+<td>同一次真实任务的原始统计、所有朝向、有效表行、原图、最终报告及回执</td>
+</tr>
+</tbody>
+</table></div>
+<h3>1　两份报告输入怎样产生 712 个不同像素</h3>
+<p>先看 <a href="relay-collision.json">两组原始文本和明细投影</a>、<a href="Memory-native-lab.png">第二视角较高的图</a> 和 <a href="Memory-second-low.png">第二视角较低的图</a>。页面顶部可切换两组读数，首视角模式模拟仅拿到平铺字段、另给坐标和范围的情况。原图大部分透明，查看区域为 x、y 各 173 至 235。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>位置</th>
+<th style="text-align: right;">高组 VmRSS，kB</th>
+<th style="text-align: right;">低组 VmRSS，kB</th>
+<th>对应像素</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>(100,100) 朝向 A</td>
+<td style="text-align: right;">1,572,864</td>
+<td style="text-align: right;">1,572,864</td>
+<td>(200,200)</td>
+</tr>
+<tr>
+<td>(100,100) 朝向 B</td>
+<td style="text-align: right;">2,359,296</td>
+<td style="text-align: right;">1,703,936</td>
+<td>(200,200)</td>
+</tr>
+<tr>
+<td>(100.1,100.1) 朝向 C</td>
+<td style="text-align: right;">1,835,008</td>
+<td style="text-align: right;">1,835,008</td>
+<td>(200,200)</td>
+</tr>
+<tr>
+<td>(104,100) 朝向 D</td>
+<td style="text-align: right;">2,621,440</td>
+<td style="text-align: right;">2,621,440</td>
+<td>(208,200)</td>
+</tr>
+</tbody>
+</table></div>
+<ol>
+<li><strong>采集。</strong> 位姿记录步长 48。0x92E59E4–0x92E5C90 建立 304 字节位置。类型 0 的 0x92DDB34 调用系统内存读取器。本例不使用优先覆盖值，0x19593BCC 查找 VmRSS 行，0x19593B5C 读 kB 并左移 10 位。0x92DDC00 写入视角 +8 的 Memory，0x92DDCBC–0x92DDD08 追加 664 字节记录。旋转接口固定，A、B 指同一位置先后追加的两条记录。</li>
+<li><strong>范围和投影。</strong> (0,0) 与 (512,512) 参加求范围，但没有通过严格内部判定。0x92EC040–0x92EC09C 求范围，0x92EC10C 的无底图路径取 <code>k = trunc(max(1024/dx, 1024/dy)) = 2</code>。宽高各为 1024。各轴坐标减最小值，乘以该轴图像尺寸除以跨度，使用单精度再向下取整。两个不同位置都落到 (200,200)，一维索引为 205000。</li>
+<li><strong>同一位置与同一像素。</strong> 0x925985C 按字段合并视角，0x92EF2B4 再合并同格的不同位置。高组取 <code>max(max(A,B),C) = 2,415,919,104</code> 字节，低组 B 虽然高于 A，仍低于 C，因而取 C 的 1,879,048,192 字节。右侧 D 恒为 2,684,354,560 字节。</li>
+<li><strong>补洞。</strong> 0x92EE61C 只从原始非负点出发，按正方形外环同步填充至第 20 圈。每个空格找切比雪夫距离最近的原始点，同距才取大。D 大于两组左值，因此两图只在左点严格更近的地方有差异。设 <code>L=max(abs(x−200),abs(y−200))</code>，<code>R=max(abs(x−208),abs(y−200))</code>，则差异条件为 <code>L≤20 且 L&lt;R</code>。x 在 180–187 时每列 41 个，188–203 时每列依次有 39、37、…、9 个。合计 <code>8×41 + 16×(39+9)/2 = 712</code>，含 1 个直接格和 711 个补格。逐格比较实际差异掩码与此条件完全相同。</li>
+<li><strong>着色。</strong> 移动色表取合成第 2 档 2 GiB。按单精度除预算，区间左闭右开，低于 0.8 绿，0.8 至 1 黄，1 至 1.2 红，达到 1.2 或更高为紫。高组 (200,200) 的 1.125 为 <code>#FF0000FF</code>，低组 0.875 为 <code>#FFFF00FF</code>。两图 (204,200) 到两个源均为 4，取 D 的 1.25 为 <code>#9500DAFF</code>。(228,220) 仍紫，(229,220) 超过半径，数值 −1、<code>#00000000</code>。整图共 2 个直接格、2,007 个补格、1,046,567 个透明格。</li>
+</ol>
+<p><strong>为何报告区分不了两组。</strong> 0x9268A4C 取位置和首视角的固定数字字段。用同批采集后的记录，复制到写出环境并重定位明细数组。两边界位置均无视角、无键。三个有视角的位置各写出 60 个位置字段、84 个首视角字段和两个角度。按键排序、把各值按 double 的位模式比较，两组完全一致。固定键序列指纹为 <code>7d17561dc98859275782a70fee64e754801ac47373435c608c56dda0165f3732</code>。其他未初始化槽可能含实验预填值，故样例只展示内存投影。这里比对的是数字写入接口，尚未取得实际落盘的完整报告。证据见 <a href="relay-collision.log">只改 B 的日志</a>。</p>
+<p><strong>为何同色也不能证明算对。</strong> <a href="relay-sample.json">另一组对照</a> 把 C 改为 2,097,152 kB。高组全部视角仍选 B，首视角模式选 C。两种取法分别为 1.125 和 1.0，都红，712 格数值不同，0 格颜色不同。把 C 恢复为 1,835,008 kB，两个结果变成红、黄。两次完整读法都选 B，故两次完整图可共用同一张高组 PNG。详见 <a href="relay-report.log">查表与报告对照</a>。</p>
+<h3>2　逐指标验证从已写记录到像素</h3>
+<p><a href="DFM-view-comparison.csv">144 项逐行结果</a> 与 <a href="relay-matrix.log">指令对照</a> 使用三条路径。先通过 0x92632FC 读两份含 <code>DetailInfos</code> 的嵌套数据。固定 60 个位置字段和首视角，同时把第二视角的 84 个字段分别设在首视角以上或以下。再通过 0x9268A4C 写出相同的 146 个数字键，由 0x926CAA8 读回一条视角，外部补 XY。每项的三次计算用相同档位、预算和色表。刻意选取能区分高低组的预算，目的是检验分支。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>类别</th>
+<th>输入范围</th>
+<th>观察结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>60 个位置指标</td>
+<td>45 个 u32、8 个 u64、6 个 f32、1 个 i32</td>
+<td>三次一致。位置值不依赖这批视角的改动</td>
+</tr>
+<tr>
+<td>84 个视角指标</td>
+<td>61 个 u32、5 个 u64、18 个 f32</td>
+<td>每一项高组都选第二视角。低组与平铺读回都选首视角，三次中的高组与其余两组在 1,681 格发生差异</td>
+</tr>
+<tr>
+<td>两项专项预测</td>
+<td>不计入 144 个固定指标</td>
+<td>单独经预测返回值覆盖，见下文</td>
+</tr>
+</tbody>
+</table></div>
+<p>单点在 (32,32)，直接指定 64 × 64 缓冲。以 20 为半径，单点覆盖 41 × 41，其余 2,415 格透明。432 张缓冲共 1,769,472 个像素，着色前单精度数值及 RGBA 逐格与独立实现相同。例子中 BasePassDrawCallNum 在高组读到 6,004，平铺只读到 1,004。合成 HD 预算 5,404 下，分别呈黄和绿。试验值只用于拉开差异。</p>
+<p><strong>采集证据仍需单列。</strong> <a href="DFM-metrics.csv">指标总表</a> 中 40 个位置字段和 3 个视角字段有不同程度的采集依据，其中部分仍需上游小计。另有 9 个视角字段只见默认复制零值。另 92 个缺有效值生产端。144 项对照从已写字段开始，不能推导出 144 个采集器都可用。</p>
+<h3>3　谁先拿到样本，状态 5 会不会自己推进</h3>
+<p><code>FOpenWorldSceneProfiler</code> 的 +24 是内部状态，+48 是点游标，+88 是位置数组，+184 是运行类型，+272 是倒计数，+276 表示需更新位置。外部命令 1–5 选择类型 0–4。状态号与运行类型相互独立。</p>
+<p>从 0x92DB73C 的 OnTick 进入 0x92DB94C，先以状态 4 调度。0x92DBD9C–0x92DBDE4 访问 <code>OnProfilingSampling</code>，0x92DA080 调监听者虚槽 +88。直到 0x92DBDEC 才调用位置逻辑，0x92DBDF4 才调用视角相关逻辑。实验从预分配的空位置开始，监听者看到的明细数为 0。它此时能拿到分析器，当前这条新视角尚未追加。没有证据表明真实监听者会在之后安排渲染写入。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>类型</th>
+<th>位置更新与视角</th>
+<th>已确认的状态顺序</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0、3</td>
+<td>标记为真时调用位置统计并清标记。0x92DDB34 追加视角</td>
+<td>4 → 5，已有一条明细</td>
+</tr>
+<tr>
+<td>1</td>
+<td>调用 0x92DD5A8，参数为 0、0。也到达 0x92DDB34，未追加明细，位置标记保留</td>
+<td>4 → 5，当前实验中仍为零条</td>
+</tr>
+<tr>
+<td>2</td>
+<td>状态 4 处理位置。模拟已发请求并令请求号与回执号都为 17，在状态 8 追加视角，随后关联文件并记录日志</td>
+<td>4 → 8 → 5，关联时已在 5</td>
+</tr>
+<tr>
+<td>4</td>
+<td>绕过上面采样通知、位置统计和视角追加</td>
+<td>4 → 9，不能拿此分支的游标推进套给 5</td>
+</tr>
+</tbody>
+</table></div>
+<p>0x92E5C80 建点置标记，0x92E4370 检查，0x92E43FC 调位置统计体，0x92E4400 清位。位置统计体、相机、文件关联、保存、格式化和日志用适配或只记调用，合成世界没有玩家控制器。5 个类型 × 两种位置标记 × 有无监听者共 20 组。进 5 的 16 组各跑 16 次 OnTick，计数从 2 走到 −14，游标仍为 0，未重发采样通知，监视的 664 字节没有新增写入。<a href="relay-sampling.log">分发日志</a> 保留调用顺序。</p>
+<p><strong>排除三个容易误认的推进来源。</strong></p>
+<ul>
+<li>默认状态 5 的 0x92DBBB0–0x92DBBB8 和独立方法 0x933DA40–0x933DA48 只减计数。绑定状态和完成委托后，另测 2,002 次有效更新，计数 2 → −2,000，状态仍为 5、游标 7。没有查询队列或广播完成。<code>SOCWiatFrameCount</code> 的构造默认 2 与另一个 GPU 等待默认 60 属于不同字段。仍无实际资产覆盖值。</li>
+<li><code>OnProfileState</code> 在本路径开始传 +1，结束传 −1。0x93A83E8 的 Flow 回调只在 −1 增加 <code>CurrentProfileMap</code> 并调 0x9392B4C。0x15F80A24 的 PSO 回调只在 −1 走 0x15F83170。对两个入口各送 −1、0 至 13 共 15 种参数，记录下游调用后停止。递增的是地图号，主样本游标没有变化。<code>OnProfilingFinished</code> 另有世界对象参数。0x930C508 至 0x930C3FC 的退出请求只做静态核对，未执行。<a href="relay-events.log">事件验证</a></li>
+<li>独立 Collector 可以写出外层 RT、GPU 毫秒数。主视角 +24 的 BasePassDrawCallNum 与 +196 的 GPUTime 在构造后为零。已有外层 13、12 ms 的两组同场对照，随后各 96 次更新也未观察到写入。可选分发 662/663 可取得分析器，空观察者不会令其推进。入口存在无法确定运行时实现。见 <a href="Perf-Heatmap-P0-20261229.md">上轮 P0</a> 和 <a href="p0-check.log">对照</a>。</li>
+</ul>
+<p>本机还检查了 0x92DC254 状态切换的直接调用与尾调、相邻地址计算及跳板、持有者 +2968 和 +272 的读写组合、664 步长以及 +24、+196 共现候选。838 个 +2968 指针加载候选中，同函数同寄存器号筛查未找到 +272 读写。+196 浮点写和 +24 整数写有 8 个同号候选，未能追到主视角对象。这里只查部分寻址形式，每个函数每类最多取开头 120 条候选，寄存器号相同也可能换了对象。批量拷贝、跨函数传递、运行时分发及其他构建仍可能改变结果。<strong>无法据此认定真实任务永远停在 5，也无法指定它的下一状态。</strong></p>
+<h3>4　历史标准、实际档位与预算行</h3>
+<p>2024 GDOC 技术论坛《三角洲行动：大世界场景端手一体化生产流程的优化实践》在本机 MHTML 中保留两类流程。编辑器自动检查以可达点及多朝向统计同屏绘制、顶点与加载资源，能在热力图上看点位明细和网页趋势。版本自动漫游还结合 PerfDog 观察真实 GPU、内存、CPU。二者用途有交集，缺少同帧关联的依据。历史要求是手游绿色区域 <strong>大于 85%</strong> 且无红色热点。绿色分母、透明格处理、热点的面积或连通判据均未给出。</p>
+<ul>
+<li>本机存档 SHA-256 为 <code>daeac71dae2e5721d964f3d6d1215db39e1d560d80e6df08942074890f67265a</code>，按 MIME 树遍历从零计数，第 31–33 项为对应配图。第 32 项可辨认 Dam_Iris、CoreOffice、BasePassDrawCallNum、Quality_2.png、80/100/120% 色带及 Profile Details。第 33 项转录见 <a href="DFM-GDOC-2024.csv">历史 11 行标准</a>。保留原图单位和档名，未分发原图。</li>
+<li>手游场景 BasePass 的低、中、高、超高、极高分别为 140、140、200、300、390。同一读数 210，假设参考为 200，比例 1.05 呈红。若参考为 300，比例 0.7 呈绿。仅用于说明未知预算的影响。历史中文档名不能直接对应本版枚举。</li>
+<li>本版 <code>DefaultOpenWorldSettings.ini</code> 第 287–294 行给出色表、地图分组和 HD 权重。第 291 行把 Dam_Iris 指向 <code>Mobile_SOL_SceneProfileMetric</code> 与 <code>PC_SOL_SceneProfileMetric</code>。能确定应查的表，未取得同轮实际生效行。独立 Tips 配置也不能拿来填预算。</li>
+</ul>
+<p><strong>请求档与出图档分两步。</strong> <code>PerfGear.hpp</code> 第 71–88、170–187 行给出两套枚举。0x92F0C28 解析请求取低字节，0x92F0C58 调 0x9C124A0。表 0x3A22FA4 将 0–11 映射为 <code>[0,1,2,3,4,12,7,8,9,5,10,11]</code>，越界为 12，存内部分级 +728、+729。0x92EAA44 调用 0x107F6210，0x92EAA48 才保留此次出图使用的档位。配置读取成功可按返回的内部档转换，失败取 +728。表 0x3A22FEC 将 0–11 映射为 <code>[0,1,2,3,4,9,5,6,7,8,10,11]</code>，越界为 5。已试 256 种低字节和 2,560 组配置覆盖，跳过重新应用图形配置的副作用。</p>
+<p>0x9282908 将 64 字节表行转成 56 字节缓存行，0x9283C88 按名查询。合成单桶缓存中 ASCII 大小写不敏感，重复键取首行。<code>bNeedUpload=false</code> 仍能查值，保存另有开关。档位 0–4 分别取内部行 +52、+48、+44、+40、+36。缺行、负参考或不支持的档位不能按正常结果着色。实际例子的第 2 档预算为实验提供的 2 GiB。</p>
+<h3>5　非零特征进入后，专项数值在哪里被覆盖</h3>
+<p><a href="relay-predict.log">专项分支日志</a> 使用 HD 嵌套读取器 0x92632FC。两个朝向的 BasePassDrawCallNum 为 210 和 330，预填的 <code>ScenePerformanceGPU</code> 为 115、116，<code>ScenePerformanceRT</code> 为 215、216，另给 18 个原始计数交错安排高低值。读入后核实 +264、+268 的两个浮点数及所有特征。正序、反序分别送入两种色表。该设计隔离了读取器和配色器，不能推断移动端的嵌套读取也会保存两项专项值。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>实际执行</th>
+<th>可排除的误读</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>普通取值</td>
+<td>0x92EF290 调 0x925985C 得临时合并明细，普通 BasePass 在 0x92EF2B4 写 330。两个专项名在此例空白初始槽仍为 −1</td>
+<td>不能把临时明细当成模型的唯一输入</td>
+</tr>
+<tr>
+<td>预测调用</td>
+<td>0x92EF254 走 RT，0x92EF26C 走 GPU。两处调 0x92E95B8，给出 Dam_Iris、位置 +16 的原始 FAnalyseInfo 和本次档位。数组内仍是两个未合并的原始朝向</td>
+<td>已填的 115、116 或 215、216 没有直接成为像素</td>
+</tr>
+<tr>
+<td>覆写</td>
+<td>RT 选返回的 s1，GPU 选 s0。0x92EF274 直接写当前格。后来的位置可以覆盖已有专项值</td>
+<td>专项同格不能照搬普通指标的取大规则</td>
+</tr>
+<tr>
+<td>默认计算</td>
+<td>0x92E970C、0x92E9728 复制 GPU 权重容器。观察到该表 18 组三元组被复制，预测调用区间没有读取 RT 表、位置或明细区域。0x92E973C 读取 0x200BF138 的双零，初始化写入见 0x19627E44</td>
+<td>复制表格不说明进行了特征归一化或推理</td>
+</tr>
+</tbody>
+</table></div>
+<p>合计 <code>2 顺序 × 2 色表 × 2 专项 × 9 请求档 × 4 参考条件 = 288</code>。其中 208 组因缺行、负参考或档位超范围没有生成图。40 组正参考为 10，得到 0 和绿 <code>#00FF00FF</code>。另 40 组参考为 0，0/0 产生 NaN，命中兜底色，移动紫 <code>#9500DAFF</code>、HD 蓝 <code>#0000FFFF</code>。正参考的绿点不能说明负载很低，零参考的极端颜色也不能用来判定超标。</p>
+<p>两条入口 0x92E95B8 与 0x92E97EC 此前另有 760 组输入和权重对照。0x92E975C 关联日志 <code>GetScenePerformanceColorValues Failed Macro ORT_API_MANUAL_INIT Was Not Defined</code>。本版 29 项动态依赖里未见 ORT 直连，也未在可读前段找到对应模型名或接口标识。此证据限默认实现，无法排除不同构建、独立模块或外部分发。</p>
+<p><a href="DFM-weights.csv">18 项配置</a> 的 GPU X、Y 两列十进制合计为 1.000004、0.998，RT 为 1.0、0.9987，Z 均为零。列和接近 1 只能说明配置的数值特征。即使假设归一化后加权，输入尺度、权重列选择、视角聚合和输出变换仍不确定。默认结果不依赖输入，无法靠这些零值识别启用版公式。0x933B898 的单项比例 <code>V/R</code>、0x933B650 的单项超额 <code>(V−R)/R</code> 以及历史绿色面积目标也都无法证明有第三个综合评分。</p>
+<p>给定已知专项输出后的颜色仍可独立验证。0x92E9E24–0x92E9E9C 对命中区间的比例 q 算 <code>t=(q−lo)/(hi−q)</code>，以单精度融合乘加插值，向零截断留低字节。手工给移动 GPU 9、预算 10，得到 <code>#FEFF00FF</code>。这只测颜色，未把 9 当成模型预测。</p>
+<h3>6　颜色缓冲怎样成为 PNG 和图片任务</h3>
+<p>0x92EB568–0x92EB5F4 调 ImageWrapper。模块虚槽 +72 对应 0x198D5FB4。PNG 表 0x1E91E5E0 的 +8、+24、+104 分别是 0x198D510C、0x198D5C28、0x198D5528。输入为每像素四个字节，宽、高、格式参数 1、每通道 8 位。0x198D55F8–0x198D55FC 选择压缩级 1，0x198D56E8–0x198D5708 设置变换 128。输出按原行序把 BGRA 转为 RGBA，保留 alpha，不翻转 Y。接口参数 100 在两张测试图上分别替换为 0、10、50、99，八次均得到相同的对应文件字节。</p>
+<p>将内存、锁、正常返回的 setjmp 和写入对象做适配，外部压缩由本机 <code>1.3.1.zlib-ng</code> 提供，入参 <code>(1,8,15,8,1)</code>。主内存图及 13 张含单行、单列、非方形与随机 alpha 的控制图，共 1,108,552 个像素，CRC 与独立解码逐通道一致。另对只改 B 的低组图做指纹与逐通道比较。不同 zlib 实现可能改变压缩字节，未做真机文件字节一致性声明。见 <a href="relay-round.log">编码</a> 和 <a href="relay-decode.log">独立解码</a>。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>合成 PNG</th>
+<th style="text-align: right;">字节数</th>
+<th>SHA-256</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>高组</td>
+<td style="text-align: right;">40,068</td>
+<td><code>d4dbe9b8752fa6493e1f0de8cb693234c23a5eded2f2ed52ba76ae38a4062e5f</code></td>
+</tr>
+<tr>
+<td>低组</td>
+<td style="text-align: right;">40,068</td>
+<td><code>626f57ef4dc4b90e1f5539026781aaa78b72a5829f17fa8ee6bda30e3a5ef066</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>图片描述和性能明细是两种信息。</strong> 0x92EAB54–0x92EB488 生成本地文件名，0x92EB684–0x92EBC28 构造图片对象。分配 152 字节，其中前 16 字节为管理区。下表以实际数据指针为起点。取数缓存用地图键 Dam_Iris，图片命名另外给合成区域 Lab、版本标识 TEST 和标签 test-run，不能把两个名字用作同轮实机匹配依据。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>图片对象</th>
+<th>本次输入或输出</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>+0、+8、+40</td>
+<td>0、模拟 Saved 下的 ProfileImages 文件路径、test-run</td>
+<td>初始尝试计数、文件路径、标签</td>
+</tr>
+<tr>
+<td>+56</td>
+<td><code>Profile_2_Lab/Memory/Lab-TEST-20261229012345-MemoryQuality_2.png</code></td>
+<td>0x1033C330 按路径拼接的文件别名，保留斜线</td>
+</tr>
+<tr>
+<td>+88、+104</td>
+<td><code>20261229012345</code>、Android</td>
+<td>version 是时间串，文件名中的 TEST 才是本次提供的版本标识</td>
+</tr>
+<tr>
+<td>+120、+128</td>
+<td>数组和数量，每项 64 字节</td>
+<td>这里每张图追加一项。worldname 为 Profile_2_Lab，camera 为 Memory，pic_name 为文件名。第四个字符串槽未进入该模板</td>
+</tr>
+</tbody>
+</table></div>
+<p>策略对象 0x1F0180A0 经 0x1BCFDAF0 指向 0x9068DD8。按原模板提取 <a href="relay-image-fields.json">合成业务字段</a>，核过 20 份单图、0/1/2/4/8 项数组顺序、6 个时间点，含闰日与跨年。仅保留非敏感字段，未还原整个外层服务协议。</p>
+<p>0x92EBC68 走 0x9067960 的图片任务路径。0x9067A30 调 0x10B2DF0C，从内存文件接口读回上述高组 PNG。任务 +16 取别名，+32 为字节数组，+40 是长度，+80 是标签，+104 关联回调。文件打开成功时，队列和开始处理副本的 40,068 个字节均与原图一致。关闭接口模拟返回假也观察到相同长度，打开失败则长度为零，仍到了队列。这个结果只能证明任务构造与排队行为。<a href="relay-payload.log">图片任务日志</a></p>
+<h3>7　为什么状态 13 不能作为送达凭证</h3>
+<p><strong>先等本地延时，再等两个文件队列。</strong> 进入状态 7 后，0x92DB61C–0x92DB63C 将 +16 写为 2000.0。类型 3、4 转 10 时把它改为 −1。状态 10 的 0x92DBC9C 每次减 1.0，结果小于 0 才首次查询。类型 0、1、2 在第 2,001 次有效更新问，类型 3、4 在第 1 次问。这里没有用帧间秒数作扣减。</p>
+<p>0x92DBCB8 到达 UploadToolsModule。0x13593324 创建的 80 字节对象使用表 0x1BBC9B88，+0 为 0x11F81978，+8 为 0x8A806D8。后者只返回 <code>主队列长度(+32) + 暂存队列长度(+48)</code>。主数组 +24，暂存数组 +40，每项 280 字节。+72 为忙标志。空闲时入主队列并在 0x11F81F10 开始处理首项。忙时新文件暂存。完成处理 0x11F80F78 移除首项，0x11F81218 清忙，0x11F81448 合并暂存，0x11F8122C 处理下一项。通用文件路径用三个合成任务实测计数 <code>1 → 2 → 3 → 2 → 1 → 0</code>。这一对照通过 0x93A0940 入队，图片路径另按上节验证。<a href="relay-queue.log">文件队列</a></p>
+<p><strong>元数据有独立回调。</strong> 0x11F808A8 要求传入文件请求非空并与当前请求匹配。0x11F80918–0x11F80924 的文件布尔值取完成标志低位与响应对象存在性。响应码另取。0x11F81058–0x11F81078 在附加文件清理条件中检查 2xx，0x11F814E0–0x11F814EC 给图片回调只传该布尔低位。合成实验把完成标志设真并提供状态码 500 的对象时，也进入了元数据分支。这不能推断传输层在真实 500 时会给出相同标志，更不能据此宣布服务端成功。</p>
+<ul>
+<li>文件回调经 0x906DAD0 到 0x906D8E4。成功位为真且图片对象存在才进入元数据阶段。0x9067CA0 读取旧计数、加一后回写，旧计数小于 5 才继续。初始深度 0，传给回调的深度为 1、2、3。0x906DD18 对失败且当前深度不超过 2 的情况再试。初始计数为零、单链、次次失败且均有回调时，最多构造三次，含首次。</li>
+<li>测试覆盖 896 组匹配请求与一组不匹配请求。模拟异步等待关闭、元数据结果延后。文件计数清零，先发 <code>OnProfileState(−1)</code>，再发世界完成委托，二者当时读到的内部状态都为 10，随后才写 13。之后再送失败的元数据回调，仍能观察到后续尝试。状态 13 在 0–12 分发表之外。<a href="relay-feedback.log">异步顺序与失败对照</a></li>
+<li>模块、对象、虚拟响应、存储空间和完成标志由实验适配，传输与真实请求创建均跳过。可确认上述顺序能发生。未证明真机总是这个顺序、真实重试数或平台入库结果。</li>
+</ul>
+<h3>8　扩展指标为什么有报告值却可能没有颜色</h3>
+<p><code>GetGPUStatsNames</code> 的 0x9258870 在名称数组非空时可直接返回。为空时经 0x11310DD4 取配置目录，0x9258940 与 0x9258948 分两段拼出 <code>GPUMetrics.json</code>，0x9258A40 处拿到完整路径。提供合成项目前缀，复现了 <code>SandboxGame/Config/GPUMetrics.json</code>。只运行到文件读取前，随后采用合成 JSON 取值接口。没有取得本次真实文件。</p>
+<ul>
+<li><code>StatsNames</code> 的条目读取 <code>Name</code>。0x9258D10 检查 <code>Ignore</code>，真时跳过，本次缺省或假时追加，允许重复。输入 A、忽略 B、保留 C、再加 A，得到 A、C、A。</li>
+<li><code>AddStatsNames</code> 的 <code>Name</code> 作分组键。0x92590EC 调 0x10FA5C4C，按英文逗号拆 <code>AddNames</code>，删除空段，保留前导空格及重复项。只有空段时没有新增组。0x92592F8–0x9259390 在匹配组末尾追加。实验的 G 对应 P,P，g 对应 Q，合成为 G 下 P、P、Q。容器扩容及新键插入由适配器提供。没有证明这些名字会触发预测或决定 18 项特征。</li>
+<li>另一个入口 <code>StatGroups</code> 在 0x9262E08 产生六条带 <code>-nodisplay</code> 的 stat 字符串，涉及 SceneRendering、InitViews、physics、Engine、Memory、Foliage。0x92EE440 取得列表。这里只生成并核对原串，没有向任何程序执行指令，不能由此指认渲染回填者。</li>
+</ul>
+<p><strong>三张扩展表具有不同的可见性。</strong> 给两条视角各放三个互异的合成键，默认不接管任何可选分发。0x92559C8 先查 +392，再查 +472。0x926C77C 和 0x926C8EC 平铺首视角这两张表。0x925B254 默认构造的合并目标没有这三个键。0x925AA0C 和 0x925ABD0 枚举的是目标中已有的键，不会自动把所有源键并入。对照实验另外预置目标键，分别观察三条路径。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>容器及实验读数</th>
+<th>直接按名读取</th>
+<th>平铺写出</th>
+<th>默认热图</th>
+<th>仅在对照中预置合并目标</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>+392 AdditionalMetrics，21、22</td>
+<td>21、22</td>
+<td>21</td>
+<td>−1，透明</td>
+<td>初值 0 变为 22</td>
+</tr>
+<tr>
+<td>+472 AdditionalMetricsFloat，3.75、4.75</td>
+<td>3.75、4.75</td>
+<td>3.75</td>
+<td>−1，透明</td>
+<td>初值 0 变为 4.75</td>
+</tr>
+<tr>
+<td>+552 GPUSMetricsFloat，9.5、10.5</td>
+<td>两次均 −1</td>
+<td>未写出</td>
+<td>−1，透明</td>
+<td>初值 2.5 保留，按名仍得 −1</td>
+</tr>
+</tbody>
+</table></div>
+<p>合成预算 10，结果为非空的 64 × 64 图像缓冲，中心值 −1、<code>#00000000</code>。首视角写出 148 个数字键，包含原 146 个及两个扩展键。这里没有把人工预置当作实际生效路径。详见 <a href="relay-extra.log">统计名与扩展键对照</a>。</p>
+<p><strong>合并 JSON 的语义也可进一步区分。</strong> <code>FAnalyseDataOutput::MergeJsonObjects</code> 在 0x9271578 读取源与目标指针，缺任一则返回。0x927173C 按值类型分支，跳过 None，JSON null 单独写入，字符串、数字、布尔分路处理。数组在 0x92717C4 整体传给设置接口，子对象则先新建、0x92718A0 递归、0x92718B0 再交给父对象。合成 <code>DetailInfos</code> 数组 [9,5,4] 一次传入，保留顺序。测试包括两层子对象、空对象、反序和空指针。没有观察到在此函数中按字段取最大值。目标键冲突行为、最终落盘调用和平台合并方式仍待验证。见 <a href="relay-merge.log">递归与数组分支</a>。</p>
+<h3>9　独立复验与仍需的原件</h3>
+<p>在 复算包根目录（见 <code>README.md</code>）用 Python 3.10 或以上、NumPy 和 Pillow 执行 <code>python -B -X utf8 dfm_relay.py</code>。它会复算两个内存案例、只改 B 的两张图、差异掩码、144 项视角对照表、图片业务字段和回调示例。<code>python -B -X utf8 -m unittest test_pixel test_p0 test_relay -v</code> 运行 32 项回归。复算不需要客户端文件。原生指令对照依赖本机同版文件和索引。原始脚本留在项目本地研究目录，包内附观测日志。</p>
+<p>对现有同版二进制索引、SDK、配置、可读资产引用、历史报告、相关本地导出目录、历史分享与另一版本可读资料做了交叉检查。未找到完整同轮原件、启用版模型或非零写入记录。历史分享可以说明系统用途和历史目标，不能替代原始读数。</p>
+<p>验收时必须把构建号、任务标签、地图和区域、有效档位、原始位姿及帧号对齐。状态 5 要看到哪个执行者首次写入 +24、+196，何时改变状态及游标。预测要看到实际启用路径的特征顺序、缩放、视角聚合和非零输出。图像要有同轮表行、所有明细、有效范围、PNG、最终报告和回执，再比较数值与配色。当前缺口仍在这三处，完整客户端原理尚不能判定为已还原。</p>
+<h2 id="stopproof">状态 5 主动停止也能出图，如何辨认真正跑完的样本<a class="back" href="#top">返回顶部</a></h2>
+<p><strong>同一批内存读数，状态 5 被外部停止和从状态 6 收尾，生成了相同的图。</strong> 即使游标为 4、位姿总数为 12，最后一条视角的 BasePassDrawCallNum 和 GPUTime 均为零，仍能算出 1024 × 1024 的 Memory 图。另一次关掉图片开关，仍观察到 <code>Automation [OpenWorld.Profile] Finished -- Success!</code> 的日志调用。单凭这两种产物都不能认定采样完整。</p>
+<p>本篇针对国服 Android 1.201.37119.49，Build ID <code>8cbb29a1d7283485daf2afc5f257fefb76e96b13</code>。分段执行本地同版 ARM64 指令。使用合成位姿、时钟、配置、缓存表和系统文本，关闭可选分发。命令与日志只采集参数，析构与释放只记调用，图片从颜色缓冲另交编码段，使用本机 zlib。未启动游戏、发送请求或写入游戏目录。状态 6 从已置入的状态开始，未假定它能从 5 自然到达。</p>
+<h3>1　同一分析器从状态 4 走到出图</h3>
+<p>前四个位置已准备好，其中两个空位置只限定投影范围。第五个位置保留坐标 (104,100)，清掉它的视角。使用<a href="relay-collision.json">同批高组</a>中前三条已有内存样本，第四条由状态 4 的 OnTick 驱动采集。配置使用类型 0，区域 Lab，缓存键 Dam_Iris，第 2 档 Memory 预算 2 GiB，两个图片开关均为真。位姿总数 12 和游标 4 是用来检验提前收尾的合成条件。</p>
+<ol>
+<li>0x92DBDF4 调用 ProfileSample，0x92E6E08 调用 CollectGameThreadProfileData。末条 VmRSS 为 2,621,440 kB，左移 10 位得到 2,684,354,560 字节。0x92DDD08 追加视角。0x92E6E18 置计数为 2，0x92E6E1C 发起转 5，0x92DC4B0 写状态。</li>
+<li>在同一分析器分别等 0、2、3 次 OnTick。0x92DBBB8 递减后计数分别为 2、0、−1。进入停止路径前每次都仍是 5，游标保持 4，四条视角内容没有变化。每个实验独立初始化，最后一条在本次状态 4 内产生。</li>
+<li>给命令槽提供 −1，0x924664C 调用 OnStopAutoAnaly。0x92DB1B4 的配置查询返回非空时，0x92DB0D8 调用 OnEndProfile。0x92DB2A4 调用 SaveProfileData，0x92DD4DC 调用 SaveProfileImage。到达 0x92EAA94 计算颜色和 0x92EAB54 开始准备命名时，状态仍为 5。没有经过状态 6，也未观察到本次收尾对明细的渲染回填。</li>
+<li>最后一个区域在 0x92DB548 选择 7，经 0x92DB618 转换。随后停止路径调用析构和释放，0x9246668 清掉持有者 +2968，0x924666C 清命令槽。若还有另一区域，实验记录到切区域命令及状态 0，调用方仍清掉持有指针。实验只记录命令，不模拟其他任务因它而启动。</li>
+</ol>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>入口</th>
+<th>计数或等待</th>
+<th>保存时状态</th>
+<th>最后观察到的状态与指针</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>5 普通更新</td>
+<td>从 2 经 0 到 −1</td>
+<td>未进入保存</td>
+<td>状态 5，指针保留</td>
+</tr>
+<tr>
+<td>5 外部停止，配置为空</td>
+<td>2、0、−4</td>
+<td>未调用 OnEndProfile</td>
+<td>释放前仍为 5，指针清空</td>
+</tr>
+<tr>
+<td>5 外部停止，配置有效，末区域</td>
+<td>进入 5 后再等 0、2、3 次</td>
+<td>5</td>
+<td>释放前为 7，指针清空</td>
+</tr>
+<tr>
+<td>6 正常收尾入口，末区域</td>
+<td>已提供相同记录</td>
+<td>6</td>
+<td>7，调用 PrintStatValues，指针保留</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>像素复算。</strong> 左点 (200,200) 仍取 2,415,919,104 字节，比例 1.125，红色 <code>#FF0000FF</code>。右点 (208,200) 正是最后一条样本，比例 1.25，紫色 <code>#9500DAFF</code>。全图有 2 个直接格和 2,007 个补格。三次连续对照和另四次固定记录对照，各自的 1,048,576 个着色前数值与颜色均与高组一致。单独编码后的 PNG 都与<a href="Memory-native-lab.png">对照图</a>逐字节相同，长度 40,068。原生日志见<a href="stop-verify.log">同一对象连续对照</a>和<a href="stop-run.log">收尾入口对照</a>。没有截获实机写盘的文件。</p>
+<h3>2　为什么成功日志不能代表跑完</h3>
+<p><a href="DFM-stop-comparison.csv">分支对照表</a>中 tick 为状态 5 的一次有效更新，last 为状态 6 的一次有效更新，stop 为状态 5 下的外部停止。固定首区域，设置一个或两个区域。未执行类型 1 和 4 的专用保存体，分别记为 pso 和 pix。image 只表示进入 SaveProfileImage。表中游标、计数和状态在释放调用被记录的实验环境读取，实机释放后不能再使用对象。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>实验</th>
+<th>控制量</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>720 组计数对照</td>
+<td>3 个入口 × 5 类型 × 分析器开关 × 行开关 × 配置返回 × 区域数 × 3 个计数</td>
+<td>每个入口 240 组。tick 有 0 组进入图片保存，last 有 36 组，stop 有 18 组</td>
+</tr>
+<tr>
+<td>1,440 组日志对照</td>
+<td>前六项相同，改为固定计数 −4，日志门限字节依次为 0、3、4、5、6、7</td>
+<td>120 组出现成功日志函数调用，其中 102 组未进入 SaveProfileImage。均发生在状态 7，并且早于任何状态 10 查询</td>
+</tr>
+</tbody>
+</table></div>
+<p>这里的次数来自刻意枚举，不能估算线上比例。0x92DD4B0 和 0x92DD4BC 分别检查表行 bNeedUpload 和分析器 bDWorldUpload。类型 0、2、3 走普通保存。以 stop 为例，3 个类型 × 2 个区域条件 × 3 个计数，且配置与两个开关均须有效，得到 18。last 直接进入 OnEndProfile，在适配世界及缓存返回有效的条件下，进入该入口不需要停止函数的配置判定，故为 36。</p>
+<p>0x92DB628–0x92DB62C 确认状态为 7 后，0x92DB63C 写入 2000.0，日志门限字节至少为 6 时 0x92DB668 调用日志函数。<strong>有成功日志、无图的具体反例</strong>为类型 0、分析器开关关闭、行开关打开、配置非空、末区域、日志级别 6。在游标 4 调用停止，经历 end、save、转 7、成功日志、析构和释放，未进入 image。<a href="stop-success.log">日志对照</a>记录了原串与当时的状态。此后是否轮询文件队列、元数据是否已返回，还要分别验证。相关顺序见<a href="Perf-Heatmap-Relay-20261229.md">同批复算专题</a>第 7 节。</p>
+<h3>3　入口参数与图片开关</h3>
+<p>0x92EF878–0x92EF884 先检查世界和参数个数。以下测试提供非空世界和至少一项参数。0x92F01AC、0x92F0204 调用的解析函数为 0x10D716B0。调用方将命中位分别累积到栈 +28 和 +24，另读 ProfileType= 的整数。分段实验保留原字符串匹配，十进制转换、分配器、表空间与世界由实验提供，只执行构造器前段。命令字符串在模拟接收端截留，再把对应数值独立交给 0x9246570。两段间没有执行真实控制台或假定其调度时机。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>CaptureGpuMetrics 匹配情况</th>
+<th>ProfileType 的输入</th>
+<th>此段发出的 ProfileState 值</th>
+<th>分析器类型及状态 4 去向</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>未命中</td>
+<td>本次测试中的任一值</td>
+<td>1</td>
+<td>类型 0，进 5</td>
+</tr>
+<tr>
+<td>命中</td>
+<td>3</td>
+<td>3</td>
+<td>类型 2，进 8，匹配回执后进 5</td>
+</tr>
+<tr>
+<td>命中</td>
+<td>4</td>
+<td>4</td>
+<td>类型 3，进 5</td>
+</tr>
+<tr>
+<td>命中</td>
+<td>5</td>
+<td>5</td>
+<td>类型 4，进 9</td>
+</tr>
+<tr>
+<td>命中</td>
+<td>未提供、−1、0、1、2、6</td>
+<td>未观察到该命令</td>
+<td>无法由本段推出新任务启动</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>0x92F07F4–0x92F081C、0x92F0CC8–0x92F0D40 选择命令。0x9246618 减一，0x92D9E34 写分析器 +184。这里没有观察到发出命令值 2。其他调用方仍可能选类型 1。</li>
+<li>DWorldUpload 单独控制图片开关。0x92F0950–0x92F0980 把低位保存到委托 +8，0x92F0A30 追加委托。OnBeginAutoAnaly 在 0x92D9EC4 广播，0x92DA080 调用虚槽 +88，0x930C304–0x930C30C 写回分析器首字节。两个有效委托同时保留的四组人工对照中，后加的先执行，先加的最后写。没有证据证明两次实际任务之间仍保留旧委托。</li>
+<li><a href="stop-start.log">324 组参数组合和 8 组类型对照</a>包含容易误读的输入。在该解析器中，<code>DWorldUpload=0</code>、<code>DWorldUpload=false</code>、<code>CaptureGpuMetrics=0</code> 都会命中相应名称。小写也命中，前面紧接字母 x 的对照没有命中。捕获位参与选择命令，不能单凭名称认定 GPU 模型已启用。</li>
+</ul>
+<h3>4　怎样匹配同轮原件</h3>
+<p>0x92DD120 的模板为 <code>MapAnalyse_%s_%d-%d-%02d-%02d-%02d.json</code>，0x92DD148 传区域、档位、年、月、日、小时。0x92DD288 移动路径，0x92DD53C 进入字符串清理。本例类型 0、3 的候选名只到小时。类型 2 在这里仅得到目录。<strong>这里只证明构造过路径，尚未证明创建 JSON 文件、同名覆盖或报告根结构。</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>提供给客户端时间计算的合成时刻</th>
+<th>构造出的候选文件名</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2026-12-29 01:00:00</td>
+<td><code>MapAnalyse_Lab_2-2026-12-29-01.json</code></td>
+</tr>
+<tr>
+<td>2026-12-29 01:59:59</td>
+<td><code>MapAnalyse_Lab_2-2026-12-29-01.json</code></td>
+</tr>
+<tr>
+<td>2026-12-29 02:00:00</td>
+<td><code>MapAnalyse_Lab_2-2026-12-29-02.json</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>7 组日历测试含闰日、跨年和整点。与图片业务字段中精确到秒的 version 对照，使用小时、区域和档位无法排除同小时多次任务。匹配时应再核对任务标签、版本、有效预算、区域、坐标范围、按帧排列的多视角原始数据、图片字节及回执。需要区分采样正常完成、主动停止、图片入队和元数据返回四个事件。</p>
+<p><a href="stop-refs.log">定向引用</a>显示 0x928E190–0x928E1AC 注册 Openworld.ProfileState。命令槽 0x1F6A7AE8 的可见直接写包括启动失败时的 0x9246640 和清零的 0x924666C。仅检索了部分相对寻址形式，未找到普通状态 5 写 −1 的直接证据。此处外部停止值由实验给出。常规采样的首个非零渲染写入者与下一点推进条件、启用版预测和同轮真实记录仍待核实。</p>
+<p>按名称复查 10 个 DFM 相关目录及桌面、下载、文档目录，未找到匹配的真实导出。另查了研究目录及个人目录下关联归档中的 203 份 ZIP 类文件共 118,661 个条目，以及套件 TAR 的 28,792 个条目。只看文件名和归档目录，不覆盖改名、嵌套包或未展开的资产。更大范围的跨盘搜索返回读取错误，无法断言全盘没有原件。</p>
+<h3>5　复验</h3>
+<p>在离线包根目录运行 <code>python -B -X utf8 dfm_stop.py</code>。脚本按条件独立计算每行期望结果，校验两组矩阵的完整性和调用顺序，再读取合成原始文本、PNG 及三组连续观测记录。运行 <code>python -B -X utf8 -m unittest test_pixel test_p0 test_relay test_stop -v</code> 可执行全部 38 项回归。原版指令实验在本机研究目录，包中保留日志、表格和独立复算器。</p>
+<h2 id="validity">为什么尚未采样的位置也能变绿<a class="back" href="#top">返回顶部</a></h2>
+<p><strong>同一个像素，没建位置时是红色，刚建位置时是绿色，填入 2.5 GiB 后是紫色。</strong> 国服 Android 1.201.37119.49，离线分段执行，类型 0、移动色表、第 2 档合成预算 2 GiB。复用<a href="relay-collision.json">两组 Memory 输入</a>的高组，左点 (200,200) 已有 2.25 GiB，右点 (208,200) 随实验变化。两端边界点保持整图 1024 × 1024。启用图片开关并提供有效配置。下表记录右点中心颜色和整图格数。</p>
+<section class="vplay" aria-label="右点采样进度">
+<style>
+.vplay{margin:1.4rem 0;padding:20px;background:#f2f6fb;color:#1b3043;border:1px solid #d1dce7;border-radius:15px}
+.vplay .voptions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 16px}
+.vplay button{padding:7px 11px;line-height:1.5;color:#20364a;background:white;border:1px solid #acc2d6;border-radius:8px;cursor:pointer;font-size:14px}
+.vplay button[aria-pressed=true]{background:#164961;color:white;border-color:#164961}
+.vplay .vgrid{display:grid;grid-template-columns:minmax(240px,1fr) 1fr;gap:24px;align-items:center}
+.vplay canvas{width:100%;height:auto;display:block;border-radius:6px;image-rendering:pixelated;background:repeating-conic-gradient(#dee6ef 0 25%,#ffffff 0 50%) 0/16px 16px}
+.vplay .vtxt{font-size:15px;line-height:1.65}.vplay .vtxt b{display:block;font-size:19px;margin:0 0 5px}
+.vplay small{display:block;margin-top:6px;font-size:13px;line-height:1.6}
+@media(max-width:720px){.vplay .vgrid{grid-template-columns:1fr;gap:14px}.vplay{padding:12px}}
+</style>
+<strong>切换右点的采样进度，观察左侧红区如何变化</strong>
+<div class="voptions"><button type="button">尚未建点</button><button type="button">位置已建 · 无明细</button><button type="button">写入 0</button><button type="button">写入 2.5 GiB</button></div>
+<div class="vgrid"><div><canvas width="57" height="49" aria-label="坐标 176 到 232，纵坐标 176 到 224 的局部像素"></canvas><small>左点 (200,200)　右点 (208,200)　格纹表示透明</small></div><div class="vtxt" aria-live="polite"></div></div>
+<script>
+(()=>{
+ const root=document.currentScript.parentElement,canvas=root.querySelector('canvas'),ctx=canvas.getContext('2d'),opts=Array.from(root.querySelectorAll('button')),txt=root.querySelector('.vtxt');
+ const descriptions=['距离左点 8 格，仍在补洞半径内。右点中心由左侧的 2.25 GiB 补成红色。','没有任何视角读数。位置已经存在，聚合得到零，右点成为绿色源。','手工提供一条零读数。整张 PNG 与无明细时完全相同。','右点 2.5 GiB 高于左点 2.25 GiB。离两点同样近的格子现在跟随右点。'];
+ function paint(k){
+ let count=[0,0,0];const colors=['#00ff00','#ff0000','#9500da'];
+ ctx.clearRect(0,0,57,49);
+ for(let y=176;y<=224;y++)for(let x=176;x<=232;x++){
+ const left=Math.max(Math.abs(x-200),Math.abs(y-200)),right=k?Math.max(Math.abs(x-208),Math.abs(y-200)):Infinity;
+ if(Math.min(left,right)>20)continue;
+ let label=left<right?1:(k===3?2:(right<left?0:1));
+ count[label]++;ctx.fillStyle=colors[label];ctx.fillRect(x-176,y-176,1,1);
+ }
+ opts.forEach((v,i)=>v.setAttribute('aria-pressed',i===k?'true':'false'));
+ txt.innerHTML='<b>右点中心 · '+['红色','绿色','绿色','紫色'][k]+'</b>'+descriptions[k]+'<br><br>绿格 '+count[0]+'　红格 '+count[1]+'　紫格 '+count[2]+'<small>合成 Memory 图局部放大。预算 2 GiB，补洞半径 20 格。</small>';
+ }
+ opts.forEach((v,i)=>v.addEventListener('click',()=>paint(i)));paint(1);
+})();
+</script></section>
+
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>主动停止时的条件</th>
+<th>(208,200) 的值</th>
+<th>颜色</th>
+<th style="text-align: right;">绿格</th>
+<th style="text-align: right;">红格</th>
+<th style="text-align: right;">紫格</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>状态 1，右点尚未建立</td>
+<td>左侧补入 2.25 GiB</td>
+<td>红</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1,681</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>状态 1 更新至 2，右点有位置，明细 0 条</td>
+<td>0</td>
+<td>绿</td>
+<td style="text-align: right;">712</td>
+<td style="text-align: right;">1,297</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>预置状态 5，右点 1 条明细，手工写 0</td>
+<td>0</td>
+<td>绿</td>
+<td style="text-align: right;">712</td>
+<td style="text-align: right;">1,297</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>预置状态 5，右点 1 条明细，读数 2.5 GiB</td>
+<td>2.5 GiB</td>
+<td>紫</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">712</td>
+<td style="text-align: right;">1,297</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>差异发生在视角聚合时。</strong> 先预置前四条位置与 12 个合成位姿槽，游标为 4。0x92DB73C 的一次更新进入 0x92E5854，0x92E59E0 先转 2，接着建位置，0x92E5C80 置位置标志。观察到位置数 4 → 5，末条明细指针与条数都为 0，游标仍为 4。此时外部主动停止，0x92DB0D8 调用 OnEndProfile 后进入出图。未执行从任务起点开始的连续跑图，未连接服务。</p>
+<ol>
+<li>右点未建立时，左点距离 8，在 20 格半径内，所以右点由左点补红。</li>
+<li>位置已建而明细为空时，0x9259984–0x9259A20 的固定视角聚合给出零，0x92EF2B4 允许它成为原始格。离右点更近且距它不超过 20 的 712 格变绿，含 1 个直接格和 711 个补格。同距时左点较大，故 (204,200) 仍红。绿格中有 384 格原先为红，328 格原先透明。</li>
+<li>手工给一条 Memory=0 得到完全相同的标量、RGBA 及重编码 PNG。无明细时 0x9268A4C 的平铺接口没有固定数字键。故核对原始视角条数能区分两种输入。最终磁盘报告是否保留空位置仍待证实。</li>
+<li>每个固定视角指标单独用 64 × 64 缓冲、中心单点、正预算 10 复查。移动和 HD 各 84 项，每张均为 1,681 个绿色零值格，其余 2,415 格透明。此处排除位置指标、扩展键及两项专项预测。空数组与一条已有明细中某个字段未写是两种情况。</li>
+</ol>
+<p><a href="validity.log">同版分段执行记录</a>含 1 → 2 的独立对照。另以预置状态 2、3、4 做空明细停止试验，各自 PNG 都与预置状态 5 的显式零一致。用了合成配置、前置样本、文件接口、停止命令及本机 zlib。这个结果只说明该分支能够这样出图，无法推算真实任务出现频率。</p>
+<h3>为什么要查采样点布局和绿色率分母</h3>
+<p><strong>七个直接格始终是六绿一黄。</strong> 固定边界 (0,0)、(512,512)，七个内部点的 y 都为 100，前六个 VmRSS 为 1,500,000 kB，末个为 1,900,000 kB。使用同一 2 GiB 移动预算。独立复算器和逐格最近原始点计算互校。只变 x，遍历顺序与读数不变。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>七个点的 x 坐标</th>
+<th style="text-align: right;">直接格绿色率</th>
+<th style="text-align: right;">补洞后绿格 / 非透明格</th>
+<th style="text-align: right;">按非透明格的绿色率</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>100, 150, 200, 250, 300, 350, 400</td>
+<td style="text-align: right;">85.71%</td>
+<td style="text-align: right;">10,086 / 11,767</td>
+<td style="text-align: right;">85.71%</td>
+</tr>
+<tr>
+<td>100, 101, 102, 103, 104, 105, 400</td>
+<td style="text-align: right;">85.71%</td>
+<td style="text-align: right;">2,091 / 3,772</td>
+<td style="text-align: right;">55.43%</td>
+</tr>
+<tr>
+<td>100, 150, 200, 250, 300, 350, 351</td>
+<td style="text-align: right;">85.71%</td>
+<td style="text-align: right;">8,886 / 10,168</td>
+<td style="text-align: right;">87.39%</td>
+</tr>
+</tbody>
+</table></div>
+<p>六个绿点靠拢时，其 41 × 41 覆盖区互相重叠，合并后只有 51 × 41 格。黄点单独保留 41 × 41 格。因此相同的采样读数可能跨过历史 85% 目标。这里的非透明格分母是用于检验敏感性的假设。历史资料未说明是否计补格、按什么区域裁切、怎样定义红色热点。</p>
+<h3>用读数和 PNG 可以把预算缩小到多大范围</h3>
+<p><strong>即使知道全部视角，两张图也不能唯一确定预算。</strong> 固定原始读数、几何、档位与移动色带，假设两图共用正的单精度预算 R。高组左侧 2.25 GiB 为红，低组左侧 1.75 GiB 为黄，右侧 2.5 GiB 都为紫。按实数近似，红色要求 1 ≤ 2.25/R &lt; 1.2，黄色要求 0.8 ≤ 1.75/R &lt; 1，紫色要求 2.5/R ≥ 1.2。交集约为 (1.875, 2.08333] GiB。</p>
+<p>在单精度值上二分查找色带边界，<strong>2,013,266,048 至 2,236,962,048 字节</strong>（含两端）之间有 1,398,101 个可表示的正单精度值满足颜色约束。此处未给预算表另加整数步长。两个端点都与<a href="Memory-native-lab.png">高组 PNG</a>和<a href="Memory-second-low.png">低组 PNG</a>逐像素一致。往下再走一个浮点数，高组有 712 格变化。往上再走一个，两图各有 1,297 格变化。该区间可以筛除不相符的候选行。仍需实际生效的表行才能确认预算。</p>
+<h3>下一步优先查哪条链</h3>
+<ol>
+<li><strong>渲染写入和正常换点分开取证。</strong> 对齐同一位置、朝向、帧号和明细实例，追 BasePassDrawCallNum、GPUTime 和 PointLightNum。前两者构造时清零，后者保留原存储。核对第一次有效写入和游标推进发生的顺序，再判断二者有无因果关系。主动停止和外层计时都无法代替这一步。</li>
+<li><strong>追位姿生成和数据去向。</strong> 从 ProfilePrepareData 生成的 SampleTransforms 追踪朝向排列、区域边界、同 XY 不同高度、位姿截断及首次明细追加。对照 AnalyseOutputs、AnalyseOutputsHD 和单独的明细指针数组。字段表只证明这些容器存在，仍需找出实际使用者。</li>
+<li><strong>按数据来源拆指标。</strong> <a href="DFM-metrics.csv">指标表</a>与<a href="DFM-weights.csv">预测权重表</a>按名称、偏移与读出位置交叉核对。未证有效写入的 72 个视角项中，37 个构造时清零，35 个保留原存储。18 个权重项全部在这 72 个中，其中 8 个清零，10 个保留原存储。另有 20 个位置项待查，包括植被与实例 8、破坏物 4、纹理大小 2、灯光内存 1、PRT 5。52 项有写入依据，其中 9 项默认只复制零，仍需分别核实上游筛选、单位和资源去重。</li>
+<li><strong>对照真实任务。</strong> 模型要见到启用时的输入、特征变换和非零输出。原始多视角、有效表行、PNG、报告与回执需同轮关联。仅凭绿色、成功日志或小时级文件名无法验收。</li>
+</ol>
+<p>下载离线包后在解压目录执行 <code>python -B -X utf8 dfm_validity.py</code>。该脚本用已附样本和日志独立复算四组图、三组布局与预算区间，不依赖游戏。本机指令实验与独立复算器分开，离线包不含客户端程序。</p><p><a href="Perf-Heatmap-Validity-20261229.md">专题原文</a> · <a href="dfm_validity.py">独立复算</a></p>
+<h2 id="route">采样顺序、渲染统计与 HD 数据来源<a class="back" href="#top">返回顶部</a></h2>
+<p><strong>这版能从区域配置复算首个采样位置，也能从流送资源记录复算两项需求池的热力图。在本次离线测试中，给主视角填入非零统计后，状态 5 仍未自行换点。</strong> 在普通出图和专项预测实验中，移动和 HD 都从 <code>AnalyseOutputs</code> 取位置和视角。HD 会影响采样、部分位置统计、首次选表和配色。在本次调用范围内，切换 HD 没有引入另一套渲染统计或预测实现。</p>
+<p>范围为国服 Android 1.201.37119.49，Build ID <code>8cbb29a1d7283485daf2afc5f257fefb76e96b13</code>。地址是该版 <code>libUE4.fix.so</code> 的静态虚拟地址。离线执行原始 ARM64 分支，配置、世界、时钟、资源快照和预算使用合成输入。文件、分配、锁、关卡、名称和数据表对象等外部接口由实验提供。可选分发关闭。HD 指该 Android 镜像内的平台位，并未执行 PC 客户端。</p>
+<section class="routes" aria-label="采样和预算演算">
+<style>
+.routes{background:white;border:1px solid #cad8df;border-radius:16px;overflow:hidden;margin:22px 0}
+.routes .rgrid{display:grid;grid-template-columns:1.2fr 1fr;gap:28px;padding:22px}
+.routes h3{margin:0 0 12px;font-size:20px}.routes p{margin:8px 0 0;font-size:14px}
+.routes .opts{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}.routes button{border-radius:8px;font-size:14px;padding:6px 10px}
+.routes button[aria-pressed="true"]{background:#0d615c;color:white;border-color:#0d615c}
+.routes .nums{display:flex;justify-content:space-between;font-size:13px;color:#3e5667;border-top:1px solid #dedfe3;padding-top:10px}
+.routes .nums b{display:block;font:600 24px/1.3 Consolas,monospace;color:#062b3c}
+.routes .dots{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:12px 0 6px}
+.routes .pt{background:#f1f4f7;border-radius:6px;padding:7px 5px;text-align:center;font-size:12px}
+.routes .bar{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin-top:4px}
+.routes .bar em{height:12px;background:#d8dfe4;border-radius:3px}.routes .bar em.hit{background:#007d79}
+.routes .sw{background:#142f41;color:#f5f8fc;padding:14px;border-radius:10px;margin:8px 0;font-size:14px}
+.routes .sw b{font:600 20px/1.5 Consolas,monospace}.routes .sw i{display:inline-block;width:17px;height:17px;vertical-align:middle;margin-right:8px;outline:1px solid #cde0ec;border-radius:4px}
+.routes .rfoot{background:#e8f2f4;color:#21485a;padding:12px 22px;font-size:14px}
+@media(max-width:780px){.routes .rgrid{grid-template-columns:1fr;padding:14px;gap:19px}.routes .rfoot{padding:12px 14px}.routes .dots{gap:4px}}
+</style>
+<div class="rgrid"><div>
+<h3>哪些朝向留下了</h3>
+<div class="opts" data-mode="sampling"><button>移动</button><button>HD</button><button>DisableOCQuery</button></div>
+<div class="opts" data-mode="step"><button>步长 1</button><button>步长 2</button><button>步长 4</button><button>步长 7</button></div>
+<div class="nums" aria-live="polite"></div>
+<div class="dots"></div>
+<p>每列为 East 的一个位置。两行分别为俯仰 −15° 和 15°，每行的偏航依次为 0°、90°、180°。深色表示保留。</p>
+<p class="seq"></p><p class="loss" aria-live="polite"></p>
+</div><div>
+<h3>同一个数值的三种颜色</h3>
+<div class="opts" data-mode="pal"><button>移动 · 1000</button><button>HD · 1000</button><button>HD · 2000</button></div>
+<p>纹理需求池合成样本 · 像素 (208, 200)</p>
+<div class="sw" aria-live="polite"></div>
+<p>这里单独比较同一个已采样点，原始读数固定为 700 和 500，不随步长变化。预算 1000 与 2000 只用于分离色表和选表的作用。</p>
+</div></div>
+<div class="rfoot">两张完整的合成图由四次独立首视角拼接而成。<a href="route-mobile.png">移动 PNG</a> · <a href="route-hd.png">HD PNG</a> · <a href="route_verify.py">独立验证</a> · <a href="route.log">离线观测</a></div>
+<script>
+(()=>{
+const root=document.currentScript.parentElement, q=v=>root.querySelector(v), state={sampling:1,step:2,pal:0}
+function update(){
+ for (const el of root.querySelectorAll('[data-mode]')) Array.from(el.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===state[el.dataset.mode])))
+ const stride=[1,2,4,7][state.step], step=[1,2,10][state.sampling]
+ let order=[],before=0,html=''
+ for(let i=0;i<5;i++){
+  html+='<div class="pt">点 '+i+'<div class="bar">'
+  for(let j=0;j<6;j++){
+   let keep=i%step===0&&before++%stride===0
+   if(keep) order.push(i)
+   html+='<em class="'+(keep?'hit':'')+'"></em>'
+  }
+  html+='</div></div>'
+ }
+ q('.dots').innerHTML=html
+ q('.nums').innerHTML=['实际位姿','标记长度','两区总进度'].map((a,i)=>'<span>'+a+'<b>'+[order.length,before,state.sampling===2?12:42][i]+'</b></span>').join('')
+ q('.seq').textContent='保留的点号依次为 '+order.join('、')+'。'
+ const sampled=Array.from(q('.dots').children[2].querySelectorAll('.hit')).length
+ const peak=q('.dots').children[2].querySelector('em').classList.contains('hit')
+ q('.loss').textContent='若点 2 仅首个朝向为 1200，其余为 600，当前'+(sampled?'保留 '+sampled+' 个朝向，峰值为 '+(peak?1200:600)+'。':'未采到点 2。')
+ const budget=state.pal===2?2000:1000,r=Math.fround(1200/budget)
+ const color=state.pal===0?(r>=Math.fround(1.2)?'#9500DAFF':'#FF0000FF'):(r<1?'#00FF00FF':'#FF0000FF')
+ q('.sw').innerHTML='(700 + 500) ÷ '+budget+' ≈ '+r.toFixed(2)+'<br><i style="background:'+color+'"></i><b>'+color+'</b>'
+}
+for (const el of root.querySelectorAll('[data-mode]')) Array.from(el.children).forEach((b,i)=>b.onclick=()=>{state[el.dataset.mode]=i;update()})
+update()
+})()
+</script>
+</section>
+
+<h3>一、点从哪里来，为什么有三个数量</h3>
+<p><code>OpenWorldStreaming.hpp</code> 第 358–363、1209–1221、2160–2174、2735–2766 行分别声明了采样方式、区域记录、区域 Actor 和采样配置。<code>NavMesh</code>、<code>Collision</code>、<code>NavMesh_Hydrant</code> 和 <code>Space</code> 是区域侧可选项。实际取样准备函数 0x92E49B4 读取配置里的有序位置。尚未取得生成这些位置时的导航投影、碰撞过滤、掩膜和去重实现，不能从地图边界独立造出原始点表。<code>CalcProfilerArea</code> 在 0x92EA9EC 根据记录计算出图范围，<code>FillAABBArea</code> 在 0x92EF374 给像素补洞。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>类型</th>
+<th>准备函数读取的输入</th>
+<th>先后顺序与输出</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0、3</td>
+<td>配置 +104 <code>ProfileArea</code>，每条 128 字节，+80 <code>ProfileLevelPositions</code></td>
+<td>位置 → +72 <code>CameraPitchSamples</code> → +88 <code>CameraYawSamples</code>，Roll 为 0。每个位置首个视角的 <code>IsRotTrans</code> 为真</td>
+</tr>
+<tr>
+<td>1</td>
+<td>+120 <code>PSOProfileArea</code>，同样取 +80</td>
+<td>俯仰 0，偏航 0、90、180、270。<code>DFMPSO.StartSampleIndex</code> 给出起始游标，测试值 2 未删除前两个位姿</td>
+</tr>
+<tr>
+<td>2</td>
+<td>自定义配置 +56 <code>CustomSamplePositions</code></td>
+<td>每条 24 字节按原顺序复制 XYZ 和三轴旋转，无区域按点抽样</td>
+</tr>
+<tr>
+<td>4</td>
+<td>此准备分支清空位姿，没有追加</td>
+<td>空表从 0 → 1 → 6。之前 4 → 9 的试验以已经抵达状态 4 为前提。仍需证明谁填入有效的类型 4 输入</td>
+</tr>
+</tbody>
+</table></div>
+<ol>
+<li><strong>选区域。</strong> 0x92E4C0C、0x92E4CCC 起按配置顺序，用当前全名匹配非空区域名后缀。ASCII 字母忽略大小写。<code>Map_EAST</code> 可命中 <code>st</code> 和 <code>East</code>，先遇到的记录提供位置。普通和 PSO 都单独复制 +112 的 <code>DumpRenderDetailPositions</code> 到分析器 +56。修改 +96 的 <code>ProfileHydrantPositions</code>、声明数量和边界没有改变本组普通结果。</li>
+<li><strong>先按位置下标抽样。</strong> 0x92E4F5C–0x92E5070 及 0x92E537C 后的 PSO 分支，从下标 0 开始。检测到 <code>DisableOCQuery</code> 时优先用 <code>OpenWorld.SampleDistanceWithOCQuery</code>，否则 HD 用 <code>OpenWorld.SampleDistanceHD</code>，移动保留所有点。两项步长在 ELF 已初始化数据段为 10、2。该规则不比较相邻点的米数。只验证正步长。</li>
+<li><strong>再展开角度。</strong> 0x92E51E4–0x92E52EC 按位置逐次递减调试计数，正值 D 限制普通分支至多处理 D−1 个位置。D 为 1 时没有位姿，2 时只处理第一个位置。<code>r.DebugProfileTempPointNum</code> 镜像初值为 −1。每条位姿步长 48 字节，前 16 字节为四元数，+16 开始为 XYZ。旋转调用 0x1045402C，独立实现按角度取 360 余数、转半角并组合四元数。类型 1、2 未追加首视角标记。</li>
+<li><strong>最后按位姿下标抽样。</strong> 0x92E56D4–0x92E5778 在类型非 4 且 <code>r.SampleIndexStride</code> 至少为 2 时保留下标 0、k、2k 等。镜像初值为 1。只交换 +32 位姿数组，+40 是新长度，+160 是原标记数，+84 是进度总数。镜像初值来自按 PT_LOAD 文件偏移换算的 0x1F01CDE4、0x1F01CDE8、0x1F01CDEC 和 0x1F01CDF8。注册见 0x93100C8、0x9310240、0x931028C、0x9310634。实际任务可覆盖。</li>
+<li><strong>进度分母单独计算。</strong> 普通分支 0x92E5070–0x92E5180 只在 +84 为 0 时重算并清 +80。全局区域列表中只要任一名称匹配，就把该配置记录计入一次。常规按各条原始点数相加，HD 按点跳采不改变此和。检测到 <code>DisableOCQuery</code> 时，每条命中记录都使用本次选中区域的抽样后点数。然后乘两种角度数。实际取点只选首条，进度却可累计多条。0x92E6C04–0x92E6C2C 向进度格式化传入当前游标、+40、+80 加游标、+84。</li>
+</ol>
+<p><strong>样例。</strong> East 五个点，West 两个，进度列表覆盖两区。俯仰 −15、15，偏航 0、90、180。HD 先保留 East 的 0、2、4，共 18 个位姿。再取步长 4，保留原展开下标 0、4、8、12、16，得到点号 0、0、2、4、4。中间点只剩 (−15,180) 一个视角。实际位姿 5、标记 18、总进度 42。移动同条件为 8、30、42。若指定 <code>DisableOCQuery</code> 并用步长 10，二次步长 1，则为 6、6、12。多朝向取最大值时，如果高值朝向被跳过，颜色就可能改变。</p>
+<p>3,600 组对照覆盖五种类型、两种平台位、命令行检测结果、四种位姿步长、五种调试计数及九组输入变化。6,038 个输出位姿的 XYZ 与顺序一致，四元数分量最大绝对误差 7.18×10⁻⁸ 以内。另核对标记、游标、详情位置和进度。未测试以零或负数作为位置步长。</p>
+<h3>二、从采样准备连续运行到状态 5</h3>
+<p>类型 0 的连续更新为 <code>0 → 1 → 2 → 3 → 3 → 4 → 5 → 5 → 5 → 5 → 5</code>。输入仅有 East，五点、六个角度、二次步长 4，进度总数为 30。加载进度给 100，流送列表空，队列无阻塞。世界时钟从 1 秒到 2 秒，额外等待 0.25 秒，2.25 秒进 4。位置层大范围资源枚举只记录调用。没有玩家控制器，能确认的是参数和记录。</p>
+<ul>
+<li>0x92E5B00–0x92E5C08 把 (104,100,30) 原样记入位置。0x92E5E88 的加载调用也收到原坐标。世界原点为 (100,5,−7)，0x92E5F08 的 POI 查询和 0x92E6AD8 的相机调用收到 (4,95,37)。投影取位置记录里的 XY。不能把相机相对坐标再带去投影。</li>
+<li>移动与 HD 两种分支各测试原标记和全体取反。准备完成后至 5 的第四次递减，未读首视角标记数组、+168 或 +172。四次都只建一条视角，倒计数 2 → −2，游标仍为 0。标记长度差异成立，现有证据不支持它导致此处等待。</li>
+<li><strong>人为补齐统计再测。</strong> 在主视角写入 BasePassDrawCallNum=330、18 项非零特征、两个非零专项值，GPUTime 取 0、12、65。阈值取 0、12、40，GPU 计数取 0、59、60、61，配置等待取 1、60。两种平台分别经 OnTick 与 0x933D9C4。288 组各执行四次，共 1,152 次。所监视的分析器 +32 至 +175、当前 304 字节位置、664 字节明细和配置 +188 均未被读写。0x92DBBB0–0x92DBBB8 与 0x933DA40–0x933DA48 只做 +272 递减。该对照不能确定谁在真实任务中填值、何时换点。</li>
+</ul>
+<h3>三、哪些统计真的有生产端</h3>
+<p><strong>修正旧表的解读。</strong> 52 项代表有采集、部分算术或统计块复制的证据，含本次确认的 9 项默认零。剔除这 9 项后余下 40 项位置和 3 项视角有不同程度的上游依据，其中仍有只能从小计起算的项。另有 20 项位置和 72 项视角未锁定有效写入。这里没有把 43 项都判为真机采齐。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>分派与字段</th>
+<th>同版入口及实测行为</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0x20418280 指向管理器，虚表 +160</td>
+<td>构造 0x113A15A4 装入 0x1EB3D830。0x1036C19C 只判断管理器 +48 指针非空。0x113A1A40–0x113A1A4C 构造子对象，0x129EF8C8–0x129EF8D4 装入 0x1EBF6C20</td>
+</tr>
+<tr>
+<td>子对象 +344，0x1B172214</td>
+<td>锁内调用 0x1B1704D8，再将三项 64 位和清零，遍历 +16 资源数组，每条 296 字节。0x92DDC3C–0x92DDC68 将三项低 32 位写到视角 +120、+124、+128。前两项为 RequiredTexturePool、RequiredStaticMeshPool，第三项 RequiredSkeletalMeshPool 不在 84 个固定视角键中</td>
+</tr>
+<tr>
+<td>子对象 +352，0x1B1722BC</td>
+<td>单条 <code>ret</code>。0x92DDC40–0x92DDC64 先清空 96 字节，0x92DDC80–0x92DDCB4 再复制。NumStreamingTexture、NumStreamingStaticMesh、ResidentMeshMem、ResidentTextureMem、NonStreamingTextureSize、NonStreamingMeshSize 和三项 NumNonStreaming 均得到零。旧样例里人为提供非零 block352 仅验证复制及下游，不代表此实现采到了这些值</td>
+</tr>
+<tr>
+<td>渲染统计与内存清单</td>
+<td>0x92E35E0–0x92E36D0 追加到 0x1F6A8DE0 的 40 字节项含相机位置、静态网格内存和列表。日志显示 StaticMeshTotal，准备时清理。0x92E75BC 打印的是分析器 +192 的 MapStatValues。两处都不能据此认定为 BasePassDrawCallNum 或 GPUTime 的生产者</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>需求池的算法。</strong> 从流送更新后的资源快照开始。若记录 +0 为空则跳过。取 <code>k = max(i32[152], i32[156])</code>。在 1 至 16 之间读 <code>i32[44 + 4 × (k − 1)]</code>，超界按零处理。按 +196 的类型字节把有符号值扩展后分别累加，测试只使用 0、1、2 三类，分别对应纹理、静态网格、骨骼网格。最后按字段宽度取低位。纹理两条贡献 700 和 500，静态网格 850，骨骼网格 911，无效记录和 k=17 不计入。通过 500 组合成快照，含关闭接口、负值位型和边界。未证明现场单位和资源纳入规则。</p>
+<p><strong>再往上一级。</strong> 0x10DB416C、0x10DB42C4 生成步长 296 的记录并设置类型。0x10DB4FAC–0x10DB51E8 从 +44 开始填表，纹理写 15 格，非纹理写 8 格。此处读出范围宽于实际写表范围，不能据此声称有 16 个有效 LOD。静态网格的 0x1B14C454 特化对末尾若干 LOD 的 +548 求和，合成四级 [910,700,150,50] 得 [50,200,900,1810]，其后重复 1810。纹理大小查询由实验提供。0x1B1722C8 的一种收缩分支令两项需求从 (4,3) 限到 (3,3)。未还原从视锥、屏幕占比到两个需求量的全部更新过程。</p>
+<h3>四、HD 与移动在何处共享数据</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>环节</th>
+<th>可复核的行为</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>采集</td>
+<td>+88 为 AnalyseOutputs，+104 为 AnalyseOutputsHD，+120 为 AnalyseDetailInfos 指针数组。0x933D548 返回 +88。普通采集 0x92DDCBC 追加到 +88 中最后一个位置的视角。位置统计另有平台分支，0x92E1884–0x92E18F0 走 HD 时跳至 0x92E3B94，TotleMemorySize 和 MeshMemorySize 写零，跳过该段 MeshLODCount 累加</td>
+</tr>
+<tr>
+<td>文件关联</td>
+<td>0x92EC934–0x92ECA64 在类型 4 用 <code>+120[i]</code> 写明细 +632 的 GPUCaptureFile。类型 0、2、3 在 0x92ECBDC–0x92ECC0C 取 +88 最后位置的最后视角。四种前缀实验中写入目标均对上。只观察文件名赋值，没有改文件。未定位类型 4 指针数组的填充者</td>
+</tr>
+<tr>
+<td>首次选表</td>
+<td><code>OpenWorldStreaming.hpp</code> 第 1139–1152、2787–2795 行。0x92831F8 先按地图查缓存，未命中才扫描配置组。0x928336C 按平台选组内 +16 移动表或 +56 HD 表。多个组命中时最后一个加载结果生效，最后返回空时本次无行。和同一表内按指标名取首条是两次不同的选择</td>
+</tr>
+<tr>
+<td>再次查询</td>
+<td>18 轮查表对照，同一助手对象、同一地图，先移动后 HD 仍为首表 1000，先 HD 后移动仍为首表 2000。两套重复配置组分别取到 1100、2100。冷启动重建缓存才在本实验重新选表。数据表加载及容器空间由实验提供。未主张真实项目会在同一进程切换平台</td>
+</tr>
+<tr>
+<td>范围、数值和颜色</td>
+<td>0x92EA9BC 和 0x92EAA80 两次取 +88。普通色带在 0x9282C80，专项色带在 0x92E9BD4 再查平台位。给 +104 备用位置填 5100 以上、+120 明细填 7100 以上，并分别扰动。普通出图的十组对照中，采样、等待和保存期间没读这些数组，像素都按主数组计算。析构由实验截停</td>
+</tr>
+<tr>
+<td>专项预测</td>
+<td>HD 嵌套读取器会读 +264 和 +268 对应的两个字段，移动跳过。0x92EF248–0x92EF274 又从当前主位置的全部视角调用 0x92E95B8。8 张专项图，24 次调用，均收到主数组内三个有效位置之一。预测调用区间只读到 GPU 权重表，未读 RT 表、位置或视角数据。人工改动两套特征和预填分数后仍为零。0x92E975C 关联 ORT 宏未定义日志，启用版的预处理、模型和输出仍未知</td>
+</tr>
+</tbody>
+</table></div>
+<h3>五、从资源快照复算到 PNG</h3>
+<p><strong>先核实单个位置能否出图。</strong> 连续从 0 到 5 后主动停止，移动和 HD 都进入了 SaveProfileImage，但首个位置独自形成的 XY 范围没有跨度，未到有效颜色缓冲分支。正式对照把四次独立的首视角按位置合并，由实验显式拼在同一数组。两个边界位置 (0,0)、(512,512) 限定范围，内部点 (100,100)、(104,100) 的纹理需求为 100 和 1200。随后执行相同的停止、首次选表、保存和出图指令段。编码另用同版指令段及本地 zlib。以上没有模拟成功换点。</p>
+<ol>
+<li>512 的跨度对应比例 2，生成 1024 × 1024。边界点被严格内点判断排除，(104,100) 落在 (208,200)，线性下标 205008。主视角中 <code>700 + 500 = 1200</code>。</li>
+<li>移动合成预算 1000，单精度比值 1.2000000477，命中紫色 <code>#9500DAFF</code>。只换 HD 色表仍用 1000，得到红色 <code>#FF0000FF</code>。冷启动选 HD 合成预算 2000，得到 0.6000000238，绿色 <code>#00FF00FF</code>。另一指标 RequiredStaticMeshPool 同预算 1000，850 在移动为黄，HD 为绿。</li>
+<li>(204,200) 到两点同为 4 格，补洞取大得 1200。(228,220) 到右点 20 格仍为 1200，(229,220) 超过半径，值 −1，透明。两张拼接图分别核对 1,048,576 个数值和 RGBA。独立脚本再解码两张 PNG，逐通道比对。</li>
+</ol>
+<p><strong>同一套读数只改采样步长，能否让红格变绿？</strong> 新增四张对照。按顺序放置 (0,0)、(100,100)、(104,100)、(108,100)、(512,512)，Z 均为 30。点 2 的 (−15°, 0°) 纹理需求为 1200，其他五个朝向为 600。其余位置每个朝向均为 100。两个平台预算都固定为 1000。先用采样准备函数生成位姿，按每个位姿独立执行首视角，再由实验按原位置合并，随后走主动停止及出图。共 61 个首视角。四张整图数值与颜色均经独立比对。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>平台与二次步长</th>
+<th style="text-align: right;">实际位姿</th>
+<th>点 2 保留的朝向（俯仰，偏航）</th>
+<th>像素 (208,200)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>移动 1</td>
+<td style="text-align: right;">30</td>
+<td>全六个</td>
+<td>1200，紫色</td>
+</tr>
+<tr>
+<td>移动 4</td>
+<td style="text-align: right;">8</td>
+<td>(−15°, 0°)、(15°, 90°)</td>
+<td>1200，紫色</td>
+</tr>
+<tr>
+<td>HD 1</td>
+<td style="text-align: right;">18</td>
+<td>全六个</td>
+<td>1200，红色</td>
+</tr>
+<tr>
+<td>HD 4</td>
+<td style="text-align: right;">5</td>
+<td>(−15°, 180°)</td>
+<td>600，绿色</td>
+</tr>
+</tbody>
+</table></div>
+<p>移动的点 2 对应展开下标 12 至 17，可取 12 和 16。HD 已经跳过点 1，点 2 对应下标 6 至 11，只取 8。场景输入和预算都未变化。这里的绿色来自跳过峰值朝向。跨平台对照应先对齐实际采到的位置和朝向，再比较数值、预算和颜色。这组实验没有证明正式任务使用步长 4，也未验证相机会改变现场的资源需求。</p>
+<p>在交付目录运行 <code>python -B -X utf8 route_verify.py</code>。<code>route_model.py</code> 包含区域、位姿、四元数和三类资源和的独立实现。<code>route-mobile.json</code>、<code>route-hd.json</code> 包含资源输入，可交给 <code>dfm_pixel.py</code>。<code>route.log</code> 按实验保留结果。输入中的 <code>streaming_assets</code> 每行依次为有效位、类型、两个需求值和 16 格快照，未写槽使用明确的合成值。旧接口 <code>block352+偏移</code> 仍可用于人为指定中间缓冲。</p>
+<h3>六、还缺什么</h3>
+<p>本轮能排除三种解释。首视角标记变化没有触发换点，主视角已有非零统计也没有触发换点，切到 HD 也未使这个默认预测函数读入特征。上述结论限本版、已检查的分发及实验输入。接下来最能改变判断的材料是区域烘焙函数和同一地图的原始配置、实际任务第一次写主视角与更新游标的调用记录、启用预测的构建及同轮完整输出。不能从这里反推真实预算、替代真实跑图，或据此认定整个客户端已经还原。</p><p><a href="Perf-Heatmap-Route-20261229.md">专题原文</a> · <a href="route_model.py">独立模型</a> · <a href="route-mobile.json">移动输入</a> · <a href="route-hd.json">HD 输入</a></p>
+<h2 id="buildproof">DFM 状态 5、组件统计与灯光计数来源<a class="back" href="#top">返回顶部</a></h2>
+<p><strong>结论。</strong> 普通采样进入状态 5 后，当前默认路径只对计数器减一。即使三项灯光字段有数、抓帧也收到回执，仍没有证据说明渲染统计已经写完。实验中出现的三个大整数可以定位到此前采样位置的浮点字节。移动端按静态网格内存排序前的一次清零，会改变这些字节。HD 跳过了这次清零。区分两端时要先查数据从哪来，再解释色差。</p>
+<p>范围为国服 Android 1.201.37119.49，Build ID <code>8cbb29a1d7283485daf2afc5f257fefb76e96b13</code>。地址为该版本静态虚拟地址。HD 是同一份客户端中的平台分支。以下使用原指令段和合成对象离线对照。场景、配置、时钟、资源与容器服务等由实验提供。没有运行游戏、连接 PIX 或发送报告。实验日志见 <code>build.log</code>。</p>
+<section class="meshLab" aria-label="两平台同格对照">
+<style>
+.meshLab{background:#fff;border:1px solid #c9d9df;border-radius:14px;padding:clamp(12px,2vw,24px);margin:1.4em 0;color:#142f3c}
+.meshLab .mlTop,.meshLab .mlGroup{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.meshLab .mlTop{justify-content:space-between}
+.meshLab .mlTop strong{font-size:19px}.meshLab small{display:block;font-size:13px;color:#52687a}
+.meshLab button{border:1px solid #bbd2d6;color:#155062;background:#edf6f6;border-radius:8px;padding:8px 15px;cursor:pointer;font:inherit;font-size:14px}
+.meshLab button[aria-pressed=true]{background:#154956;color:white}
+.meshLab .mlPair{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}
+.meshLab .mlSide{min-width:0;background:#f4f8f9;border-radius:10px;padding:12px 16px}
+.meshLab .mlRow{display:grid;grid-template-columns:61px minmax(0,1fr) auto;align-items:center;gap:12px;padding:11px 0;border-top:1px solid #d4e1e4;font-size:14px}
+.meshLab .mlRow a{display:block;position:relative;overflow:hidden;width:61px;height:61px;background:repeating-conic-gradient(#f6f6f6 0 25%,#dde4e7 0 50%) 0 0/10px 10px}
+.meshLab .mlRow a:after{content:'';position:absolute;inset:27px;border:1px solid #122b3b;box-shadow:0 0 0 1px white}
+.meshLab .mlRow img{width:1024px;height:1024px;position:absolute;top:-170px;left:-178px;max-width:none;max-height:none;margin:0}
+.meshLab .mlRow b{display:block;font:600 18px/1.4 ui-monospace,Consolas,monospace;text-align:right}
+.meshLab .mlRow code{padding:0;background:none;font-size:13px;display:block;text-align:right}
+.meshLab .mlSide strong{display:block;margin-bottom:8px}
+.meshLab .mlNote{padding:10px 14px;margin:10px 0;border-left:4px solid #ce8e36;background:#fff6e5;font-size:14px}
+@media(max-width:790px){.meshLab .mlPair{grid-template-columns:1fr}.meshLab .mlSide{padding:8px}.meshLab .mlRow{gap:7px;font-size:13px}.meshLab .mlRow b{font-size:15px}.meshLab small{font-size:12px}}
+</style>
+<div class="mlTop"><div><strong>同一格，增加一个网格资产</strong><small>合成实验 · (208, 200) · 显式合并后主动停止</small></div><div class="mlGroup"><button type="button" aria-pressed="false">仅 A</button><button type="button" aria-pressed="true">A + B</button></div></div>
+<div class="mlPair" aria-live="polite"></div>
+<div class="mlNote"></div>
+<small>左图是 PNG 原图中 61 × 61 的局部，方框标出目标格。点击查看整图。灯光行仅回放实验记录的字节。</small>
+<script>
+(()=>{
+const box=document.currentScript.parentElement, raw=[{"metric": "StaticMeshComponentNum", "platform": "mobile", "assets": 1, "budget": 2, "value": 2, "rgba": "#FF0000FF", "png": "probe-StaticMeshComponentNum-mobile1.png"}, {"metric": "StaticMeshComponentNum", "platform": "mobile", "assets": 2, "budget": 2, "value": 3, "rgba": "#9500DAFF", "png": "probe-StaticMeshComponentNum-mobile2.png"}, {"metric": "StaticMeshComponentNum", "platform": "hd", "assets": 1, "budget": 2, "value": 2, "rgba": "#FFFF00FF", "png": "probe-StaticMeshComponentNum-hd1.png"}, {"metric": "StaticMeshComponentNum", "platform": "hd", "assets": 2, "budget": 2, "value": 3, "rgba": "#FF00FFFF", "png": "probe-StaticMeshComponentNum-hd2.png"}, {"metric": "MeshMemorySize", "platform": "mobile", "assets": 1, "budget": 13, "value": 4, "rgba": "#00FF00FF", "png": "probe-MeshMemorySize-mobile1.png"}, {"metric": "MeshMemorySize", "platform": "mobile", "assets": 2, "budget": 13, "value": 14, "rgba": "#FF0000FF", "png": "probe-MeshMemorySize-mobile2.png"}, {"metric": "MeshMemorySize", "platform": "hd", "assets": 1, "budget": 13, "value": 0, "rgba": "#00FF00FF", "png": "probe-MeshMemorySize-hd1.png"}, {"metric": "MeshMemorySize", "platform": "hd", "assets": 2, "budget": 13, "value": 0, "rgba": "#00FF00FF", "png": "probe-MeshMemorySize-hd2.png"}, {"metric": "SpotLightCastShadowNum", "platform": "mobile", "assets": 1, "budget": 1000, "value": 1106247680, "rgba": "#9500DAFF", "png": "probe-SpotLightCastShadowNum-mobile1.png", "laboratory_words": [[0, 0, 0], [1140850688, 1140850688, 0], [1120403456, 1120403456, 0], [1120927744, 1120403456, 1106247680]]}, {"metric": "SpotLightCastShadowNum", "platform": "mobile", "assets": 2, "budget": 1000, "value": 0, "rgba": "#00FF00FF", "png": "probe-SpotLightCastShadowNum-mobile2.png", "laboratory_words": [[0, 0, 0], [1140850688, 1140850688, 0], [1120403456, 1120403456, 0], [0, 0, 0]]}, {"metric": "SpotLightCastShadowNum", "platform": "hd", "assets": 1, "budget": 1000, "value": 1106247680, "rgba": "#0000FFFF", "png": "probe-SpotLightCastShadowNum-hd1.png", "laboratory_words": [[0, 0, 0], [1140850688, 1140850688, 0], [1120403456, 1120403456, 0], [1120927744, 1120403456, 1106247680]]}, {"metric": "SpotLightCastShadowNum", "platform": "hd", "assets": 2, "budget": 1000, "value": 1106247680, "rgba": "#0000FFFF", "png": "probe-SpotLightCastShadowNum-hd2.png", "laboratory_words": [[0, 0, 0], [1140850688, 1140850688, 0], [1120403456, 1120403456, 0], [1120927744, 1120403456, 1106247680]]}], buttons=box.querySelectorAll("button");
+const names={StaticMeshComponentNum:"静态网格组件",MeshMemorySize:"网格内存",SpotLightCastShadowNum:"灯光字段残留"};
+function show(n){
+buttons.forEach((b,i)=>b.setAttribute("aria-pressed",String(n===i+1)));
+const pair=box.querySelector(".mlPair"); pair.replaceChildren();
+for (const key of ["mobile","hd"]){
+const side=document.createElement("div"); side.className="mlSide";
+side.innerHTML="<strong>"+(key==="hd"?"HD 分支":"移动分支")+"</strong>";
+for(const o of raw.filter(r=>r.platform===key&&r.assets===n)){
+const row=document.createElement("div");row.className="mlRow";
+row.innerHTML='<a href="'+o.png+'"><img alt="'+names[o.metric]+'原图" src="'+o.png+'"></a><div>'+names[o.metric]+'<small>预算 '+o.budget+'</small></div><div><b>'+o.value+'</b><code>'+o.rgba+'</code></div>';
+side.appendChild(row)}
+pair.appendChild(side)}
+box.querySelector(".mlNote").textContent=n===1?"两个组件引用同一资产。移动与 HD 组件数相同，色带不同。两端的灯光槽都留下了 Z = 30 的浮点字节。":"第三个组件引入第二条网格明细。移动端排序前清零，灯光格由紫变绿。HD 跳过内存统计，这一格的内存零值不能当成实际占用。"
+}
+buttons.forEach((b,i)=>b.addEventListener("click",()=>show(i+1)));show(2)
+})()
+</script></section>
+
+<h3>一、能让游标增加的回执，在哪个状态被消费</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>已核对入口</th>
+<th>实际条件与动作</th>
+<th>可排除的误解</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>普通采样 4 → 5</td>
+<td>0x92E6E08 追加视角，取分析器 +4 写 +272，0x92E6E1C 请求状态 5</td>
+<td>添加视角只表示新建明细</td>
+</tr>
+<tr>
+<td>类型 2，4 → 8 → 5</td>
+<td>0x92E6DF8、0x92E744C。请求号非零且等于回执号才清两号，追加明细，重装计数，进入 5，再关联文件</td>
+<td>通过回执检查后，游标还在原位置</td>
+</tr>
+<tr>
+<td>类型 4，已在 4 → 9</td>
+<td>0x92DBAD4 分支清 +20、写计数并转 9。旧计数大于 0 时先等。匹配后 0x92E70C0 关联文件，0x92E7118 写入 i+1</td>
+<td>此路径不经过 5。由空位姿从 0 准备时实际走 0 → 1 → 6</td>
+</tr>
+<tr>
+<td>5 内联与独立方法</td>
+<td>0x92DBBB0 和 0x933DA40 各自读取 +272、减一并写回。不读回执、明细、预算或采样游标</td>
+<td>等到零、等到负数和再次提交同号回执都不能在此分支触发换点</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>状态 5 的结论对任意等待时长成立，但有前提。</strong> 跳转目标为 <code>0x92DBA34 + 4 × uint8[0x3A18076 + 5] = 0x92DBB5C</code>。保持扩展分发关闭，正常通过栈校验，排除外部写入。内联分支实际走 20 条指令，独立入口 0x933D9C4 走 24 条。两段对分析器都只访问 +272，减法结果不再参与跳转，也没有发起调用。连续接受 N 次更新后该槽为 <code>(C−N) mod 2^32</code>。状态保持 5。外层暂停会减少有效更新数，外层指定游标能改变索引。192 组检查含正负边界、回绕、暂停和单步。不能由此排除其他线程、另一个分发实现或不同构建。</p>
+<p><strong>回执的执行顺序。</strong> 0x92E73BC 和 0x92E7008 注册定时操作，浮点参数为 2.0、−1.0。实验保留注册前的委托构造，截取定时队列参数，在实验指定时机调回。两个 +80 槽 0x1BD60E90 和 0x1BD60F70 指向 0x930BDA0 和 0x930C050。两者均从 0x1F5A8218 读 32 位值写 +280，再构造 <code>PixWin.SetRequestId %u</code> 和 <code>PixWin.CaptureFrame</code>。命令只进本地记录器。合成回执经 0x933DE58 → OnPixCaptureEnd 0x92D9B0C，默认在 0x92D9B94 写 +284。是否继续在下一次 Tick 判断。尚未核实真机是谁产生回执及其耗时。</p>
+<ul>
+<li>从准备阶段起跑的 12 组中，平台取移动与 HD，类型取 2 和 4，请求号取 0、17、4294967295。类型 2 给两个自定义位姿，错号 3 不放行。零号即使相等也不放行。两个非零号均到 5，主数组一条明细。再送匹配回执，连续更新八次，计数从 2 到 −6，游标仍为 0，664 字节不变。该路径上三项灯光值为 0。类型 4 的准备入口没有生成位姿，未注册定时操作。</li>
+<li>另外六组从已准备的状态 4 开始。延迟五次更新只注册一次。预置类型 4 另做 432 组，旧游标 0。匹配后先加到 1。若 i 为负、i 达到位姿条数，或正的 <code>OpenWorld.ProfileSampleLimit</code> 已达到，则结束主采样。详情游标 j 满足 <code>0 ≤ j &lt; m</code> 时进入 11，其他进入 6。未结束时，仅当相邻两条 XYZ 的单精度平方距离严格大于 <code>float32(0.0001)</code> 才进 1，否则回到 4。改变旋转本身不改变判定。结果分别为 11 共 96 次、6 共 192 次、1 共 90 次、4 共 54 次。这些是用例分布。</li>
+<li>0x92E711C、0x92E7130、0x92E7144 顺序调用 ShouldStartDumpRenderDetail、ShouldEndProfile 和 ShouldSampleNextLocation。对最后一项检出的直接调用仅在 9。只执行 5 无法走到距离判断。</li>
+<li>从 0x10597C68 经 World +1640、虚表 +608 进入 0x105ADAE8 的 12 个心跳对照，含无玩家、强制视点、玩家视点组合。队列空、阈值 60、时钟 1。玩家分支更新出 (104,100,30)，监视的命令槽、所有者 +2968、分析器和明细都无访问。阳性对照直接走 0x932B77C 能消费命令 1，走 0x933D32C 能将计数从 2 减到 1。这只能排除受测的世界更新路径。</li>
+</ul>
+<h3>二、为什么会看到看似有效的三项灯光数字</h3>
+<p>假定两次进入 OnTick 时栈顶均为 S。跟踪的是同一次准备后多个 Tick 间复用的临时内存。分析器、位置结构、视角结构和栈各有自己的基址。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>地址与字节来源</th>
+<th>对本次对照的影响</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>状态 1 放置位置</td>
+<td>0x92DB73C、0x92DB94C、0x92E5854 共减 96+144+96+752。0x92E5B20、0x92E5B24 把 XYZ 写入 sp+8</td>
+<td>原始 12 字节从 S−1080 开始</td>
+</tr>
+<tr>
+<td>状态 4 建临时视角</td>
+<td>0x92E68CC、0x92DDB34 下临时基址为 S−96−144−352−64−800+128，即 S−1328</td>
+<td>两个地址相差 248 字节</td>
+</tr>
+<tr>
+<td>构造视角</td>
+<td>0x925B28C 清开头 140 字节，+24 的 BasePassDrawCallNum 变零。0x925B2BC 清 GPUTime +196。后续写到 +235，另写 +280</td>
+<td>+248、+252、+256 不在这几次初始化范围内</td>
+</tr>
+<tr>
+<td>追加到主数组</td>
+<td>0x92DDD08 → 0x92AD730。0x92AD754 原样复制前 388 字节，明细步长 664</td>
+<td>目标中预置的 2401 也被源字节覆盖。后面四次有效更新中未见主渲染回填</td>
+</tr>
+</tbody>
+</table></div>
+<p>举例将 X=104、Y=100、Z=30 各按单精度写入，然后逐字按无符号整数查看。对应 <code>PointLightCastShadowNum = 1120927744</code>、<code>RectLightCastShadowNum = 1120403456</code>、<code>SpotLightCastShadowNum = 1106247680</code>。三项都在 18 个预测候选特征中。它们分别由状态 1 的两条存储指令写过。用坐标匹配只能发现嫌疑，不能据此复原实际灯光数。</p>
+<p><strong>反事实对照。</strong> 448 组混合平台、正负分数坐标，7 种后续入口栈差，2 条入口各 32 组。状态 4 同栈顶时 32/32 在 +248 匹配。后续栈顶下移 16 字节，整组三字移到 +264、+268、+272，前两处正好是专项字段。下移 64 字节则移到 +312。预置状态 8 且提供匹配回执，同栈顶时重叠处为 +104，已被清零。再下移 144 字节又有 32/32 落到 +248。该组预置实验在 0x92E7480 前停止。中间世界或资源调用也可能覆盖栈。不能把这个字节重合当成真机固定行为或模型输出。</p>
+<h3>三、从组件枚举到六个位置统计</h3>
+<p><code>Engine.hpp</code> 第 24280–24281、28283、28418、41749 行给出加载位、StaticMesh、BodySetup 的布局。0x92E42E0 对类型 0、2、3 且 +276 待更新时在 0x92E43FC 调 0x92DEFF8。0x92DDF14 建当前关卡集合，包含 PersistentLevel 和已请求显示、已加载、实际可见的关卡。0x92DF240 进入 0x92DE33C。</p>
+<ol>
+<li>组件非空，+1888 有 Mesh。+240 保存的世界或回溯得到的世界要与当前世界相同。0x10F67694 和 0x9306F04 确认所属关卡在集合。独立模型从已解析的世界和关卡 ID 开始。</li>
+<li>0x92DE538 调组件虚表 +256，返回低位为 1 则跳过。沿本版 UStaticMeshComponent 构造 0x110E70BC 追到表 0x1EEF9A58，+256 指向 0x10B3D5E0。该实现返回 <code>(byte[662] &amp; 3) == 0</code>。也就是 <code>AlwaysLoadOnClient</code>、<code>AlwaysLoadOnServer</code> 至少一个置位才过这一关。仅服务器位为 1 的候选也能通过。将字节 0 至 255 在两平台各跑一遍，共 512 组。其余 6 位不影响该关。子类覆盖需要单独核对。</li>
+<li>有效组件进入集合。0x92DE560–5AC 按 Mesh 对象指针去重。0x92DE5B4–748 检查名称含 <code>GeneBatch</code> 的资产，ASCII 大小写在对照中等价。0x92DFCD8–0x92DFD04 向位置结构 +56、+60、+64 分别写 <code>StaticMeshNum</code>、<code>BatchStaticMeshNum</code>、<code>StaticMeshComponentNum</code>。两个组件引用同一资产计两组件、一资产。移动还会按 Mesh 归组，把组件 XYZ 按 <code>floor(float32(x+0.5))</code> 传向集合，例如 −3.5 变为 −3。HD 跳过这一步。此处归组对象是场景组件。</li>
+<li>0x92E1884 在 HD 跳过后续资源明细，+168、+176、+184 的三个新建位置字段均为零。移动由 0x92E2850 起累计，0x92E3B68–9C 落到 <code>TotleMemorySize</code>、<code>MeshMemorySize</code>、<code>MeshLODCount</code>。前两项分别右移 20、10 位，最后一项累计已选静态 LOD 数。</li>
+</ol>
+<p><strong>内存口径。</strong> 对每个去重后的静态资产，资源指针在 +80。常规分支用其中 LOD 总数减内部 +200 的值，资产 +62 位 3 涉及另一条动态选择路径。按选中数 n 的低 8 位从尾部取 LOD。复算输入 <code>chosen</code> 为已选数量。实验限制为合法范围 0 至 255。下文第五节从流送需求复算此数量。</p>
+<ul>
+<li>G 是选中各级 +548 之和。资产 +200 的 <code>flags &amp; 0x240</code> 非零才计 CPU 部分。仅 <code>flags &amp; 0x200</code> 非零时加顶点部分。每级按 +112、116、120、124、184、188、248、252 取 a 至 h，顶点量为 <code>u32((a+b×c)×d) + e×f + g×h</code>。</li>
+<li>索引槽为 +320、+384，还可能有 +392 指针指向的 +56、120、184、248。非负计数直接取。负计数用本槽前 16 字节处的字节数按该槽 +4 的标志除 2 或 4，截断取个数。合并个数后统一乘主槽宽度。输入 <code>indices</code> 每行提供计数、字节数与宽索引标志。</li>
+<li>虚表 +368 返回五段合计 R。单资产内存为 <code>G + CPU + max(R−G,0)</code>，所以 R 包含的 G 不重复累计。BodySetup +176 所指对象的资源量作为碰撞项只进总量。静态明细按每条 40 字节记录的 +16 降序排列。</li>
+<li><code>mesh_bytes</code> 为静态合计加骨骼选中级 +920 小计。<code>total_bytes</code> 再加碰撞、原 sp+208 和 sp+72、80、88、192 的四个小计。0x92E35C8–DC 前后 sp+208 含义发生变化。骨骼输入直接给尾部值，其他对象集为空或给小计。尚未复原全部资源 API 的内部估算。400 组来自准备好的数组，12 组走完整位置函数，360 组再从组件枚举开始。后续 512 组又把 +256 替换为原版函数。</li>
+</ul>
+<p><strong>影响临时字节的那次清零。</strong> 在这个调用栈中位置函数 sp 为 S−2800。0x92E3104 取 sp+240 的静态网格明细数。移动端有至少两条明细时，排序前 0x92E3118–312C 从 sp+1504 起清 752 字节，覆盖区间 [S−1296, S−544)，包含 S−1080。只有一条时跳过，HD 则更早跳过。组件数从 2 增至 3 本身不能推出这一变化，关键是去重后多出一条资产明细。</p>
+<h3>四、同一格为什么变色</h3>
+<p>每张图只改变平台、指标或有效资产组合。前四个无效候选分别为异关卡、异世界、加载字节为 4、空 Mesh。A 的两个组件加载字节为 1 和 2，B 的一个为 3。只有 (104,100,30) 放入有效组件。A 名为 <code>SM_GeneBatch01</code>，B 名为 <code>ROOF</code>。骨骼列表为空，其他小计均为零。合成预算在五档相同，选索引 2（第三档）。</p>
+<ul>
+<li>A 只选末级。G=2048、R=4096、CPU=0，单资产为 4096 B。B 选两级，G=6000、R=5000，每级顶点 2000、索引 280，CPU=4560，单资产为 10560 B。两者共 14656 B，右移 10 位得 14。A 的碰撞 1000000 B 只进总量。两种组合总量都不到 1 MiB，右移 20 位都为 0。</li>
+<li>四次独立首视角由实验显式合并，主动停止。边界 (0,0)、(512,512) 限定范围，严格内点判断只保留 (100,100)、(104,100)。缩放系数为 2，目标落在 (208,200)，线性下标 <code>200×1024+208=205008</code>。距离为 0，原值直接参与着色。另一内点值为 0。两点等距的 (204,200) 在第 4 轮取较大值。(228,220) 在第 20 轮仍可到达，(229,220) 未填，透明。</li>
+<li>位置项直接取位置值，普通视角项逐视角取非负最大值。各格按合成预算做单精度除法再查平台区间。组件值 2 除以 2 恰好为 1。移动的红色区间从 1 开始，HD 在 1 开始为黄色。移动内存 14 除以 13 约为 1.076923，进红色。灯光例子的超大比值超过最后区间，回落到各平台末色。</li>
+</ul>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>指标 / 合成预算</th>
+<th>移动，仅 A</th>
+<th>移动，A+B</th>
+<th>HD，仅 A</th>
+<th>HD，A+B</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>StaticMeshComponentNum / 2</td>
+<td>2 红 <code>#FF0000FF</code></td>
+<td>3 紫 <code>#9500DAFF</code></td>
+<td>2 黄 <code>#FFFF00FF</code></td>
+<td>3 品红 <code>#FF00FFFF</code></td>
+</tr>
+<tr>
+<td>MeshMemorySize / 13</td>
+<td>4 绿 <code>#00FF00FF</code></td>
+<td>14 红 <code>#FF0000FF</code></td>
+<td>0 绿</td>
+<td>0 绿</td>
+</tr>
+<tr>
+<td>SpotLightCastShadowNum / 1000，残留对照</td>
+<td>1106247680 紫</td>
+<td>0 绿</td>
+<td>1106247680 蓝 <code>#0000FFFF</code></td>
+<td>1106247680 蓝</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>绿色不证明优化有效。</strong> 这里的 HD 内存绿色来自跳过采集。移动端的灯光由紫转绿来自中间内存清零。相同位置组件数值在两端都为 2 时，红黄差异只来自色带。实验没有增加或删除真实光源。</p>
+<p>12 次输出分别核对 1024 × 1024 个单精度值和 RGBA 所有通道。同版编码指令段配合本地 zlib 得到 12 张 PNG。先以虚表返回值适配，再调用 +256 原函数，12 张 PNG 逐字节一致。一个文件可能与其他指标同色同字节，仍保留每个实验的独立文件名。单次离线复验用独立模型重算数值并与保存的 PNG 逐通道比较，原生标量全图一致性见首次实验日志。</p>
+<p>在解压目录执行 <code>python -B -X utf8 dfm_build.py</code>。用 <code>python -B -X utf8 dfm_pixel.py build-input.json -o result</code> 单独复算移动 A+B 的网格内存。<code>build-input.json</code> 从已解析的组件、关卡、资源数据起算。<code>build-observations.json</code> 保存 12 组查询结果和灯光实验观测字。通用模型拒绝从网格快照推断灯光计数。<code>dfm_build.triplet</code> 只检测与坐标字节相同的可疑样本。</p>
+<h3>五、同一资产为什么能出现网格内存绿、需求池红</h3><section class="meshLab pairLab" aria-label="同一资产两路需求">
+<div class="mlTop"><div><strong>预算相同，为什么一绿一红</strong><small>移动 · 同一资产 · 9 KiB = 9216 B</small></div><div class="mlGroup"><button type="button">恰好达标</button><button type="button">提高 s0</button><button type="button">提高 s11</button></div></div>
+<div class="mlPair" aria-live="polite"></div><div class="mlNote"></div>
+<small>局部取自六张原 PNG。点击图像可查看整图。s0、s11 取自合成流送输入。</small>
+<script>
+(()=>{
+const el=document.currentScript.parentElement,buttons=el.querySelectorAll("button");
+function update(n){
+buttons.forEach((btn,i)=>btn.setAttribute("aria-pressed",String(i+1===n)));
+const pane=el.querySelector(".mlPair");pane.replaceChildren();
+const details=[[1,1],[2,1],[1,2]][n-1];
+for(let i=0;i<2;i++){
+const key=i?"RequiredStaticMeshPool":"MeshMemorySize", val=i?(n===1?2048:10240):(n===2?10:3),img="pair-"+key+"-mobile"+n+".png";
+const side=document.createElement("div");side.className="mlSide";
+side.innerHTML='<strong>'+(i?"视角 · 静态网格需求池":"位置 · 网格内存")+'</strong><div class="mlRow"><a href="'+img+'"><img src="'+img+'" alt="'+key+'"></a><div>'+(i?"取两路最大值":"读取资产 +61")+'<small>'+(i?details.join(" 和 "):"选 "+details[0]+" 级")+'</small></div><div><b>'+val+(i?" B":" KiB")+'</b><code>'+(val>(i?9216:9)?"#FF0000FF":"#00FF00FF")+'</code></div></div>';
+pane.appendChild(side)}
+el.querySelector(".mlNote").textContent=["s0 恰好等于 0.125，命中第一级。两路都只要求一级。","s0 升高到下一个单精度数。资产缓存和第一路需求同时变为 2。","s0 回到 0.125，只提高 s11。第二路要求两级，资产缓存仍为 1。网格内存保持绿色，需求池变红。"][n-1]
+}
+buttons.forEach((btn,i)=>btn.addEventListener("click",()=>update(i+1)));update(3)
+})()
+</script></section>
+
+<p><strong>从两个需求输入追到两个消费者。</strong> 这一组额外用 6 张图，不沿用上一节的预算。网格内存参考值 9 KiB，静态网格需求池参考值 9216 B，两者代表同样的字节预算。资产 A 的两级 +548 仍为 8192、2048。固定其余输入，改变流送更新中两个单精度寄存器。为避免把算法输入误认成实机屏幕测量，下文直接使用 s0、s11 的名称。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>输入</th>
+<th style="text-align: right;">资产 +61</th>
+<th>快照 +152 / +156</th>
+<th>位置 MeshMemorySize</th>
+<th>视角 RequiredStaticMeshPool</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>s0=0.125，s11=0.0625</td>
+<td style="text-align: right;">1</td>
+<td>1 / 1</td>
+<td>3 KiB，绿</td>
+<td>2048 B，绿</td>
+</tr>
+<tr>
+<td>只把 s0 提高到 0.1250000149011612</td>
+<td style="text-align: right;">2</td>
+<td>2 / 1</td>
+<td>10 KiB，红</td>
+<td>10240 B，红</td>
+</tr>
+<tr>
+<td>恢复 s0，只把 s11 提高到 0.25</td>
+<td style="text-align: right;">1</td>
+<td>1 / 2</td>
+<td>3 KiB，绿</td>
+<td>10240 B，红</td>
+</tr>
+</tbody>
+</table></div>
+<ol>
+<li><strong>构造快照。</strong> 0x10DB4FAC 在类型 1 走 0x10DB526C。渲染数据 +48 的各级值取 1 和 0.25。逆序乘 0.5 得阈值 0.125、0.5。快照 +76 起是阈值，+44 起是每个 k 对应的末 k 级 +548 总和，超出有效级数后重复总值。在 8 槽的静态网格分支，k=1 对应 2048，k=2 对应 10240。</li>
+<li><strong>更新需求。</strong> 从 0x10BB248C 的有限输入起算。给定下上限 lo、hi，保底值 f，除数 scale 取 x19+116。上限大于保底且 x21+569 为零时，类型 1 在 0x10BB27E0 对 s0/scale 从 lo 向 hi 找第一个阈值大于等于该值的 k，未命中取 hi。恰好 0.125 仍选 1，升一个单精度步长即选 2。0x10BB2538 <strong>先写资产 +61</strong>，0x10BB2554 才把 max(k,f) 写到快照 +152。若 hi 已不大于 f，0x10BB1D94 直接把两路写成 hi，保留旧 +61。</li>
+<li><strong>第二路。</strong> 0x10BB2550 的掩码 0x282 命中时取 s11，否则先乘 x21+492。两路均以相同除数和阈值表查询，第二路取保底后进 +156。原始 +200 的位 7、9 在前面会被重新设置。960 组覆盖 1 至 8 级、不同边界和缩放，未启用后续覆盖。0x1B172214 的 +344 从两路取大查表，按类别汇总。类型 1 的低 32 位写视角 +124。因此只改 s11 也能提高需求池。</li>
+<li><strong>位置统计只取一条缓存。</strong> <code>Engine.hpp</code> 第 28996–29002 行标出 +60 为 CachedNumResidentLODs，+61 为 CachedNumPerfectWantedLODs，+62 含 NeverStream 与 bIsStreamable。0x92E2908 先读资产 +62。位 3 关闭时选总数减渲染数据 +200。开启时，0x10AA42C0 要求 NeverStream 关闭、总级数大于虚表 +624 的返回值，并且随后取到的 +61 非零，才选 +61，否则回退到 +624。检出的 6 张相关表中 +616 为 0x1B14C428，+624 为 0x1B14C440，分别读取渲染数据 +8、+199。本例 +199 为 1，+200 为 1。未把 +60 当成 +61。</li>
+<li><strong>进一步展开资源量 R。</strong> 资产表 0x1EEF54C8 的 +368 为 0x1B148BA0。0x13ACF738 → 0x10E2FE80 的对象自身及子对象费用保留为五段输入 base。0x1B148C08 在第一段加 216，第五段加 <code>8×LOD数组容量 + 576×LOD条数</code>。从渲染数据 +200 起逐级，0x1B147C58 计顶点和索引，加 <code>28×该级+412</code>。此处忽略 +384 的索引，附表 +248 由 0x19A65964 的平台判定决定，不能直接复用 CPU 影子公式。有 +416 目标时第一段另加 560 和目标 +220，有 +568 时加 120，资产 +88 的两项容量另乘 12 和 2。资产 +200 的两项 CPU 标志见 <code>Engine.hpp</code> 第 41600、41603 行。256 组共 640 个合成资产逐一对上选中数、G、资源五段、清单和位置统计。基类资源量和碰撞仍由实验给出。</li>
+<li>本例基类费用全零。资源统计始终只查末级，第五段为 <code>2×8 + 2×576 + 2000 + 100×2 = 3368</code>。合计 R=3584。第一路选一级时 G=2048，网格量为 max(G,R)=3584，右移 10 位得 3。选两级时 G=10240，右移 10 位得 10。第二路不会改写资产 +61，因此最后一组数值分开。</li>
+</ol>
+<p><strong>时间边界。</strong> 先调用需求生产段，再让位置统计读取同一合成资产，并让视角统计读取同一资源快照。资源队列刷新在实验中保持不变。真实任务中位置统计早于本次视角 +344 的刷新，不保证两处读到同一帧。以上说明两者如何关联及如何分开。尚未复原相机、距离到 s0/s11 的全过程或所有限额分支。</p>
+<p><code>pair-position.json</code> 和 <code>pair-view.json</code> 是第三组的两个输入。可直接交给 <code>dfm_pixel.py</code>。<code>dfm_build.py</code> 中 <code>pair_input(1..3, view)</code> 可切换三组。共 18 张实验图均逐通道比对，其中这 6 张额外检查 +61 初始清零再由原需求段写入。</p>
+<h3>六、采样点从哪来，排序的影响在哪里</h3>
+<p><code>OpenWorldStreaming.hpp</code> 第 1215、1229、1233 行与 0x1BD6A098/0x1BD6A0A0 对应显式 SortProfileArea。0x933AE44 → 0x92822E0。0x9282368 使用配置 +104 的普通区域数组和 +112 的条数，按区域内 +44 的 bOverAllArea 升序稳定排序。每条 128 字节，连同点数组指针移动。+120 的 PSO 表未变。1,143 组覆盖长度 0 至 9 的全部布尔组合以及较长数组。</p>
+<p>七个后缀同为 east 的区域标志为 <code>[1,0,1,0,1,0,1]</code>。显式排序后的原下标序列为 <code>[1,3,5,0,2,4,6]</code>。ProfilePrepareData 命中第一个匹配项。排序前首点 X=5，排序后 X=16，两个平台分别展开为 12、6 个位姿。没有看到这个准备入口自动排序。要复算正式任务，必须保留实际数组顺序。排序不能补造区域点集。</p>
+<p>普通区域、Mask、PSO、Hydrant 与 AActor 前 214 个虚表槽的差异限于析构相关槽。Spline 对 USceneComponent 的前 181 个槽也只有 +8 不同。<code>OpenWorldStreaming.hpp</code> 第 2158–2236 行附近，普通区域构造 0x11A32A9C 的自有写入清 +912，两种初始字节下均未自行写 +916 Space、+920 SampleMethod。PSO 构造 0x11A32398 在 0x11A323FC 写 +880、+884 为 800、6400。Spline 构造 0x1313CD74 的 +576 约为 0.01。父类和组件服务由实验适配。不能把 PSO 两项默认值套给普通区域，也不能凭这些构造推出 NavMesh、碰撞或 Hydrant 烘焙算法。</p>
+<h3>七、预测与验收边界</h3>
+<p>0x133A7AA0 该入口返回 Shipping，0x13217AC8 另外按项目默认对象 +208 取值。对两个预测重载 0x92E95B8、0x92E97EC 各跑五档和五种日志级别，总计 50 次。0x19627D74–0x19627E44 对非零初值初始化后为双零。调用侧 0x92E973C、0x92E9960 取 0x200BF138 默认值。0x1F6A8DB0 至少为 2 时才出现 <code>GetScenePerformanceColorValues Failed Macro ORT_API_MANUAL_INIT Was Not Defined</code>，对应源行号参数 2784、2823。门槛为 0 或 1 时没有该日志，输出同为零。只见复制 GPU 权重，未见读取两条非零视角或 RT 表。不能据静默、候选特征或本次绿格推出模型已启用。</p>
+<p>本轮新增的是六个位置字段更上游的计算、三项候选特征的残留来源和两条 PIX 回执路径。144 项固定名的生产覆盖计数保持不变。仍需普通区域原始点表的生成过程、状态 5 的真实渲染统计首写和推进者、启用模型时的预处理及输出、同轮原始读数与视角、有效预算、原图、报告及回执。缺少这些材料，无法认定客户端已从真实原始读数完整复原。</p><p><a href="Perf-Heatmap-Build-20261229.md">组件与回执专题</a> · <a href="dfm_build.py">复算器</a> · <a href="build-input.json">组件输入</a> · <a href="build-observations.json">实验记录</a> · <a href="build.log">离线日志</a> · <a href="pair-position.json">同资产位置输入</a> · <a href="pair-view.json">同资产视角输入</a></p>
+</main><script>
+const by=id=>document.getElementById(id),F=Math.fround,grid=by('grid'),ctx=grid.getContext('2d'),names=['A · 视角 1','B · 视角 2','C · 同像素另一位置','D · 右侧采样源','ref · 画质参考值'];
+const inputs=['a','b','c','d','ref'];
+function reset(){
+ const m=by('mode').value==='rss',vals=m?[1572864,2359296,2097152,2621440,2147483648]:[210,330,270,360,300];
+ by('numbers').innerHTML=names.map((n,i)=>'<label '+(i===4?'style="grid-column:1 / -1"':'')+'>'+n+(i===4&&m?'（字节）':'')+'<input id="'+inputs[i]+'" min="'+(i===4?1:0)+'" step="1" type="number" value="'+vals[i]+'"></label>').join('');
+ by('xx').value=204;by('yy').value=200;by('kind').value='mobile';by('viewmode').value='all'; render()
+}
+function render(){
+ let z=inputs.map(s=>by(s).valueAsNumber),x=by('xx').valueAsNumber,y=by('yy').valueAsNumber,m=by('mode').value==='rss';
+ ctx.clearRect(0,0,630,630);by('why').textContent='';by('delta').textContent='';
+ if(![...z,x,y].every(n=>Number.isSafeInteger(n)&&n>=0)||z[4]<1||Math.max(...z.slice(0,4))>4294967295||Math.max(x,y)>1023){by('res').textContent='请输入有效非负整数。示例读数限 32 位，预算为正，像素为 0–1023。';return}
+ const [a,b,c,d,ref]=z.map((q,i)=>F(i<4&&m?q*1024:q));
+ const first=by('viewmode').value==='first';
+ function makeSources(one){
+ const readings=[a,one?-1:b,c],v=Math.max(...readings);
+ const group=[[200,200,v,['A','B','C'].filter((_,i)=>readings[i]===v).join('/')],[208,200,d,'D']];
+ if(!m)group.push([192,200,240,'左侧'],[200,208,0,'下方']);
+ return group
+ }
+ const complete=makeSources(false),flat=makeSources(true),sources=first?flat:complete,v=sources[0][2];
+ const bands=by('kind').value==='mobile'?[[.8,'00FF00'],[1,'FFFF00'],[1.2,'FF0000'],[Infinity,'9500DA']]:[[1,'00FF00'],[1.2,'FFFF00'],[1.4,'FF0000'],[2,'FF00FF'],[Infinity,'0000FF']];
+ function pixel(i,j,group=sources){
+ let r=21,k=-1,who='',ties=0;
+ for(const [u,w,f,n] of group){const h=Math.max(Math.abs(i-u),Math.abs(j-w));if(h>20||h>r)continue;
+ if(h<r){ties=0;k=-1}ties++;r=h;if(f>k){k=f;who=n}else if(f===k)who+='/'+n}
+ let q=F(k/ref),color=k<0?'#00000000':'#'+bands.find(b=>q<F(b[0]))[1]+'FF';return {k,r,q,color,who,ties}
+ }
+ let all=[],dv=0,dc=0;
+ for(let j=0;j<63;j++)for(let i=0;i<63;i++){
+ let p=pixel(i+173,j+173),other=pixel(i+173,j+173,first?complete:flat);
+ dv+=p.k!==other.k;dc+=p.color!==other.color;
+ ctx.fillStyle=p.color;ctx.fillRect(i*10,j*10,10,10);all.push(p.color)}
+ window.pixels=all;
+ by('delta').textContent='全部视角与首视角相比，'+dv+' 个像素数值不同，'+dc+' 个像素颜色不同。';
+ for(let [i,j] of sources){ctx.beginPath();ctx.arc((i-173)*10+5,(j-173)*10+5,5,0,Math.PI*2);ctx.strokeStyle='#122839';ctx.lineWidth=5;ctx.stroke();ctx.strokeStyle='white';ctx.lineWidth=2;ctx.stroke()}
+ ctx.strokeStyle='#102537';ctx.lineWidth=5;ctx.strokeRect((x-173)*10-4,(y-173)*10-4,18,18);ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.strokeRect((x-173)*10-4,(y-173)*10-4,18,18);
+ let p=pixel(x,y);
+ by('res').innerHTML='<span id="dot" style="background:'+p.color+'"></span><b>'+p.color+'</b>　('+x+', '+y+') · 索引 '+(1024*y+x)+'<br>'+(p.k<0?'半径 20 内没有原始源。浮点槽保留 −1，透明。':(p.r===0?'直接点':'第 '+p.r+' 圈补洞')+' · '+(p.ties>1?p.ties+' 个源等距，取较大值 · ':'')+'来源 '+p.who+'<br>取值 '+p.k.toLocaleString('en-US')+' ÷ '+ref.toLocaleString('en-US')+' = '+Number(p.q.toPrecision(9)));
+ by('why').textContent=(first?'只保留 A 的值 ':'先合并 A 和 B 得 ')+(first?a:Math.max(a,b)).toLocaleString('en-US')+'，再与 C 比较得 '+v.toLocaleString('en-US')+'。D 的值为 '+d.toLocaleString('en-US')+'。'+(m?'各输入 kB 先乘 1024，字段转成单精度。':'按字段取大，零值也会着色。')
+}
+grid.onclick=e=>{let b=grid.getBoundingClientRect();by('xx').value=173+Math.floor((e.clientX-b.left)*63/b.width);by('yy').value=173+Math.floor((e.clientY-b.top)*63/b.height);render()};
+function demoB(low,first){
+ by('mode').value='rss';reset();by('xx').value=200;by('c').value=1835008;by('b').value=low?1703936:2359296;
+ by('viewmode').value=first?'first':'all';render()
+}
+by('high').onclick=()=>demoB(false,false);by('low').onclick=()=>demoB(true,false);by('loss').onclick=()=>demoB(false,true);
+by('viewmode').onchange=render;by('mode').onchange=reset;by('kind').onchange=render;by('reset').onclick=reset;
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{[by('xx').value,by('yy').value]=b.dataset.p.split(',');render()});
+by('lab').addEventListener('input',e=>{if(e.target.tagName==='INPUT')render()});reset();
+const rows=[...document.querySelectorAll('.catalog tbody tr')];by('filter').oninput=()=>{let q=by('filter').value.toLowerCase().trim(),n=0;for(let r of rows){r.hidden=!r.textContent.toLowerCase().includes(q);if(!r.hidden)n++}by('count').textContent=n+' / 144 项'};
+function renderP0(){
+ const ids=['outer','inner','budget','soc','ticks'],[out,v,b,s,t]=ids.map(i=>by(i).valueAsNumber);
+ if(!ids.slice(0,3).every(i=>by(i).value!==''&&by(i).validity.valid)){by('p0res').textContent='请填写有效毫秒数。计时非负，预算至少 0.001，最大 60000。'}
+ else{
+ const q=F(F(v)/F(b)),hd=by('p0pal').value==='hd',bands=hd?[[1,'00FF00'],[1.2,'FFFF00'],[1.4,'FF0000'],[2,'FF00FF'],[Infinity,'0000FF']]:[[.8,'00FF00'],[1,'FFFF00'],[1.2,'FF0000'],[Infinity,'9500DA']];
+ const color='#'+bands.find(pair=>q<F(pair[0]))[1]+'FF';
+ by('p0res').innerHTML='<i style="background:'+color+'"></i><b>'+color+'</b><br>视角 '+Number(F(v).toPrecision(8))+' ÷ 预算 '+Number(F(b).toPrecision(8))+' = '+Number(q.toPrecision(9))+'<br>外层 '+out+' ms，仅供比较。'+(v===0?'当前是有颜色的零值。':'');
+ }
+ by('p0state').textContent=ids.slice(3).every(i=>by(i).value!==''&&by(i).validity.valid)?'计数 '+s+' − '+t+' = '+(s-t)+'　·　状态 5　·　游标 7':'计数和次数须为 0 到 99999 的整数。'
+}
+by('p0calc').addEventListener('input',renderP0);by('p0pal').onchange=renderP0;
+by('copygpu').onclick=()=>{by('inner').value=by('outer').value;renderP0()};
+by('clearcase').onclick=()=>{for(let e of by('p0calc').querySelectorAll('input'))e.value=e.defaultValue;by('p0pal').value='mobile';renderP0()};
+renderP0()
+</script></body></html>
+

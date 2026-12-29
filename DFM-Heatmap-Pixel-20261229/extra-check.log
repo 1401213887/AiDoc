@@ -1,0 +1,14 @@
+OK overlay linear RGB lookup, 256/256
+Synthetic inputs, C runtime adapters for strlen, strcmp, decimal atol and local ucrt powf
+OK VmRSS kB 1572864 -> 1610612736 bytes
+OK VmRSS kB 2359296 -> 2415919104 bytes
+OK VmRSS kB 2097152 -> 2147483648 bytes
+OK VmRSS kB 2621440 -> 2684354560 bytes
+OK VmRSS kB 0 -> 0 bytes
+OK VmRSS kB 87 -> 89088 bytes
+OK 3 unsupported VmRSS formats gave zero
+OK overlay 2 formats x 4 coefficients x 209 = 1672 RGBA, includes transparent and opaque black
+OK 100 optional crop rectangle bounds, positive intersecting spans
+OK producer writes 12 x (13 container/PVS + 18 physics + 11 streaming) and extra RequiredSkeletalMeshPool
+OK 2 predictor overloads x 5 grades x 4 buffers, no reads from input objects, result=(0,0). Zero vector provided. Weight container copy/destruction adapted.
+OK 5 x final arithmetic steps for UsedPhysical, AvailablePhysical incl fallback, StreamingTime, 3 shifted sizes, 2 HISM counts, MeshLODCount

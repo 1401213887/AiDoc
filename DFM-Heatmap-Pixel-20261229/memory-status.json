@@ -1,0 +1,93 @@
+{
+  "note": "合成 /proc/self/status 文本片段，保留行尾换行和数字前的空格。",
+  "metric": "Memory",
+  "quality": 2,
+  "palette": "mobile",
+  "references": [
+    1342177280,
+    1610612736,
+    2147483648,
+    2684354560,
+    3221225472
+  ],
+  "points": [
+    {
+      "xy": [
+        0,
+        0
+      ]
+    },
+    {
+      "xy": [
+        512,
+        512
+      ]
+    },
+    {
+      "xy": [
+        100,
+        100
+      ],
+      "views": [
+        {
+          "raw": {
+            "status": "Name: sample\nVmRSS:\t  1572864 kB\n"
+          }
+        },
+        {
+          "raw": {
+            "status": "Name: sample\nVmRSS:\t  2359296 kB\n"
+          }
+        }
+      ]
+    },
+    {
+      "xy": [
+        100.1,
+        100.1
+      ],
+      "views": [
+        {
+          "raw": {
+            "status": "Name: sample\nVmRSS:\t  2097152 kB\n"
+          }
+        }
+      ]
+    },
+    {
+      "xy": [
+        104,
+        100
+      ],
+      "views": [
+        {
+          "raw": {
+            "status": "Name: sample\nVmRSS:\t  2621440 kB\n"
+          }
+        }
+      ]
+    }
+  ],
+  "inspect": [
+    [
+      200,
+      200
+    ],
+    [
+      201,
+      200
+    ],
+    [
+      204,
+      200
+    ],
+    [
+      228,
+      220
+    ],
+    [
+      229,
+      220
+    ]
+  ]
+}

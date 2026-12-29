@@ -1,0 +1,210 @@
+{
+  "metric": "BasePassDrawCallNum",
+  "palette": "mobile",
+  "quality": 2,
+  "reference": 300.0,
+  "minimum": [
+    0.0,
+    0.0
+  ],
+  "maximum": [
+    512.0,
+    512.0
+  ],
+  "k": 2,
+  "size": [
+    1024,
+    1024
+  ],
+  "source_pixels": 4,
+  "filled": 2661,
+  "blank": 1045911,
+  "events": [
+    {
+      "point": 0,
+      "excluded": true
+    },
+    {
+      "point": 1,
+      "excluded": true
+    },
+    {
+      "point": 2,
+      "pixel": [
+        200,
+        200
+      ],
+      "index": 205000,
+      "reading": 330.0,
+      "merged": 330.0
+    },
+    {
+      "point": 3,
+      "pixel": [
+        200,
+        200
+      ],
+      "index": 205000,
+      "reading": 270.0,
+      "merged": 330.0
+    },
+    {
+      "point": 4,
+      "pixel": [
+        208,
+        200
+      ],
+      "index": 205008,
+      "reading": 360.0,
+      "merged": 360.0
+    },
+    {
+      "point": 5,
+      "pixel": [
+        192,
+        200
+      ],
+      "index": 204992,
+      "reading": 240.0,
+      "merged": 240.0
+    },
+    {
+      "point": 6,
+      "pixel": [
+        200,
+        208
+      ],
+      "index": 213192,
+      "reading": 0.0,
+      "merged": 0.0
+    },
+    {
+      "point": 7,
+      "excluded": true
+    }
+  ],
+  "pixels": [
+    {
+      "pixel": [
+        200,
+        200
+      ],
+      "index": 205000,
+      "ring": 0,
+      "value": 330.0,
+      "ratio": 1.100000023841858,
+      "RGBA": "#FF0000FF",
+      "matching_points": [
+        2
+      ]
+    },
+    {
+      "pixel": [
+        201,
+        200
+      ],
+      "index": 205001,
+      "ring": 1,
+      "value": 330.0,
+      "ratio": 1.100000023841858,
+      "RGBA": "#FF0000FF",
+      "matching_points": [
+        2
+      ]
+    },
+    {
+      "pixel": [
+        204,
+        200
+      ],
+      "index": 205004,
+      "ring": 4,
+      "value": 360.0,
+      "ratio": 1.2000000476837158,
+      "RGBA": "#9500DAFF",
+      "matching_points": [
+        4
+      ]
+    },
+    {
+      "pixel": [
+        208,
+        200
+      ],
+      "index": 205008,
+      "ring": 0,
+      "value": 360.0,
+      "ratio": 1.2000000476837158,
+      "RGBA": "#9500DAFF",
+      "matching_points": [
+        4
+      ]
+    },
+    {
+      "pixel": [
+        192,
+        200
+      ],
+      "index": 204992,
+      "ring": 0,
+      "value": 240.0,
+      "ratio": 0.800000011920929,
+      "RGBA": "#FFFF00FF",
+      "matching_points": [
+        5
+      ]
+    },
+    {
+      "pixel": [
+        200,
+        208
+      ],
+      "index": 213192,
+      "ring": 0,
+      "value": 0.0,
+      "ratio": 0.0,
+      "RGBA": "#00FF00FF",
+      "matching_points": [
+        6
+      ]
+    },
+    {
+      "pixel": [
+        228,
+        220
+      ],
+      "index": 225508,
+      "ring": 20,
+      "value": 360.0,
+      "ratio": 1.2000000476837158,
+      "RGBA": "#9500DAFF",
+      "matching_points": [
+        4
+      ]
+    },
+    {
+      "pixel": [
+        229,
+        220
+      ],
+      "index": 225509,
+      "ring": -1,
+      "value": null,
+      "ratio": null,
+      "RGBA": "#00000000",
+      "matching_points": []
+    },
+    {
+      "pixel": [
+        0,
+        200
+      ],
+      "index": 204800,
+      "ring": -1,
+      "value": null,
+      "ratio": null,
+      "RGBA": "#00000000",
+      "matching_points": []
+    }
+  ]
+}

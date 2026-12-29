@@ -1,0 +1,16 @@
+Build ID 8cbb29a1d7283485daf2afc5f257fefb76e96b13
+External stop vs admission of next Tick. Offline ARM64 sections. Synthetic table, scene, config lookup, file and command sinks. No game or network.
+OK view 0 Memory bytes 1610612736 DrawCall and GPUTime slots zero, PointLightNum sentinel retained before any later render producer
+OK view 1 Memory bytes 2415919104 DrawCall and GPUTime slots zero, PointLightNum sentinel retained before any later render producer
+OK view 0 Memory bytes 1879048192 DrawCall and GPUTime slots zero, PointLightNum sentinel retained before any later render producer
+OK view 0 Memory bytes 2684354560 DrawCall and GPUTime slots zero, PointLightNum sentinel retained before any later render producer
+OK integrated Memory mobile 1048576 values & RGBA 2 2007
+first test [('stop', 5), ('end', 5), ('save', 5), ('image', 5), ('transition', 7), ('destructor', 7), ('free', 7)]
+tick count 240 SaveProfileImage entries 0
+last count 240 SaveProfileImage entries 36
+stop count 240 SaveProfileImage entries 18
+Draw stop type 0 counter 2 events [('stop', 5), ('end', 5), ('save', 5), ('image', 5), ('draw', 5), ('transition', 7), ('destructor', 7), ('free', 7)] path ['LabSaved/MapAnalyse_Lab_2-2026-12-29-01.json'] PNG 40068 d4dbe9b8752fa6493e1f0de8cb693234c23a5eded2f2ed52ba76ae38a4062e5f
+Draw last type 0 counter 0 events [('end', 6), ('save', 6), ('image', 6), ('draw', 6), ('transition', 7), ('print', 7)] path ['LabSaved/MapAnalyse_Lab_2-2026-12-29-01.json'] PNG 40068 d4dbe9b8752fa6493e1f0de8cb693234c23a5eded2f2ed52ba76ae38a4062e5f
+Draw stop type 2 counter 0 events [('stop', 5), ('end', 5), ('save', 5), ('image', 5), ('draw', 5), ('transition', 7), ('destructor', 7), ('free', 7)] path ['LabSaved/'] PNG 40068 d4dbe9b8752fa6493e1f0de8cb693234c23a5eded2f2ed52ba76ae38a4062e5f
+Draw stop type 3 counter -4 events [('stop', 5), ('end', 5), ('save', 5), ('image', 5), ('draw', 5), ('transition', 7), ('destructor', 7), ('free', 7)] path ['LabSaved/MapAnalyse_Lab_2-2026-12-29-01.json'] PNG 40068 d4dbe9b8752fa6493e1f0de8cb693234c23a5eded2f2ed52ba76ae38a4062e5f
+OK 720 branches. Active 5 vs 6 vs stop. Four additional buffers and re-encoded PNGs. 5 positions, 4 details. Same data. Cursor 4 of 12 synthetic transforms in all cases. File path only, writer not called. Simulated destruction/free, no external command or transport.

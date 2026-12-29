@@ -1,0 +1,26 @@
+Same-build, offline, simulated inputs for the heatmap. zlib adapter 1.3.1.zlib-ng
+Build ID 8cbb29a1d7283485daf2afc5f257fefb76e96b13
+Input is synthetic status text and identity camera rotation API. Stage 1 includes actual Memory reader, type check, detail constructor, Memory write, array append, original 388-byte copy. Position creation from XYZ, bounds and automatic dimensions included. Synthetic table row and position keys, container and C runtime adapters.
+OK view 0 Memory bytes 1610612736 DrawCall and GPUTime slots zero, PointLightNum sentinel retained before any later render producer
+OK view 1 Memory bytes 2415919104 DrawCall and GPUTime slots zero, PointLightNum sentinel retained before any later render producer
+OK view 0 Memory bytes 2147483648 DrawCall and GPUTime slots zero, PointLightNum sentinel retained before any later render producer
+OK view 0 Memory bytes 2684354560 DrawCall and GPUTime slots zero, PointLightNum sentinel retained before any later render producer
+diff 0 (array([-1.0000000e+00,  2.4159191e+09,  2.6843546e+09], dtype=float32), array([1046567,     712,    1297])) -1.0 -1.0 0
+OK integrated Memory mobile 1048576 values & RGBA 2 2007
+PNG Memory 1024 1024 40068 d4dbe9b8752fa6493e1f0de8cb693234c23a5eded2f2ed52ba76ae38a4062e5f (1, 8, 15, 8, 1)
+4 synthetic status readings -> stage-wise native 304/664-byte records -> buffer -> SaveProfileImage -> PNG -> memory writer
+PNG trial0 1 1 70 74c6a2e85eff5706d9b858ec7bba8a79b8ce6560a3e328470075c5d5a4242f42 (1, 8, 15, 8, 1)
+PNG trial1 1 11 123 3f46591c5e906c77ea07b258eb3d02476f4174e59ee6f75565b47a57f56d4f97 (1, 8, 15, 8, 1)
+PNG trial2 9 1 103 ce713739155f9762af123c4e948904cc977eacabfb47c30fb07355f75b46b534 (1, 8, 15, 8, 1)
+PNG trial3 2 3 95 6adf7880650e806741ad76a40002316c4e7f328071aa327b2e3c43e80bd97b2b (1, 8, 15, 8, 1)
+OK quality perturbations 0/10/50/99 vs native parameter 100 3
+PNG trial4 3 2 93 2f68de90f4c1230e4e5215c2b28b351f74c171d81fd7edcb5a9c697277356cd4 (1, 8, 15, 8, 1)
+PNG trial5 4 3 120 b20856d6c38b6dbe82467297aaf092bca3f86dd091d75e9de5ca414325815f5d (1, 8, 15, 8, 1)
+PNG trial6 4 4 138 b23be2fe4c72b5ae1b1a140fff00e399c22a9935c55dc89ce7bb8524fce9ca3c (1, 8, 15, 8, 1)
+PNG trial7 4 5 154 3f2eeeececf745c763d9552974520d6c4585a1ea6decfa8cbf5dd15a30310995 (1, 8, 15, 8, 1)
+PNG trial8 7 7 280 912a262ba384cfd7822f2a80270d7809d10e7b876fd97c76027f815ee581a58e (1, 8, 15, 8, 1)
+PNG trial9 31 13 1786 fcaa3ec9b7d550fe633d49a3f4aa353d1dbf41115ec8901d40c3dda24d57a16b (1, 8, 15, 8, 1)
+PNG trial10 77 127 41536 8c7ba45eb5f76fed8b1fd7b725b1b4833070f188b005e1e5b1bff281f5351a57 (1, 8, 15, 8, 1)
+OK quality perturbations 0/10/50/99 vs native parameter 100 10
+PNG trial11 128 256 138853 17003af1fa767f38306e4ccb1a919c86b6a94dfd02012ce2ab8ea0149da1baa6 (1, 8, 15, 8, 1)
+PNG trial12 512 33 71467 5e6388ed038531a58d79bfc67159f13badbc018dfd3df2404027bf17d6cbb719 (1, 8, 15, 8, 1)

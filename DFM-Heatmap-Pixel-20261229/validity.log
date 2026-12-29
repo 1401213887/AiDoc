@@ -1,0 +1,35 @@
+Build ID 8cbb29a1d7283485daf2afc5f257fefb76e96b13
+OK PerfGear 256 sets + 2560 synthetic config overrides, input->stored internal->visible [(0, 0), (1, 1), (2, 2), (3, 3), (4, 4), (12, 5), (7, 6), (8, 7), (9, 8), (5, 9), (10, 10), (11, 11), (12, 5)]
+OK static special names and 60 actual FAnalyseInfo keys initialized, copied, compared to CSV
+OK cached map lookup with actual row conversion, duplicate first, exact key ignores ASCII case, two missing keys
+Build ID 8cbb29a1d7283485daf2afc5f257fefb76e96b13
+Synthetic numeric JSON API and container adapters, no runtime files, network or device. Fixed fields only.
+Nested 0/1/2/4 views, both platform flags. Only HD requests ScenePerformanceGPU and ScenePerformanceRT. PrimitiveComponentNum queried twice per view and set twice to identical values.
+empty views flat {}
+empty views mobile 84 all zero and green 1681 transparent 2415
+empty views hd 84 all zero and green 1681 transparent 2415
+Build ID 8cbb29a1d7283485daf2afc5f257fefb76e96b13
+External stop vs admission of next Tick. Offline ARM64 sections. Synthetic table, scene, config lookup, file and command sinks. No game or network.
+OK view 0 Memory bytes 1610612736 DrawCall and GPUTime slots zero, PointLightNum sentinel retained before any later render producer
+OK view 1 Memory bytes 2415919104 DrawCall and GPUTime slots zero, PointLightNum sentinel retained before any later render producer
+OK view 0 Memory bytes 1879048192 DrawCall and GPUTime slots zero, PointLightNum sentinel retained before any later render producer
+OK view 0 Memory bytes 2684354560 DrawCall and GPUTime slots zero, PointLightNum sentinel retained before any later render producer
+OK integrated Memory mobile 1048576 values & RGBA 2 2007
+full stop at 5 positions 5 views 4 RGBA [([200, 200], '#FF0000FF'), ([204, 200], '#9500DAFF'), ([208, 200], '#9500DAFF'), ([228, 220], '#9500DAFF'), ([229, 220], '#00000000')] colors [('00ff00ff', 0), ('ff0000ff', 712), ('9500daff', 1297), ('00000000', 1046567)] d4dbe9b8752fa6493e1f0de8cb693234c23a5eded2f2ed52ba76ae38a4062e5f
+absent stop at 1 positions 4 views 3 RGBA [([200, 200], '#FF0000FF'), ([204, 200], '#FF0000FF'), ([208, 200], '#FF0000FF'), ([228, 220], '#00000000'), ([229, 220], '#00000000')] colors [('00ff00ff', 0), ('ff0000ff', 1681), ('9500daff', 0), ('00000000', 1046895)] 5e8b0c143efe429464dcb9d4a1d923a19af9d102f430e71d28b4fe071466a3c1
+empty stop at 4 positions 5 views 3 RGBA [([200, 200], '#FF0000FF'), ([204, 200], '#FF0000FF'), ([208, 200], '#00FF00FF'), ([228, 220], '#00FF00FF'), ([229, 220], '#00000000')] colors [('00ff00ff', 712), ('ff0000ff', 1297), ('9500daff', 0), ('00000000', 1046567)] 728ff194da62e87c3dcb8368c0e6485a684161c81416602b82ee3db3479b29de
+empty stop at 3 positions 5 views 3 RGBA [([200, 200], '#FF0000FF'), ([204, 200], '#FF0000FF'), ([208, 200], '#00FF00FF'), ([228, 220], '#00FF00FF'), ([229, 220], '#00000000')] colors [('00ff00ff', 712), ('ff0000ff', 1297), ('9500daff', 0), ('00000000', 1046567)] 728ff194da62e87c3dcb8368c0e6485a684161c81416602b82ee3db3479b29de
+empty stop at 2 positions 5 views 3 RGBA [([200, 200], '#FF0000FF'), ([204, 200], '#FF0000FF'), ([208, 200], '#00FF00FF'), ([228, 220], '#00FF00FF'), ([229, 220], '#00000000')] colors [('00ff00ff', 712), ('ff0000ff', 1297), ('9500daff', 0), ('00000000', 1046567)] 728ff194da62e87c3dcb8368c0e6485a684161c81416602b82ee3db3479b29de
+zero stop at 5 positions 5 views 4 RGBA [([200, 200], '#FF0000FF'), ([204, 200], '#FF0000FF'), ([208, 200], '#00FF00FF'), ([228, 220], '#00FF00FF'), ([229, 220], '#00000000')] colors [('00ff00ff', 712), ('ff0000ff', 1297), ('9500daff', 0), ('00000000', 1046567)] 728ff194da62e87c3dcb8368c0e6485a684161c81416602b82ee3db3479b29de
+OK lab preconfigured stops in 1/2/3/4/5. All buffers and reconstructed PNGs. No real task or file writes.
+Build ID 8cbb29a1d7283485daf2afc5f257fefb76e96b13
+External stop vs admission of next Tick. Offline ARM64 sections. Synthetic table, scene, config lookup, file and command sinks. No game or network.
+OK view 0 Memory bytes 1610612736 DrawCall and GPUTime slots zero, PointLightNum sentinel retained before any later render producer
+OK view 1 Memory bytes 2415919104 DrawCall and GPUTime slots zero, PointLightNum sentinel retained before any later render producer
+OK view 0 Memory bytes 1879048192 DrawCall and GPUTime slots zero, PointLightNum sentinel retained before any later render producer
+OK view 0 Memory bytes 2684354560 DrawCall and GPUTime slots zero, PointLightNum sentinel retained before any later render producer
+OK integrated Memory mobile 1048576 values & RGBA 2 2007
+absent stop at 1 positions 4 views 3 RGBA [([200, 200], '#FF0000FF'), ([204, 200], '#FF0000FF'), ([208, 200], '#FF0000FF'), ([228, 220], '#00000000'), ([229, 220], '#00000000')] colors [('00ff00ff', 0), ('ff0000ff', 1681), ('9500daff', 0), ('00000000', 1046895)] 5e8b0c143efe429464dcb9d4a1d923a19af9d102f430e71d28b4fe071466a3c1
+created position from state 1 [('transition', 2)] 0 0 1
+empty stop at 2 positions 5 views 3 RGBA [([200, 200], '#FF0000FF'), ([204, 200], '#FF0000FF'), ([208, 200], '#00FF00FF'), ([228, 220], '#00FF00FF'), ([229, 220], '#00000000')] colors [('00ff00ff', 712), ('ff0000ff', 1297), ('9500daff', 0), ('00000000', 1046567)] 728ff194da62e87c3dcb8368c0e6485a684161c81416602b82ee3db3479b29de
+OK real state 1 update to 2 then external stop. Synthetic first 4 positions. PNG matches explicit zero at state 5.

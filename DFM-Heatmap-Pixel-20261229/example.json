@@ -1,0 +1,15 @@
+{
+  "note": "合成样例，参考值和点位不代表 DFM 真实任务。只对已写入记录的指标复算。",
+  "metric": "BasePassDrawCallNum", "quality": 2, "palette": "mobile",
+  "references": [200, 250, 300, 350, 400],
+  "points": [
+    {"xy":[0,0]}, {"xy":[512,512]},
+    {"xy":[100,100], "views":[{"BasePassDrawCallNum":210},{"BasePassDrawCallNum":330}]},
+    {"xy":[100.1,100.1], "views":[{"BasePassDrawCallNum":270}]},
+    {"xy":[104,100], "views":[{"BasePassDrawCallNum":360}]},
+    {"xy":[96,100], "views":[{"BasePassDrawCallNum":240}]},
+    {"xy":[100,104], "views":[{"BasePassDrawCallNum":0}]},
+    {"xy":[0,100], "views":[{"BasePassDrawCallNum":800}]}
+  ],
+  "inspect":[[200,200],[201,200],[204,200],[208,200],[192,200],[200,208],[228,220],[229,220],[0,200]]
+}
