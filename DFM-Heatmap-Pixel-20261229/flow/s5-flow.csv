@@ -1,0 +1,321 @@
+﻿entry,layout,world,automation,player,firstTested,mapIndex,examined,mapName,sink,flag,count,command,gameMode,ai,arm,levels,state,cursor,counter
+start,first,1,-1,valid,0,0,0,East,player,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,first,1,-1,stale,0,0,0,East,engine,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,first,1,-1,flagged,0,0,0,East,engine,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,first,1,-1,absent,0,0,0,East,engine,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,first,1,0,valid,0,0,0,East,player,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,first,1,0,stale,0,0,0,East,engine,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,first,1,0,flagged,0,0,0,East,engine,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,first,1,0,absent,0,0,0,East,engine,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,first,1,1,valid,0,0,0,East,player,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,first,1,1,stale,0,0,0,East,engine,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,first,1,1,flagged,0,0,0,East,engine,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,first,1,1,absent,0,0,0,East,engine,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,first,1,2,valid,0,0,0,East,player,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,first,1,2,stale,0,0,0,East,engine,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,first,1,2,flagged,0,0,0,East,engine,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,first,1,2,absent,0,0,0,East,engine,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,first,0,-1,valid,0,0,0,,no-world,0,0,,,,,,5,3,2
+start,first,0,-1,stale,0,0,0,,no-world,0,0,,,,,,5,3,2
+start,first,0,-1,flagged,0,0,0,,no-world,0,0,,,,,,5,3,2
+start,first,0,-1,absent,0,0,0,,no-world,0,0,,,,,,5,3,2
+start,first,0,0,valid,0,0,0,,no-world,0,0,,,,,,5,3,2
+start,first,0,0,stale,0,0,0,,no-world,0,0,,,,,,5,3,2
+start,first,0,0,flagged,0,0,0,,no-world,0,0,,,,,,5,3,2
+start,first,0,0,absent,0,0,0,,no-world,0,0,,,,,,5,3,2
+start,first,0,1,valid,0,0,0,,no-world,0,0,,,,,,5,3,2
+start,first,0,1,stale,0,0,0,,no-world,0,0,,,,,,5,3,2
+start,first,0,1,flagged,0,0,0,,no-world,0,0,,,,,,5,3,2
+start,first,0,1,absent,0,0,0,,no-world,0,0,,,,,,5,3,2
+start,first,0,2,valid,0,0,0,,no-world,0,0,,,,,,5,3,2
+start,first,0,2,stale,0,0,0,,no-world,0,0,,,,,,5,3,2
+start,first,0,2,flagged,0,0,0,,no-world,0,0,,,,,,5,3,2
+start,first,0,2,absent,0,0,0,,no-world,0,0,,,,,,5,3,2
+start,skip,1,-1,valid,0,2,0|1|2,East,player,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,skip,1,-1,stale,0,2,0|1|2,East,engine,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,skip,1,-1,flagged,0,2,0|1|2,East,engine,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,skip,1,-1,absent,0,2,0|1|2,East,engine,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,skip,1,0,valid,0,2,0|1|2,East,player,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,skip,1,0,stale,0,2,0|1|2,East,engine,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,skip,1,0,flagged,0,2,0|1|2,East,engine,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,skip,1,0,absent,0,2,0|1|2,East,engine,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,skip,1,1,valid,0,2,0|1|2,East,player,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,skip,1,1,stale,0,2,0|1|2,East,engine,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,skip,1,1,flagged,0,2,0|1|2,East,engine,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,skip,1,1,absent,0,2,0|1|2,East,engine,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,skip,1,2,valid,0,2,0|1|2,East,player,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,skip,1,2,stale,0,2,0|1|2,East,engine,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,skip,1,2,flagged,0,2,0|1|2,East,engine,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,skip,1,2,absent,0,2,0|1|2,East,engine,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,skip,0,-1,valid,0,2,0|1|2,,no-world,0,0,,,,,,5,3,2
+start,skip,0,-1,stale,0,2,0|1|2,,no-world,0,0,,,,,,5,3,2
+start,skip,0,-1,flagged,0,2,0|1|2,,no-world,0,0,,,,,,5,3,2
+start,skip,0,-1,absent,0,2,0|1|2,,no-world,0,0,,,,,,5,3,2
+start,skip,0,0,valid,0,2,0|1|2,,no-world,0,0,,,,,,5,3,2
+start,skip,0,0,stale,0,2,0|1|2,,no-world,0,0,,,,,,5,3,2
+start,skip,0,0,flagged,0,2,0|1|2,,no-world,0,0,,,,,,5,3,2
+start,skip,0,0,absent,0,2,0|1|2,,no-world,0,0,,,,,,5,3,2
+start,skip,0,1,valid,0,2,0|1|2,,no-world,0,0,,,,,,5,3,2
+start,skip,0,1,stale,0,2,0|1|2,,no-world,0,0,,,,,,5,3,2
+start,skip,0,1,flagged,0,2,0|1|2,,no-world,0,0,,,,,,5,3,2
+start,skip,0,1,absent,0,2,0|1|2,,no-world,0,0,,,,,,5,3,2
+start,skip,0,2,valid,0,2,0|1|2,,no-world,0,0,,,,,,5,3,2
+start,skip,0,2,stale,0,2,0|1|2,,no-world,0,0,,,,,,5,3,2
+start,skip,0,2,flagged,0,2,0|1|2,,no-world,0,0,,,,,,5,3,2
+start,skip,0,2,absent,0,2,0|1|2,,no-world,0,0,,,,,,5,3,2
+start,exhaust,1,-1,valid,0,2,0|1,,no-more-maps,1,0,,,,,,5,3,2
+start,exhaust,1,-1,stale,0,2,0|1,,no-more-maps,1,0,,,,,,5,3,2
+start,exhaust,1,-1,flagged,0,2,0|1,,no-more-maps,1,0,,,,,,5,3,2
+start,exhaust,1,-1,absent,0,2,0|1,,no-more-maps,1,0,,,,,,5,3,2
+start,exhaust,1,0,valid,0,2,0|1,,no-more-maps,1,0,,,,,,5,3,2
+start,exhaust,1,0,stale,0,2,0|1,,no-more-maps,1,0,,,,,,5,3,2
+start,exhaust,1,0,flagged,0,2,0|1,,no-more-maps,1,0,,,,,,5,3,2
+start,exhaust,1,0,absent,0,2,0|1,,no-more-maps,1,0,,,,,,5,3,2
+start,exhaust,1,1,valid,0,2,0|1,,no-more-maps,1,0,,,,,,5,3,2
+start,exhaust,1,1,stale,0,2,0|1,,no-more-maps,1,0,,,,,,5,3,2
+start,exhaust,1,1,flagged,0,2,0|1,,no-more-maps,1,0,,,,,,5,3,2
+start,exhaust,1,1,absent,0,2,0|1,,no-more-maps,1,0,,,,,,5,3,2
+start,exhaust,1,2,valid,0,2,0|1,,no-more-maps,1,0,,,,,,5,3,2
+start,exhaust,1,2,stale,0,2,0|1,,no-more-maps,1,0,,,,,,5,3,2
+start,exhaust,1,2,flagged,0,2,0|1,,no-more-maps,1,0,,,,,,5,3,2
+start,exhaust,1,2,absent,0,2,0|1,,no-more-maps,1,0,,,,,,5,3,2
+start,exhaust,0,-1,valid,0,2,0|1,,no-more-maps,1,0,,,,,,5,3,2
+start,exhaust,0,-1,stale,0,2,0|1,,no-more-maps,1,0,,,,,,5,3,2
+start,exhaust,0,-1,flagged,0,2,0|1,,no-more-maps,1,0,,,,,,5,3,2
+start,exhaust,0,-1,absent,0,2,0|1,,no-more-maps,1,0,,,,,,5,3,2
+start,exhaust,0,0,valid,0,2,0|1,,no-more-maps,1,0,,,,,,5,3,2
+start,exhaust,0,0,stale,0,2,0|1,,no-more-maps,1,0,,,,,,5,3,2
+start,exhaust,0,0,flagged,0,2,0|1,,no-more-maps,1,0,,,,,,5,3,2
+start,exhaust,0,0,absent,0,2,0|1,,no-more-maps,1,0,,,,,,5,3,2
+start,exhaust,0,1,valid,0,2,0|1,,no-more-maps,1,0,,,,,,5,3,2
+start,exhaust,0,1,stale,0,2,0|1,,no-more-maps,1,0,,,,,,5,3,2
+start,exhaust,0,1,flagged,0,2,0|1,,no-more-maps,1,0,,,,,,5,3,2
+start,exhaust,0,1,absent,0,2,0|1,,no-more-maps,1,0,,,,,,5,3,2
+start,exhaust,0,2,valid,0,2,0|1,,no-more-maps,1,0,,,,,,5,3,2
+start,exhaust,0,2,stale,0,2,0|1,,no-more-maps,1,0,,,,,,5,3,2
+start,exhaust,0,2,flagged,0,2,0|1,,no-more-maps,1,0,,,,,,5,3,2
+start,exhaust,0,2,absent,0,2,0|1,,no-more-maps,1,0,,,,,,5,3,2
+start,none,1,-1,valid,0,0,,,no-more-maps,1,0,,,,,,5,3,2
+start,none,1,-1,stale,0,0,,,no-more-maps,1,0,,,,,,5,3,2
+start,none,1,-1,flagged,0,0,,,no-more-maps,1,0,,,,,,5,3,2
+start,none,1,-1,absent,0,0,,,no-more-maps,1,0,,,,,,5,3,2
+start,none,1,0,valid,0,0,,,no-more-maps,1,0,,,,,,5,3,2
+start,none,1,0,stale,0,0,,,no-more-maps,1,0,,,,,,5,3,2
+start,none,1,0,flagged,0,0,,,no-more-maps,1,0,,,,,,5,3,2
+start,none,1,0,absent,0,0,,,no-more-maps,1,0,,,,,,5,3,2
+start,none,1,1,valid,0,0,,,no-more-maps,1,0,,,,,,5,3,2
+start,none,1,1,stale,0,0,,,no-more-maps,1,0,,,,,,5,3,2
+start,none,1,1,flagged,0,0,,,no-more-maps,1,0,,,,,,5,3,2
+start,none,1,1,absent,0,0,,,no-more-maps,1,0,,,,,,5,3,2
+start,none,1,2,valid,0,0,,,no-more-maps,1,0,,,,,,5,3,2
+start,none,1,2,stale,0,0,,,no-more-maps,1,0,,,,,,5,3,2
+start,none,1,2,flagged,0,0,,,no-more-maps,1,0,,,,,,5,3,2
+start,none,1,2,absent,0,0,,,no-more-maps,1,0,,,,,,5,3,2
+start,none,0,-1,valid,0,0,,,no-more-maps,1,0,,,,,,5,3,2
+start,none,0,-1,stale,0,0,,,no-more-maps,1,0,,,,,,5,3,2
+start,none,0,-1,flagged,0,0,,,no-more-maps,1,0,,,,,,5,3,2
+start,none,0,-1,absent,0,0,,,no-more-maps,1,0,,,,,,5,3,2
+start,none,0,0,valid,0,0,,,no-more-maps,1,0,,,,,,5,3,2
+start,none,0,0,stale,0,0,,,no-more-maps,1,0,,,,,,5,3,2
+start,none,0,0,flagged,0,0,,,no-more-maps,1,0,,,,,,5,3,2
+start,none,0,0,absent,0,0,,,no-more-maps,1,0,,,,,,5,3,2
+start,none,0,1,valid,0,0,,,no-more-maps,1,0,,,,,,5,3,2
+start,none,0,1,stale,0,0,,,no-more-maps,1,0,,,,,,5,3,2
+start,none,0,1,flagged,0,0,,,no-more-maps,1,0,,,,,,5,3,2
+start,none,0,1,absent,0,0,,,no-more-maps,1,0,,,,,,5,3,2
+start,none,0,2,valid,0,0,,,no-more-maps,1,0,,,,,,5,3,2
+start,none,0,2,stale,0,0,,,no-more-maps,1,0,,,,,,5,3,2
+start,none,0,2,flagged,0,0,,,no-more-maps,1,0,,,,,,5,3,2
+start,none,0,2,absent,0,0,,,no-more-maps,1,0,,,,,,5,3,2
+start,single,1,-1,valid,0,0,0,X,player,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,single,1,-1,stale,0,0,0,X,engine,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,single,1,-1,flagged,0,0,0,X,engine,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,single,1,-1,absent,0,0,0,X,engine,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,single,1,0,valid,0,0,0,X,player,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,single,1,0,stale,0,0,0,X,engine,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,single,1,0,flagged,0,0,0,X,engine,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,single,1,0,absent,0,0,0,X,engine,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,single,1,1,valid,0,0,0,X,player,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,single,1,1,stale,0,0,0,X,engine,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,single,1,1,flagged,0,0,0,X,engine,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,single,1,1,absent,0,0,0,X,engine,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,single,1,2,valid,0,0,0,X,player,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,single,1,2,stale,0,0,0,X,engine,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,single,1,2,flagged,0,0,0,X,engine,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,single,1,2,absent,0,0,0,X,engine,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+start,single,0,-1,valid,0,0,0,,no-world,0,0,,,,,,5,3,2
+start,single,0,-1,stale,0,0,0,,no-world,0,0,,,,,,5,3,2
+start,single,0,-1,flagged,0,0,0,,no-world,0,0,,,,,,5,3,2
+start,single,0,-1,absent,0,0,0,,no-world,0,0,,,,,,5,3,2
+start,single,0,0,valid,0,0,0,,no-world,0,0,,,,,,5,3,2
+start,single,0,0,stale,0,0,0,,no-world,0,0,,,,,,5,3,2
+start,single,0,0,flagged,0,0,0,,no-world,0,0,,,,,,5,3,2
+start,single,0,0,absent,0,0,0,,no-world,0,0,,,,,,5,3,2
+start,single,0,1,valid,0,0,0,,no-world,0,0,,,,,,5,3,2
+start,single,0,1,stale,0,0,0,,no-world,0,0,,,,,,5,3,2
+start,single,0,1,flagged,0,0,0,,no-world,0,0,,,,,,5,3,2
+start,single,0,1,absent,0,0,0,,no-world,0,0,,,,,,5,3,2
+start,single,0,2,valid,0,0,0,,no-world,0,0,,,,,,5,3,2
+start,single,0,2,stale,0,0,0,,no-world,0,0,,,,,,5,3,2
+start,single,0,2,flagged,0,0,0,,no-world,0,0,,,,,,5,3,2
+start,single,0,2,absent,0,0,0,,no-world,0,0,,,,,,5,3,2
+finish,first,1,-1,valid,1,1,1,East,player,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,first,1,-1,stale,1,1,1,East,engine,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,first,1,-1,flagged,1,1,1,East,engine,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,first,1,-1,absent,1,1,1,East,engine,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,first,1,0,valid,1,1,1,East,player,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,first,1,0,stale,1,1,1,East,engine,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,first,1,0,flagged,1,1,1,East,engine,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,first,1,0,absent,1,1,1,East,engine,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,first,1,1,valid,1,1,1,East,player,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,first,1,1,stale,1,1,1,East,engine,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,first,1,1,flagged,1,1,1,East,engine,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,first,1,1,absent,1,1,1,East,engine,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,first,1,2,valid,1,1,1,East,player,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,first,1,2,stale,1,1,1,East,engine,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,first,1,2,flagged,1,1,1,East,engine,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,first,1,2,absent,1,1,1,East,engine,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,first,0,-1,valid,1,1,1,,no-world,1,0,,,,,,5,3,2
+finish,first,0,-1,stale,1,1,1,,no-world,1,0,,,,,,5,3,2
+finish,first,0,-1,flagged,1,1,1,,no-world,1,0,,,,,,5,3,2
+finish,first,0,-1,absent,1,1,1,,no-world,1,0,,,,,,5,3,2
+finish,first,0,0,valid,1,1,1,,no-world,1,0,,,,,,5,3,2
+finish,first,0,0,stale,1,1,1,,no-world,1,0,,,,,,5,3,2
+finish,first,0,0,flagged,1,1,1,,no-world,1,0,,,,,,5,3,2
+finish,first,0,0,absent,1,1,1,,no-world,1,0,,,,,,5,3,2
+finish,first,0,1,valid,1,1,1,,no-world,1,0,,,,,,5,3,2
+finish,first,0,1,stale,1,1,1,,no-world,1,0,,,,,,5,3,2
+finish,first,0,1,flagged,1,1,1,,no-world,1,0,,,,,,5,3,2
+finish,first,0,1,absent,1,1,1,,no-world,1,0,,,,,,5,3,2
+finish,first,0,2,valid,1,1,1,,no-world,1,0,,,,,,5,3,2
+finish,first,0,2,stale,1,1,1,,no-world,1,0,,,,,,5,3,2
+finish,first,0,2,flagged,1,1,1,,no-world,1,0,,,,,,5,3,2
+finish,first,0,2,absent,1,1,1,,no-world,1,0,,,,,,5,3,2
+finish,skip,1,-1,valid,1,3,1|2|3,East,player,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,skip,1,-1,stale,1,3,1|2|3,East,engine,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,skip,1,-1,flagged,1,3,1|2|3,East,engine,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,skip,1,-1,absent,1,3,1|2|3,East,engine,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,skip,1,0,valid,1,3,1|2|3,East,player,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,skip,1,0,stale,1,3,1|2|3,East,engine,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,skip,1,0,flagged,1,3,1|2|3,East,engine,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,skip,1,0,absent,1,3,1|2|3,East,engine,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,skip,1,1,valid,1,3,1|2|3,East,player,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,skip,1,1,stale,1,3,1|2|3,East,engine,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,skip,1,1,flagged,1,3,1|2|3,East,engine,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,skip,1,1,absent,1,3,1|2|3,East,engine,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,skip,1,2,valid,1,3,1|2|3,East,player,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,skip,1,2,stale,1,3,1|2|3,East,engine,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,skip,1,2,flagged,1,3,1|2|3,East,engine,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,skip,1,2,absent,1,3,1|2|3,East,engine,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,skip,0,-1,valid,1,3,1|2|3,,no-world,1,0,,,,,,5,3,2
+finish,skip,0,-1,stale,1,3,1|2|3,,no-world,1,0,,,,,,5,3,2
+finish,skip,0,-1,flagged,1,3,1|2|3,,no-world,1,0,,,,,,5,3,2
+finish,skip,0,-1,absent,1,3,1|2|3,,no-world,1,0,,,,,,5,3,2
+finish,skip,0,0,valid,1,3,1|2|3,,no-world,1,0,,,,,,5,3,2
+finish,skip,0,0,stale,1,3,1|2|3,,no-world,1,0,,,,,,5,3,2
+finish,skip,0,0,flagged,1,3,1|2|3,,no-world,1,0,,,,,,5,3,2
+finish,skip,0,0,absent,1,3,1|2|3,,no-world,1,0,,,,,,5,3,2
+finish,skip,0,1,valid,1,3,1|2|3,,no-world,1,0,,,,,,5,3,2
+finish,skip,0,1,stale,1,3,1|2|3,,no-world,1,0,,,,,,5,3,2
+finish,skip,0,1,flagged,1,3,1|2|3,,no-world,1,0,,,,,,5,3,2
+finish,skip,0,1,absent,1,3,1|2|3,,no-world,1,0,,,,,,5,3,2
+finish,skip,0,2,valid,1,3,1|2|3,,no-world,1,0,,,,,,5,3,2
+finish,skip,0,2,stale,1,3,1|2|3,,no-world,1,0,,,,,,5,3,2
+finish,skip,0,2,flagged,1,3,1|2|3,,no-world,1,0,,,,,,5,3,2
+finish,skip,0,2,absent,1,3,1|2|3,,no-world,1,0,,,,,,5,3,2
+finish,exhaust,1,-1,valid,1,3,1|2,,no-more-maps,1,0,,,,,,5,3,2
+finish,exhaust,1,-1,stale,1,3,1|2,,no-more-maps,1,0,,,,,,5,3,2
+finish,exhaust,1,-1,flagged,1,3,1|2,,no-more-maps,1,0,,,,,,5,3,2
+finish,exhaust,1,-1,absent,1,3,1|2,,no-more-maps,1,0,,,,,,5,3,2
+finish,exhaust,1,0,valid,1,3,1|2,,no-more-maps,1,0,,,,,,5,3,2
+finish,exhaust,1,0,stale,1,3,1|2,,no-more-maps,1,0,,,,,,5,3,2
+finish,exhaust,1,0,flagged,1,3,1|2,,no-more-maps,1,0,,,,,,5,3,2
+finish,exhaust,1,0,absent,1,3,1|2,,no-more-maps,1,0,,,,,,5,3,2
+finish,exhaust,1,1,valid,1,3,1|2,,no-more-maps,1,0,,,,,,5,3,2
+finish,exhaust,1,1,stale,1,3,1|2,,no-more-maps,1,0,,,,,,5,3,2
+finish,exhaust,1,1,flagged,1,3,1|2,,no-more-maps,1,0,,,,,,5,3,2
+finish,exhaust,1,1,absent,1,3,1|2,,no-more-maps,1,0,,,,,,5,3,2
+finish,exhaust,1,2,valid,1,3,1|2,,no-more-maps,1,0,,,,,,5,3,2
+finish,exhaust,1,2,stale,1,3,1|2,,no-more-maps,1,0,,,,,,5,3,2
+finish,exhaust,1,2,flagged,1,3,1|2,,no-more-maps,1,0,,,,,,5,3,2
+finish,exhaust,1,2,absent,1,3,1|2,,no-more-maps,1,0,,,,,,5,3,2
+finish,exhaust,0,-1,valid,1,3,1|2,,no-more-maps,1,0,,,,,,5,3,2
+finish,exhaust,0,-1,stale,1,3,1|2,,no-more-maps,1,0,,,,,,5,3,2
+finish,exhaust,0,-1,flagged,1,3,1|2,,no-more-maps,1,0,,,,,,5,3,2
+finish,exhaust,0,-1,absent,1,3,1|2,,no-more-maps,1,0,,,,,,5,3,2
+finish,exhaust,0,0,valid,1,3,1|2,,no-more-maps,1,0,,,,,,5,3,2
+finish,exhaust,0,0,stale,1,3,1|2,,no-more-maps,1,0,,,,,,5,3,2
+finish,exhaust,0,0,flagged,1,3,1|2,,no-more-maps,1,0,,,,,,5,3,2
+finish,exhaust,0,0,absent,1,3,1|2,,no-more-maps,1,0,,,,,,5,3,2
+finish,exhaust,0,1,valid,1,3,1|2,,no-more-maps,1,0,,,,,,5,3,2
+finish,exhaust,0,1,stale,1,3,1|2,,no-more-maps,1,0,,,,,,5,3,2
+finish,exhaust,0,1,flagged,1,3,1|2,,no-more-maps,1,0,,,,,,5,3,2
+finish,exhaust,0,1,absent,1,3,1|2,,no-more-maps,1,0,,,,,,5,3,2
+finish,exhaust,0,2,valid,1,3,1|2,,no-more-maps,1,0,,,,,,5,3,2
+finish,exhaust,0,2,stale,1,3,1|2,,no-more-maps,1,0,,,,,,5,3,2
+finish,exhaust,0,2,flagged,1,3,1|2,,no-more-maps,1,0,,,,,,5,3,2
+finish,exhaust,0,2,absent,1,3,1|2,,no-more-maps,1,0,,,,,,5,3,2
+finish,none,1,-1,valid,1,1,,,no-more-maps,1,0,,,,,,5,3,2
+finish,none,1,-1,stale,1,1,,,no-more-maps,1,0,,,,,,5,3,2
+finish,none,1,-1,flagged,1,1,,,no-more-maps,1,0,,,,,,5,3,2
+finish,none,1,-1,absent,1,1,,,no-more-maps,1,0,,,,,,5,3,2
+finish,none,1,0,valid,1,1,,,no-more-maps,1,0,,,,,,5,3,2
+finish,none,1,0,stale,1,1,,,no-more-maps,1,0,,,,,,5,3,2
+finish,none,1,0,flagged,1,1,,,no-more-maps,1,0,,,,,,5,3,2
+finish,none,1,0,absent,1,1,,,no-more-maps,1,0,,,,,,5,3,2
+finish,none,1,1,valid,1,1,,,no-more-maps,1,0,,,,,,5,3,2
+finish,none,1,1,stale,1,1,,,no-more-maps,1,0,,,,,,5,3,2
+finish,none,1,1,flagged,1,1,,,no-more-maps,1,0,,,,,,5,3,2
+finish,none,1,1,absent,1,1,,,no-more-maps,1,0,,,,,,5,3,2
+finish,none,1,2,valid,1,1,,,no-more-maps,1,0,,,,,,5,3,2
+finish,none,1,2,stale,1,1,,,no-more-maps,1,0,,,,,,5,3,2
+finish,none,1,2,flagged,1,1,,,no-more-maps,1,0,,,,,,5,3,2
+finish,none,1,2,absent,1,1,,,no-more-maps,1,0,,,,,,5,3,2
+finish,none,0,-1,valid,1,1,,,no-more-maps,1,0,,,,,,5,3,2
+finish,none,0,-1,stale,1,1,,,no-more-maps,1,0,,,,,,5,3,2
+finish,none,0,-1,flagged,1,1,,,no-more-maps,1,0,,,,,,5,3,2
+finish,none,0,-1,absent,1,1,,,no-more-maps,1,0,,,,,,5,3,2
+finish,none,0,0,valid,1,1,,,no-more-maps,1,0,,,,,,5,3,2
+finish,none,0,0,stale,1,1,,,no-more-maps,1,0,,,,,,5,3,2
+finish,none,0,0,flagged,1,1,,,no-more-maps,1,0,,,,,,5,3,2
+finish,none,0,0,absent,1,1,,,no-more-maps,1,0,,,,,,5,3,2
+finish,none,0,1,valid,1,1,,,no-more-maps,1,0,,,,,,5,3,2
+finish,none,0,1,stale,1,1,,,no-more-maps,1,0,,,,,,5,3,2
+finish,none,0,1,flagged,1,1,,,no-more-maps,1,0,,,,,,5,3,2
+finish,none,0,1,absent,1,1,,,no-more-maps,1,0,,,,,,5,3,2
+finish,none,0,2,valid,1,1,,,no-more-maps,1,0,,,,,,5,3,2
+finish,none,0,2,stale,1,1,,,no-more-maps,1,0,,,,,,5,3,2
+finish,none,0,2,flagged,1,1,,,no-more-maps,1,0,,,,,,5,3,2
+finish,none,0,2,absent,1,1,,,no-more-maps,1,0,,,,,,5,3,2
+finish,single,1,-1,valid,1,1,1,X,player,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,single,1,-1,stale,1,1,1,X,engine,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,single,1,-1,flagged,1,1,1,X,engine,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,single,1,-1,absent,1,1,1,X,engine,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,single,1,0,valid,1,1,1,X,player,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,single,1,0,stale,1,1,1,X,engine,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,single,1,0,flagged,1,1,1,X,engine,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,single,1,0,absent,1,1,1,X,engine,1,5,Openworld.ProfileState 1,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,single,1,1,valid,1,1,1,X,player,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,single,1,1,stale,1,1,1,X,engine,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,single,1,1,flagged,1,1,1,X,engine,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,single,1,1,absent,1,1,1,X,engine,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,single,1,2,valid,1,1,1,X,player,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,single,1,2,stale,1,1,1,X,engine,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,single,1,2,flagged,1,1,1,X,engine,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,single,1,2,absent,1,1,1,X,engine,1,5,Openworld.ProfileState 2,m.GameModeEnable 0,m.StopAISpawn 1,r.SpringArmTickEnable 0,"m.IgnoreLevels AINavData,AIConfig",5,3,2
+finish,single,0,-1,valid,1,1,1,,no-world,1,0,,,,,,5,3,2
+finish,single,0,-1,stale,1,1,1,,no-world,1,0,,,,,,5,3,2
+finish,single,0,-1,flagged,1,1,1,,no-world,1,0,,,,,,5,3,2
+finish,single,0,-1,absent,1,1,1,,no-world,1,0,,,,,,5,3,2
+finish,single,0,0,valid,1,1,1,,no-world,1,0,,,,,,5,3,2
+finish,single,0,0,stale,1,1,1,,no-world,1,0,,,,,,5,3,2
+finish,single,0,0,flagged,1,1,1,,no-world,1,0,,,,,,5,3,2
+finish,single,0,0,absent,1,1,1,,no-world,1,0,,,,,,5,3,2
+finish,single,0,1,valid,1,1,1,,no-world,1,0,,,,,,5,3,2
+finish,single,0,1,stale,1,1,1,,no-world,1,0,,,,,,5,3,2
+finish,single,0,1,flagged,1,1,1,,no-world,1,0,,,,,,5,3,2
+finish,single,0,1,absent,1,1,1,,no-world,1,0,,,,,,5,3,2
+finish,single,0,2,valid,1,1,1,,no-world,1,0,,,,,,5,3,2
+finish,single,0,2,stale,1,1,1,,no-world,1,0,,,,,,5,3,2
+finish,single,0,2,flagged,1,1,1,,no-world,1,0,,,,,,5,3,2
+finish,single,0,2,absent,1,1,1,,no-world,1,0,,,,,,5,3,2

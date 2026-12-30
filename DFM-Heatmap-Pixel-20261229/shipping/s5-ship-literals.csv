@@ -1,0 +1,37 @@
+﻿name,ascii,asciiNul,utf16,utf16Nul,utf32,utf32Nul
+STATGROUP_,0,0,1,0,0,0
+STAT_,0,0,13,1,0,0
+STATGROUP_None,0,0,1,1,0,0
+STATGROUP_SceneRendering,0,0,0,0,0,0
+STATGROUP_InitViews,0,0,0,0,0,0
+STATGROUP_Physics,0,0,0,0,0,0
+STATGROUP_physics,0,0,0,0,0,0
+STATGROUP_Engine,0,0,0,0,0,0
+STATGROUP_Memory,0,0,0,0,0,0
+STATGROUP_Foliage,0,0,0,0,0,0
+STATGROUP_RHI,0,0,0,0,0,0
+STATGROUP_SceneMemory,0,0,0,0,0,0
+STATGROUP_TextureGroup,0,0,0,0,0,0
+STAT_BasePassDrawCalls,0,0,0,0,0,0
+STAT_MeshDrawCalls,0,0,0,0,0,0
+STAT_FrameTime,0,0,0,0,0,0
+FThreadStats,0,0,0,0,0,0
+FStatsThread,0,0,0,0,0,0
+StatsThread,0,0,0,0,0,0
+r.GPUStatsEnabled,0,0,1,0,0,0
+r.GPUStatsChildTimesIncluded,0,0,0,0,0,0
+r.GPUStatsEnabled 1,0,0,1,1,0,0
+-nodisplay,0,0,6,6,0,0
+stat GPU,0,0,1,1,0,0
+STAT_FPS,0,0,1,1,0,0
+STAT_Unit,0,0,1,1,0,0
+r.ProfileGPU.ThresholdPercent,0,0,1,1,0,0
+TEST_Missing_937,0,0,0,0,0,0
+UE_BUILD_SHIPPING,1,1,1,0,0,0
+ProfileGPUTickCnt,1,1,0,0,0,0
+MapStatValues,1,1,0,0,0,0
+GPUTimeThreshold,1,1,0,0,0,0
+GpuTimeWaitFrameCount,1,1,0,0,0,0
+CollectRenderThreadProfileData,3,1,0,0,0,0
+DumpRenderThreadProfileData,3,1,0,0,0,0
+++UE4+Release-4.24,0,0,1,1,0,0

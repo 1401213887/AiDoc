@@ -1,0 +1,25 @@
+﻿verbosity,site,index,format,arg,sourceLine,severity
+0,0x1a95c1a0,0,-,-,-,-
+0,0x1a95c1d0,1,-,-,-,-
+0,0x1a95c200,2,-,-,-,-
+1,0x1a95c1a0,0,-,-,-,-
+1,0x1a95c1d0,1,-,-,-,-
+1,0x1a95c200,2,-,-,-,-
+2,0x1a95c1a0,0,-,-,-,-
+2,0x1a95c1d0,1,-,-,-,-
+2,0x1a95c200,2,-,-,-,-
+3,0x1a95c1a0,0,-,-,-,-
+3,0x1a95c1d0,1,-,-,-,-
+3,0x1a95c200,2,-,-,-,-
+4,0x1a95c1a0,0,UE_BUILD_SHIPPING: %d,1,125,4
+4,0x1a95c1d0,1,UE_BUILD_TEST: %d,0,126,4
+4,0x1a95c200,2,UE_BUILD_DEBUG: %d,0,127,4
+5,0x1a95c1a0,0,UE_BUILD_SHIPPING: %d,1,125,4
+5,0x1a95c1d0,1,UE_BUILD_TEST: %d,0,126,4
+5,0x1a95c200,2,UE_BUILD_DEBUG: %d,0,127,4
+6,0x1a95c1a0,0,UE_BUILD_SHIPPING: %d,1,125,4
+6,0x1a95c1d0,1,UE_BUILD_TEST: %d,0,126,4
+6,0x1a95c200,2,UE_BUILD_DEBUG: %d,0,127,4
+7,0x1a95c1a0,0,UE_BUILD_SHIPPING: %d,1,125,4
+7,0x1a95c1d0,1,UE_BUILD_TEST: %d,0,126,4
+7,0x1a95c200,2,UE_BUILD_DEBUG: %d,0,127,4

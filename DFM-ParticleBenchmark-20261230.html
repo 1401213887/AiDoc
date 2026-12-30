@@ -1,0 +1,862 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DFM 粒子基准　采样、检查清单与 GPU 成本</title>
+<style>
+:root{--teal:#006d67;--ink:#142e34;--mute:#52676a;--line:#d5dfdb;--bg:#f4f7f5;--gold:#bc601b}
+*{box-sizing:border-box}html{scroll-padding-top:76px}body{margin:0;font:16px/1.8 "Segoe UI","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);font-variant-numeric:tabular-nums}a{color:var(--teal);text-underline-offset:4px}header{position:sticky;top:0;background:#113438;z-index:4;color:white}header>div,.grid{max-width:1360px;margin:0 auto;padding:0 38px}header>div{height:58px;display:flex;align-items:center;gap:20px}header b{margin-right:auto;font-size:15px;letter-spacing:.06em}header a{color:white;text-decoration:none;font-size:14px}header a:hover{text-decoration:underline}header small{color:#a3c7bf}header i{position:absolute;bottom:0;height:3px;background:#6edad0;left:0}main{min-width:0;max-width:960px;padding-bottom:150px}.grid{display:grid;grid-template-columns:240px minmax(0,1fr);gap:55px}aside{position:sticky;top:80px;height:fit-content;max-height:85vh;overflow:auto;font-size:14px;padding-top:12px}aside a{display:flex;text-decoration:none;gap:10px;line-height:1.55;padding:9px;color:var(--mute);border-left:2px solid transparent}aside b{font:12px/1.85 Consolas,monospace;color:var(--teal)}aside a.sel,aside a:hover{background:#e3efeb;border-color:var(--teal);color:var(--ink)}aside p,.tag{font-weight:700;letter-spacing:.13em;font-size:12px;color:var(--teal)}aside p{margin:12px 9px}.intro{margin:44px 0 32px}.intro h1{font-size:clamp(30px,3.15vw,46px);margin:15px 0;line-height:1.28;letter-spacing:-.03em}.intro p{margin:0;font-size:17px;color:#375459}.route{display:flex;gap:26px;margin-top:26px;flex-wrap:wrap}.route span{color:#446265;font-size:13px}.route b{color:var(--ink);font-size:22px;display:block;line-height:1.4}.lab{border:1px solid var(--line);background:white;border-radius:14px;overflow:hidden;box-shadow:0 6px 28px #14383506;margin-bottom:36px}nav{display:flex;background:#e2ece9;padding:6px;gap:4px}button,select,textarea,input{font:inherit;color:inherit}button,select{cursor:pointer;border:1px solid #c9d8d5;border-radius:7px;background:white;font-size:14px;padding:5px 11px}button:hover{background:#e5f4ef}nav button{flex:1;background:transparent;border:0;border-radius:9px;font-weight:600;padding:9px 1px;color:#395458}button[aria-pressed=true]{background:var(--teal);color:white}section{padding:24px}section h3{margin:0 0 8px}section p{color:var(--mute);font-size:14px;margin:8px 0}.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:16px 0 12px}.controls label{font-size:14px}.row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}textarea{display:block;width:100%;font:14px/1.55 Consolas,monospace;padding:12px;color:#203939;resize:vertical;background:#f8fbfa;border:1px solid #ccdbd7;border-radius:8px}strong{font-weight:650}h2{font-size:26px;line-height:1.35;border-top:1px solid #a9beb7;margin:56px 0 22px;padding-top:30px}h2 span{font-size:16px;margin-right:15px;font-family:Consolas,monospace;color:var(--teal)}h3{font-size:20px;margin:32px 0 10px;line-height:1.5}article>p,li{overflow-wrap:anywhere}article li{margin-bottom:12px}article ol,article ul{padding-left:24px}.scroll{overflow:auto;max-width:100%;border:1px solid var(--line);border-radius:9px;margin:20px 0}table{border-collapse:collapse;width:100%;font-size:14px;background:white;line-height:1.65}td,th{border-bottom:1px solid #e0e8e5;padding:10px 12px;text-align:left;min-width:88px}th{background:#e3ede9;white-space:nowrap;color:#284849}tr:last-child td{border:none}tr:hover td{background:#f1f7f4}article td:first-child{min-width:112px;font-weight:600}article td{overflow-wrap:anywhere}code,pre{font-family:Consolas,"Microsoft YaHei",monospace;font-size:.9em}code{background:#e5edea;border-radius:4px;padding:2px 4px;color:#19544e;overflow-wrap:anywhere}pre{overflow:auto;background:#123538;color:#daf3ec;border-radius:9px;padding:16px}pre code{padding:0;color:inherit;background:none;font-size:14px;overflow-wrap:normal}.result{background:#eff7f4;border-left:4px solid var(--teal);padding:13px 15px;margin:16px 0;border-radius:0 7px 7px 0;font-size:15px}.warn{border-color:var(--gold);background:#fff4e8;color:#824312}.result b{display:block;font-size:17px}.result small{display:block;color:var(--mute);font-size:13px}.result strong{font-family:Consolas,monospace;font-size:18px}.lab table{font-size:13px}.lab td,.lab th{padding:7px 10px;min-width:auto;white-space:nowrap}.lab .scroll{max-height:340px;margin:12px 0}.lab th{position:sticky;top:0}td.alive{color:var(--teal);font-weight:bold}td.drop{color:#966018}input[type=range]{width:100%;accent-color:var(--teal)}.hdinputs{display:grid;grid-template-columns:1fr 1fr;gap:12px 26px;margin:16px 0}.hdinputs label{font-size:14px}.hdinputs output{float:right;color:var(--teal);font-weight:bold}.bar{height:8px;border-radius:2px;background:#d8e7e2;display:block;min-width:100px;position:relative}.bar i,.bar em{position:absolute;height:8px;left:0;background:#de9948}.bar em{background:#057c71}.pair{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.pair label{display:block;font-size:13px}.pair input{width:100%;padding:6px;border:1px solid #c5d8d2;border-radius:4px}.dim{color:#687a7a;font-size:13px}
+@media(max-width:1000px){.grid{display:block;max-width:930px}aside{display:none}.grid,header>div{padding:0 20px}.intro{margin-top:32px}}
+@media(max-width:610px){body{font-size:15px}.grid,header>div{padding:0 13px}header>div{gap:11px}header b{font-size:13px;letter-spacing:0}header small{display:none}header a{font-size:12px}section{padding:15px}.intro p{font-size:15px}.intro h1{font-size:29px}.route{gap:14px}.route b{font-size:18px}.route span{font-size:12px}nav button{font-size:13px}.hdinputs{grid-template-columns:1fr}h2{font-size:22px}h3{font-size:18px}.pair{gap:7px}.pair label{font-size:12px}article td{min-width:110px}article td:last-child{min-width:168px}.lab td,.lab th{padding:6px 8px}.controls{gap:6px}.controls button,select{font-size:13px}.lab .result b{font-size:15px}}
+@media print{header,aside,.lab{display:none}.grid{display:block;padding:0}main{max-width:none}body{background:white;font-size:11pt}.scroll,pre{overflow:visible}pre{white-space:pre-wrap;word-break:break-all}table{font-size:9pt}tr,h2,h3{break-inside:avoid}h2,h3{break-after:avoid}td,th,article td:first-child{min-width:0;white-space:normal;padding:5px}}
+@media(max-width:610px){.route{display:grid;grid-template-columns:1fr 1fr}.lab textarea{font-size:12px;white-space:pre;overflow-x:auto}.tag{font-size:11px;letter-spacing:.04em}.lab .controls button,.lab .controls select{font-size:12px;padding:5px 7px}}
+figure{margin:0 0 26px}figcaption{color:#405d5c;font-size:14px}figcaption p{margin:8px 0}.intro{margin-bottom:22px}.intro p.dim{font-size:14px;color:#52676a;margin-top:8px}.flow-mobile{display:none}
+@media(max-width:740px){figure svg{display:none}.flow-mobile{display:block;font-size:14px;padding:10px 13px;border:1px solid var(--line);background:white;border-radius:10px}.flow-mobile p{margin:6px 0}.flow-mobile b{color:var(--teal)}.flow-mobile small{color:#9b5015}figcaption{font-size:13px}}
+@media(max-width:740px){figure svg{display:none!important}}
+</style></head>
+<body><header><div><b>DFM　粒子性能研究</b><small>ANDROID ARM64　/　1.201.37119.49</small><a href="#lab">复算</a><a href="#report">全文</a><a href="DFM-ParticleBenchmark-20261230.zip">数据包 ↓</a></div><i id="progress"></i></header>
+<div class="grid"><aside><p>离线研究　/　2026.12.30</p><a href="#lab"><b>↗</b>交互复算</a><a href="#report"><b>00</b>结论与证据范围</a><a href="#ch1"><b>01</b>入口和测试环境</a><a href="#ch2"><b>02</b>20 字节回读与计数覆盖</a><a href="#ch3"><b>03</b>两次排序决定了你看到什么</a><a href="#ch4"><b>04</b>资源表、缺档与文本</a><a href="#ch5"><b>05</b>HD 限值和计时来源</a><a href="#ch6"><b>06</b>分数如何进入运行时</a><a href="#ch7"><b>07</b>对 BulletTest 的具体意义</a><a href="#ch8"><b>08</b>复验范围和证据缺口</a><p>本地附件</p><a href="DFM-ParticleBenchmark-20261230.md">Markdown 报告</a><a href="DFM-ParticleBenchmark-20261230.zip">脚本与复验结果</a></aside>
+<main><div class="intro"><div class="tag">DFMParticleBenchmark　 /　 ParticleCheckList.txt</div>
+<h1>哪些粒子会进入检查清单？</h1>
+<p>普通批测以 MID 的过绘、屏占比和粒子数筛出待查资源，分档写回的 Score 和 HD 测到的透明时间分别服务于不同判断。</p><p class="dim">读清单先看图 1 和第 3、4 节。要复现采样环境可顺读第 1、2 节。第 5 节单独解释 HD，后面三节依次说明运行时怎样用分、BulletTest 怎么借鉴、哪些结论有回放支持。</p>
+<div class="route"><span><b>3 → 2</b>机位数与可入样机位</span><span><b>30%</b>普通样本保留比例</span><span><b>1,449</b>合成输入复验</span><span><b>26,451</b>GR 历史同频帧</span></div></div>
+<div class="flow-mobile"><p><b>普通批测</b>　三档播放 → 20 字节读回 → 剔除首机位、A 为零的样本，重计粒子并清零 DC → 前 K 条汇总，分数写内存，MID 决定清单。</p><p><b>HD 批测</b>　透明时间和粒子数 → 分开排序统计 → 任一超限则生成文本和索引。</p><small>待确认　粒子 CS 编码、实际清单、资产保存和 HD 批量落盘。</small></div>
+<figure id="flow"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="flow-title flow-desc" viewBox="0 0 940 312" width="100%" style="display:block">
+<title id="flow-title">图 1　普通与 HD 两套粒子批测</title>
+<desc id="flow-desc">普通批测由三档资源经过机位过滤和清零 DC 后生成五十六字节的结果，Score 写入资源行，MID 决定是否生成文本。HD 独立计算透明时间和 CPU、GPU 粒子数，超限结果放入数组。橙色标出待核实的部分。</desc>
+<defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#567b78"/></marker></defs><text x="2" y="21" text-anchor="start" fill="#006d67" font-size="16" font-weight="650">普通批测   /   MID、HIG、LOW 分档播放</text><text x="937" y="21" text-anchor="end" fill="#9b5015" font-size="14" font-weight="500">橙色文字为待确认环节</text><rect x="2" y="52" width="186" height="90" rx="9" fill="#fff" stroke="#cbddd8"/><text x="95.0" y="79.0" text-anchor="middle" fill="#123e3b" font-size="16" font-weight="650">三机位与粒子 CS</text><text x="95.0" y="102.0" text-anchor="middle" fill="#405d5c" font-size="14" font-weight="400">SceneColorTex</text><text x="95.0" y="125.0" text-anchor="middle" fill="#9b5015" font-size="14" font-weight="400">内部编码待确认</text><path d="M189 97 H248" fill="none" stroke="#567b78" stroke-width="1.6" marker-end="url(#arrow)"/><text x="218.5" y="88" text-anchor="middle" fill="#45635f" font-size="13" font-weight="550">20 字节</text><rect x="250" y="52" width="186" height="90" rx="9" fill="#e1f1ec" stroke="#cbddd8"/><text x="343.0" y="79.0" text-anchor="middle" fill="#123e3b" font-size="16" font-weight="650">采样过滤</text><text x="343.0" y="102.0" text-anchor="middle" fill="#405d5c" font-size="14" font-weight="400">排除首机位和 A=0</text><text x="343.0" y="125.0" text-anchor="middle" fill="#405d5c" font-size="14" font-weight="400">重计粒子，DC 清零</text><path d="M437 97 H496" fill="none" stroke="#567b78" stroke-width="1.6" marker-end="url(#arrow)"/><text x="466.5" y="88" text-anchor="middle" fill="#45635f" font-size="13" font-weight="550">N 条</text><rect x="498" y="52" width="186" height="90" rx="9" fill="#e1f1ec" stroke="#cbddd8"/><text x="591.0" y="79.0" text-anchor="middle" fill="#123e3b" font-size="16" font-weight="650">前 K 条汇总</text><text x="591.0" y="102.0" text-anchor="middle" fill="#405d5c" font-size="14" font-weight="400">按过绘 × 覆盖排序</text><text x="591.0" y="125.0" text-anchor="middle" fill="#405d5c" font-size="14" font-weight="400">每档得到 56 字节</text><rect x="745" y="34" width="193" height="58" rx="9" fill="#fff" stroke="#cbddd8"/><text x="841.5" y="56.5" text-anchor="middle" fill="#123e3b" font-size="16" font-weight="650">写回资源行内存</text><text x="841.5" y="79.5" text-anchor="middle" fill="#9b5015" font-size="14" font-weight="400">保存资产待确认</text><rect x="745" y="101" width="193" height="58" rx="9" fill="#fff" stroke="#cbddd8"/><text x="841.5" y="123.5" text-anchor="middle" fill="#123e3b" font-size="16" font-weight="650">按 MID 排序、筛选</text><text x="841.5" y="146.5" text-anchor="middle" fill="#9b5015" font-size="14" font-weight="400">清单实物待确认</text><path d="M685 69 H743" fill="none" stroke="#567b78" stroke-width="1.6" marker-end="url(#arrow)"/><text x="714.0" y="60" text-anchor="middle" fill="#45635f" font-size="13" font-weight="550">Score</text><path d="M685 124 H743" fill="none" stroke="#567b78" stroke-width="1.6" marker-end="url(#arrow)"/><text x="714.0" y="115" text-anchor="middle" fill="#45635f" font-size="13" font-weight="550">三档</text><path d="M2 174 H938" stroke="#bfd5cf" stroke-dasharray="4 5"/><text x="2" y="198" text-anchor="start" fill="#006d67" font-size="16" font-weight="650">HD 批测   /   根据质量选择资源</text><rect x="2" y="212" width="186" height="90" rx="9" fill="#fff" stroke="#cbddd8"/><text x="95.0" y="239.0" text-anchor="middle" fill="#123e3b" font-size="16" font-weight="650">两组独立采样</text><text x="95.0" y="262.0" text-anchor="middle" fill="#405d5c" font-size="14" font-weight="400">场景透明计时槽</text><text x="95.0" y="285.0" text-anchor="middle" fill="#405d5c" font-size="14" font-weight="400">组件发射器实例</text><path d="M189 257 H248" fill="none" stroke="#567b78" stroke-width="1.6" marker-end="url(#arrow)"/><text x="218.5" y="248" text-anchor="middle" fill="#45635f" font-size="13" font-weight="550">两组数据</text><rect x="250" y="212" width="186" height="90" rx="9" fill="#e1f1ec" stroke="#cbddd8"/><text x="343.0" y="239.0" text-anchor="middle" fill="#123e3b" font-size="16" font-weight="650">分别排序</text><text x="343.0" y="262.0" text-anchor="middle" fill="#405d5c" font-size="14" font-weight="400">时间跳过最高 10%</text><text x="343.0" y="285.0" text-anchor="middle" fill="#405d5c" font-size="14" font-weight="400">计数看总量前十</text><path d="M437 257 H496" fill="none" stroke="#567b78" stroke-width="1.6" marker-end="url(#arrow)"/><text x="466.5" y="248" text-anchor="middle" fill="#45635f" font-size="13" font-weight="550">至多 10</text><rect x="498" y="212" width="186" height="90" rx="9" fill="#e1f1ec" stroke="#cbddd8"/><text x="591.0" y="239.0" text-anchor="middle" fill="#123e3b" font-size="16" font-weight="650">任一严格超限</text><text x="591.0" y="262.0" text-anchor="middle" fill="#405d5c" font-size="14" font-weight="400">时间 > 0.3 ms</text><text x="591.0" y="285.0" text-anchor="middle" fill="#405d5c" font-size="14" font-weight="400">CPU 或 GPU > 1000</text><path d="M685 257 H743" fill="none" stroke="#567b78" stroke-width="1.6" marker-end="url(#arrow)"/><text x="714.0" y="248" text-anchor="middle" fill="#45635f" font-size="13" font-weight="550">超额</text><rect x="745" y="212" width="193" height="90" rx="9" fill="#fff" stroke="#cbddd8"/><text x="841.5" y="239.0" text-anchor="middle" fill="#123e3b" font-size="16" font-weight="650">生成文本与索引</text><text x="841.5" y="262.0" text-anchor="middle" fill="#405d5c" font-size="14" font-weight="400">保存结果数组</text><text x="841.5" y="285.0" text-anchor="middle" fill="#9b5015" font-size="14" font-weight="400">批量落盘待确认</text></svg><figcaption><p><strong>图 1　两个批测入口和各自的数据去向。</strong> 以合成资源 <code>Example_FX</code> 为例，普通版会先给它算出分数，再看 MID 要不要写入清单。HD 版另从场景计时和发射器取样。普通分数不参与 HD 的时间比较。标为待确认的环节在现有包内没有可核实的完整产物。</p></figcaption></figure>
+<div class="lab" id="lab"><nav aria-label="复算方式"><button aria-pressed="true" data-tab="normal">入样与计分</button><button aria-pressed="false" data-tab="rank">清单顺序</button><button aria-pressed="false" data-tab="hd">HD 成本</button><button aria-pressed="false" data-tab="gr">BulletTest</button></nav>
+<section id="normal"><h3>修改一组原始样本</h3><p>每行是一个合成样本。七列依次为机位序号、A、B、C、回读粒子数、回读 DC、发射器计数和。可用空格或逗号分隔。</p>
+<div class="controls"><select id="mode" aria-label="选择测试模式"><option value="batch">普通表批测</option><option value="single">普通单资源</option></select><button id="load0">DC 被清零</button><button id="load1">粒子峰值落选</button><button id="load2">屏占比边界</button></div>
+<textarea id="raw" rows="5" spellcheck="false" aria-label="普通粒子计数样本"></textarea><div id="result" aria-live="polite"></div><p>计算按 float32 近似，完全并列时页面保留输入次序。原生排序可能交换并列项。单测只看统计值，不会写普通清单。</p><a href="#ch3">查看两次排序公式 ↓</a></section>
+<section id="rank" hidden><h3>比较三个资源的 MID 记录</h3><p>调整均值、最大值和分数，观察排序变化。这里固定批测 DC 为 0、粒子数为 49。只有前两列参与计算排序键。</p><div id="edits"></div><div id="sorted" aria-live="polite"></div><button id="rerank">恢复示例</button>　<a href="#ch4">查看三档路径和回退 ↓</a></section>
+<section id="hd" hidden><h3>HD 批测的除数和超限显示</h3><p>简化为每次读到相同的场景耗时与粒子数。耗时先过滤再降序跳过 10%，最多取 10 个。计数独立统计。</p>
+<div class="hdinputs"><label>场景时间 / ms <output id="ot"></output><input id="tm" type="range" min="0" max="1" step=".01" value=".32"></label><label>回读次数 <output id="on"></output><input id="nt" type="range" min="0" max="120" value="10"></label><label>CPU 粒子 <output id="oc"></output><input id="cp" type="range" min="0" max="3000" value="1001"></label><label>GPU 粒子 <output id="og"></output><input id="gp" type="range" min="0" max="3000" value="0"></label></div>
+<div class="controls"><button id="hd0">1001 颗</button><button id="hd1">10 次 × 0.40 ms</button><button id="hd2">空样本</button></div><div id="hdout" aria-live="polite"></div><a href="#ch5">查看计时器和原版边界 ↓</a></section>
+<section id="gr" hidden><h3>MI 8 的 9 组历史单测</h3><div class="controls"><button id="one" aria-pressed="true">单实例</button><button id="three" aria-pressed="false">三实例</button></div><p>表中均为 GPU 增量 ms。绿色为绘制期均值，橙色延伸到按 GPU 耗时选出的最高 30% 均值。每次播放等权，原始数据没有 A/B/C。</p><div id="chart"></div><p>每次 K 是每次释放选中的帧数。短枪火的 K 只有 1～2，选高值会放大计时波动。</p><a href="#ch7">查看配对方法与建议 ↓</a></section>
+</div><article id="report">
+
+
+
+
+
+<p><strong>最影响结论的是清单上游的两次筛选。</strong> 普通批测从三个机位依次播放，丢掉第一机位和 A 为零的回读，合并剩下的记录，只保留按过绘乘覆盖比例排序的前 30%。它还会用发射器计数覆盖粒子数，并把 DC 清零。因此在这条批测链上，真正能把 MID 推进清单的只剩过绘、屏占比和粒子数。单测保留 DC，却不走这条清单输出。</p>
+<p>另有一套 <strong>HD 成本测试</strong>，用场景透明渲染计时和 CPU、GPU 粒子数做筛选。它的默认限制是 0.3 ms、1000、1000。把这三个数和普通版的过绘 3、屏占比 20%、DC 4、粒子 50 合成一张美术验收表，会同时弄错测试模式和数据来源。</p>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>读结果时最容易误判的地方</th>
+<th>从这版代码恢复的行为</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>为什么 DC 12 也能漏掉</td>
+<td>批测把回读第五个数覆写为 0。直接向末端记录填 12 会触发，真实上游不会这样填</td>
+</tr>
+<tr>
+<td>为什么 HIG 很重却没有这一行</td>
+<td>筛选和组间排序只看 MID。HIG、LOW 是对照列</td>
+</tr>
+<tr>
+<td>三档数值一样，是否说明三个资源一样</td>
+<td>高低档加载失败会复制 MID 全记录和有效位，显示名也可能同为 MID 路径</td>
+</tr>
+<tr>
+<td>清单第一行是不是最贵的特效</td>
+<td>组间排序用 MID 的平均过绘 × 最大屏占比。资源分另算，文件模板没有分数字段</td>
+</tr>
+<tr>
+<td>HD 报超标 0% 是否矛盾</td>
+<td>1001 &gt; 1000 已命中，但超额比例先做整数除法，1 ÷ 1000 截成 0</td>
+</tr>
+<tr>
+<td>普通分数能否换成 ms</td>
+<td>它是加权计数量。HD 计时也是共享渲染工作，当前证据不支持固定换算</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>样本和置信度</strong>　国服 Android arm64 <code>1.201.37119.49</code>，Build ID <code>8cbb29a1d7283485daf2afc5f257fefb76e96b13</code>。地址为<a href="file:///F:/dfm-re-kit.tar/dfm-re-kit/binaries/1.201.37119.49/libUE4.fix.so" target="_blank">本机 libUE4.fix.so</a> 的 ELF 虚拟地址。原生条件、数据流、格式串和 SDK 偏移可以复查。文中“回放”均指原版 ARM64 局部指令和合成输入。未启动 DFM，未假定零售包能直接执行命令。GR 部分采用已有 MI 8 记录。</p>
+<h2 id="ch1"><span>01</span>入口和测试环境</h2>
+<p><a href="file:///F:/dfm-re-kit.tar/dfm-re-kit/resources/andueprober/dfm-1.201.37119.49/SDK/Packages/DFMParticleBenchmark.hpp#L22" target="_blank">DFMParticleBenchmark.hpp</a> 导出三个 Actor。<code>AParticleBenchmark</code> 长 0x488，<code>AParticleBenchmarkHD</code> 长 0x4F8，<code>AParticleProfileActor</code> 长 0x3F0。前两者有相机、主表、子表、单资源和距离。普通版使用 <code>UParticleSystem</code> 与 <code>UParticleSystemComponent</code>，属于传统粒子。第三个 Actor 的存在不能证明它会产出同一份清单。</p>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>入口</th>
+<th>走向</th>
+<th>可定位的输出</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>dfm.ParticleBenchmark 1</code></td>
+<td>表批测。回调 <code>0x15F3ADC0</code>，换资源或视角 <code>0x15F38CE4</code></td>
+<td>三档 Score 写入行内存，检查清单、屏幕统计、日志</td>
+</tr>
+<tr>
+<td><code>dfm.ParticleBenchmark 2</code></td>
+<td>单资源，要求 Actor 的 <code>ParticleSystem</code> 非空。<code>0x15F3B0EC / 0x15F3B528</code></td>
+<td>共用普通聚合和显示函数。未见调用写清单的分支</td>
+</tr>
+<tr>
+<td><code>dfm.ParticleBenchmarkHD 1 [第二参数]</code></td>
+<td>按资源行跑 HD。第二参数大于 0 置重新检查位</td>
+<td>GPU 成本、CPU/GPU 计数、超限文本数组及索引</td>
+</tr>
+<tr>
+<td><code>dfm.ParticleBenchmarkHD 2</code></td>
+<td>单资源 HD。<code>0x15F3FAFC / 0x15F40B0C</code></td>
+<td><code>Saved/ParticleBenchmarkHD_SingleParticle.txt</code> 路径，单独的耗时算法</td>
+</tr>
+</tbody>
+</table></div>
+<p>普通构造在 <code>0x112A759C–75E8</code> 把命令名、<code>0x15F3856C</code> 和 Actor 关联。入口至少要有一个参数，先核第一个是否为数字，按十进制放到 <code>+0x478</code>。<code>0x15F3BC84–BCC8、BE20–BE34</code> 只分派 1、2，消费后回写 −1 并清理旧测试状态。HD 在 <code>0x112A7B58–7B9C、0x15F3D488–D604、E3A8、E698</code>。入口依赖 Actor 实例、世界、相机和资源，命令字符串本身没有创建测试关卡的作用。</p>
+<p><strong>场景条件会挡住入口。</strong> 普通初始化 <code>0x15F3863C–86AC</code> 及 Tick 在场景对象存在时比较其 <code>+8</code> 字段，非 1 跳过主体。HD 初始化在场景对象存在时要求该值至少为 3。这个字段不能直接解释为用户界面的画质档。普通虚表基址 <code>0x1DDBEA40</code>，槽 <code>+0x330 / +0x338 / +0x460</code> 分别指向 <code>0x15F3863C / 0x15F38BC4 / 0x15F3BC04</code>。后两个处理计时器清理与命令轮询。</p>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>设置请求</th>
+<th>普通</th>
+<th>HD</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>视图</td>
+<td><code>ViewMode QuadOverdraw</code></td>
+<td><code>ViewMode Lit</code></td>
+</tr>
+<tr>
+<td>分辨率</td>
+<td><code>r.setres 1920x1080w</code></td>
+<td><code>r.setres 2560x1440w</code></td>
+</tr>
+<tr>
+<td>两侧共同项</td>
+<td><code>showflag.staticmeshes 0</code>、<code>t.maxfps 60</code>、<code>r.screenpercentage 100</code>、<code>r.SecondaryScreenPercentage.GameViewport 100</code></td>
+<td>同左</td>
+</tr>
+<tr>
+<td>额外命令</td>
+<td>未看到单独透明分辨率命令</td>
+<td><code>stat fps</code>、<code>r.SeparateTranslucencyScreenPercentage 100</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>证据在 <code>0x15F386B0–896C</code> 和 <code>0x15F3D6B8–DCD4</code>。以上为发给引擎的命令，不能据此认定移动端支持调试视图或实际 RT 达到指定分辨率。未见普通流程对每帧做全关基线相减。</p>
+<h3>机位、播放和采样时间</h3>
+<p>普通构造 <code>0x112A74F8–750C、7644–779C</code> 给 <code>Distance</code> 写 <code>0x44BB8000</code>，即 1500。初始化 <code>0x15F3897C–89A4</code> 再用 Actor 当前距离 D 覆盖三个坐标，允许载入值不同。<code>0x15F39154–91A4</code> 把位置和旋转应用到 <code>TheCamera</code>，然后索引加一。所以采样端比较的是 <strong>已经加过一的序号</strong>。</p>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>数组下标</th>
+<th>相机位置</th>
+<th>Pitch / Yaw / Roll（度）</th>
+<th style="text-align:right">采样看到的序号</th>
+<th>普通路径</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>(0, +D, 0)</td>
+<td>0 / −90 / 0</td>
+<td style="text-align:right">1</td>
+<td>执行读回，排除整段</td>
+</tr>
+<tr>
+<td>1</td>
+<td>(0, −D, 0)</td>
+<td>0 / +90 / 0</td>
+<td style="text-align:right">2</td>
+<td>A 非零才追加</td>
+</tr>
+<tr>
+<td>2</td>
+<td>(+D, 0, 0)</td>
+<td>0 / 180 / 0</td>
+<td style="text-align:right">3</td>
+<td>A 非零才追加</td>
+</tr>
+</tbody>
+</table></div>
+<p>位置和方向均朝向原点，未发现从这三个位置里取最差机位的独立步骤。可以把第一段当成预热来理解，但原代码只证实跳过，未记录设计意图。<code>0x15F39130–9150、B60C–B638</code> 每次建立组件后把 <code>CustomTimeDilation</code> 设为 <strong>2.0</strong>，并把构造默认 404（<code>0x194</code>）写入组件 <code>+0x7B8/+0x7BC</code>。后两个字段位于 SDK 未命名区，不能据数值给它们命名。<a href="file:///F:/dfm-re-kit.tar/dfm-re-kit/resources/andueprober/dfm-1.201.37119.49/SDK/Packages/Engine.hpp#L28767" target="_blank">Engine.hpp L28767</a></p>
+<ul>
+<li><code>0x15F3BD2C–BD74、BE98–BED0</code> 给采样回调设置循环周期 <strong>0.01 s</strong>，首次延迟传 −1。<code>0x15F3AEF4–AF38、B220–B264</code> 给播放和切换回调设置 <strong>5 s</strong>，首次延迟 0。计时器在 <code>0x10EA308C–30A4</code> 对负延迟改用周期。</li>
+<li>这些是游戏计时器参数。组件结束、无效状态、定时器重设、帧率和读回等待都会影响 N。<strong>100 次/秒不等于 100 个独立 GPU 帧</strong>。采样记录没有帧号，未见按帧去重。三个机位也不保证有整整 15 秒的有效记录。</li>
+<li><code>0x15F38D18–8D80、0x15F3ADE8–AE44</code> 查组件对象有效性与 <code>bIsActive</code>，包括 <code>+0xCB</code> 掩码 <code>0x20</code>。结束时有汇总和推进下一个资源的分支。有读回和有入样是两个条件。</li>
+</ul>
+<h2 id="ch2"><span>02</span>普通版从 GPU 到 CPU 的 20 字节</h2>
+<p>对 <code>Example_FX</code> 的一次采样，CPU 最终只能拿到 5 个 32 位槽。下面先追踪这 20 字节怎样到达 CPU，再区分真正留下的数和被覆盖的数。</p>
+<p><code>0x15F43F44–3FAC</code> 注册 <code>FParticleBenchmarkCS</code>，源码名 <code>/Engine/Private/ParticleBenchmark.usf</code>，入口 <code>Main_CS</code>。<code>0x15F4214C–21B4</code> 另注册 <code>FParticleBenchmarkCS_SM5 / Main_CS_SM5</code>。普通查找 <code>0x15F430D0–3124</code> 用 <code>0x1FEDBF00</code> 和排列 0，能回到前一个注册对象。只凭 HD 这个名字不能把 HD 计时等同于 SM5 读回。</p>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>环节</th>
+<th>原生位置</th>
+<th>可恢复的细节</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>编译与绑定</td>
+<td><code>0x15F42338–2350、2628–2684</code></td>
+<td><code>THREAD_SIZE</code> 的初值为 32。<code>SceneColorTex</code> 绑定描述在 +0x118，<code>ParticleBenchmarkInfo</code> 在 +0x11C。SM5 的输出名带 SM5 后缀</td>
+</tr>
+<tr>
+<td>缓冲初始化</td>
+<td><code>0x15F426C4–2714、3078–30BC</code></td>
+<td>先追加一个清零的 20 字节元素，创建处两个大小参数各为 20</td>
+</tr>
+<tr>
+<td>输入尺寸</td>
+<td><code>0x15F428C0–2944</code></td>
+<td>从被绑定纹理读取 W、H，用整数算 <code>(W+31)/32</code>、<code>(H+31)/32</code>。1920×1080 例为 60×34，2560×1440 为 80×45</td>
+</tr>
+<tr>
+<td>绑定与派发</td>
+<td><code>0x15F42A64–2AB4、3150–3358</code></td>
+<td>传入纹理和输出，检查绑定有效位，组数 Z=1。组数无法证明边缘线程如何处理</td>
+</tr>
+<tr>
+<td>取回</td>
+<td><code>0x15F423C0、2404、258C、2598、36E4、2C2C–2C78</code></td>
+<td>有直接和排队回调路径。锁定偏移 0、长度 20，复制 20 字节回目标。未从这段得出无阻塞或具体等待时长</td>
+</tr>
+</tbody>
+</table></div>
+<p>注册 <code>r.EnableParticleBenchmarkInfo</code> 的初值参数是 0（<code>0x15F42004–203C</code>）。两段平台判定 <code>0x15F42354</code>、<code>0x15F41174</code> 都对数值 0、7、14、48 直接返回真，对 4 返回假，其他走平台表比较。这里保留原始编号，未套用其他 UE 版本的平台枚举。</p>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>读回偏移</th>
+<th>由消费端确定的运算</th>
+<th>普通批测进数组前</th>
+<th>普通单测进数组前</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>+0 · A</td>
+<td>屏占比的分子，过绘的分母</td>
+<td>A=0 整条丢弃</td>
+<td>同左</td>
+</tr>
+<tr>
+<td>+4 · B</td>
+<td>过绘分子，指令量分母</td>
+<td>保留</td>
+<td>保留</td>
+</tr>
+<tr>
+<td>+8 · C</td>
+<td>指令量分子，资源分的直接来源</td>
+<td>保留</td>
+<td>保留</td>
+</tr>
+<tr>
+<td>+12</td>
+<td>粒子数位置</td>
+<td><strong>改为组件发射器计数之和</strong></td>
+<td>保留原值</td>
+</tr>
+<tr>
+<td>+16</td>
+<td>DC 位置</td>
+<td><strong>强制 0</strong></td>
+<td>保留原值</td>
+</tr>
+</tbody>
+</table></div>
+<p>表路径 <code>0x15F3B018–B05C</code> 遍历组件 <code>+0x7A8</code> 数组，跳过空实例、空模板和模板 <code>+0x34 == 4</code> 的条目，合计实例 <code>+0x110</code>。<code>4</code> 对应 <a href="file:///F:/dfm-re-kit.tar/dfm-re-kit/resources/andueprober/dfm-1.201.37119.49/SDK/Packages/Engine.hpp#L5087" target="_blank">ERM_None</a>，<a href="file:///F:/dfm-re-kit.tar/dfm-re-kit/resources/andueprober/dfm-1.201.37119.49/SDK/Packages/Engine.hpp#L58687" target="_blank">EmitterRenderMode</a> 与偏移匹配。<code>ERM_LightsOnly=3</code> 不被这条比较排除。这里的“CPU 侧求和”不代表只统计 CPU 模拟粒子。</p>
+<p><code>0x15F3B06C</code> 读回后，<code>0x15F3B074</code> 的 <code>stp w20,wzr,[sp,#0x1c]</code> 一次覆写后两项。<code>0x15F3B078–B0C4</code> 才检查 A 和序号并入数组。单测 <code>0x15F3B350–B3A4</code> 没有这次覆写。两条路径都使用 <code>+0x428</code> 的 20 字节记录数组。合成读回 (A, B, C, 293, 12)，发射器有效计数为 30、25、2，批测留下 (A, B, C, 57, 0)，单测留下 (A, B, C, 293, 12)。</p>
+<p><strong>仍缺少生成端公式。</strong> A、B、C 的消费关系可以确定。A 是否逐像素去重、B 是否计 quad、C 是否从某颜色通道编码、是否包括背景及 80 的来源，均需 Shader 主体才能确定。<code>QuadOverdraw</code>、纹理名和字段名不足以把 C 解释为 AOC、硬件指令数或 GPU 周期。</p>
+<h2 id="ch3"><span>03</span>两次排序决定了你看到什么</h2>
+<p>第一次只决定某份资源的哪些采样用于统计，第二次才决定清单先写哪组。两次都没有按资源分数排序。</p>
+<h3>第一次在同资源、同档的样本内</h3>
+<p>普通聚合 <code>0x15F3A2D8</code> 有三个调用点。表路径 <code>0x15F39EBC</code>，单测 <code>0x15F3B428 / B768</code>。前者聚合后追加一条 56 字节结果，<code>0x15F3A0D0–A0EC</code> 清空该资源的原始样本数、清机位索引并推进资源索引。没有逐机位平均后再平均的步骤，两个有效机位谁提供了更多高值样本，谁影响更大。</p>
+<pre><code class="language-text">D0 = 1,882,041
+每条的排序键 = float(B/A) × float(A/D0)       A=0 时键为 0
+按键降序排列
+N = 成功入样的记录数
+N = 0 时六项全零，结束
+K = max(1, trunc(0.3 × N))
+S = 排名前 K 的记录
+</code></pre>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>结果</th>
+<th>对 S 的算法</th>
+<th>结果记录偏移</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ParticleScore</td>
+<td>ΣC / (800 × K)</td>
+<td>+4</td>
+</tr>
+<tr>
+<td>Overdraw</td>
+<td>mean(B/A)</td>
+<td>+8</td>
+</tr>
+<tr>
+<td>AvgInstructions</td>
+<td>mean(C/B) / 80</td>
+<td>+12</td>
+</tr>
+<tr>
+<td>ScreenSize</td>
+<td>max(A) / 1,882,041</td>
+<td>+16</td>
+</tr>
+<tr>
+<td>DrawCall</td>
+<td>max(第五项)</td>
+<td>+40</td>
+</tr>
+<tr>
+<td>ParticleCount</td>
+<td>max(第四项)</td>
+<td>+44</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>0x15F3A96C–A9C8、AA30–AB84</code>。A/B/C 以无符号整数转浮点，排序键、累加和输出涉及 float32。0.3 与归一化常量为 double。B=0 时指令比值按零贡献，但有 C 仍计入分数，且 K 不变。两个最大计数是<strong>挑选子集内各自最大</strong>，与最大面积不必来自同一行。K 在 N=1～6 时均为 1，7～9 为 2，10～13 为 3，60 为 18。</p>
+<p>这带来四个实际后果。</p>
+<ol>
+<li>对正常 A&gt;0，排序键在实数下约化为 B/D0。它偏向覆盖和重复绘制量。<strong>C、DC 和粒子数均不能拉一条记录进入前 K。</strong> 同样的 B 也可能因为浮点舍入和排序交换而出现前后变化。两个 A=B=100 的输入只有 C 和粒子数不同，交换输入后原版回放的分数由 100 变 0.1，粒子数由 100 变 1。不要假定稳定并列次序。</li>
+<li><strong>昂贵短峰可能消失。</strong> 两个样本 A 都是 100。第一个 B=200、C=16,000、粒子=10，第二个 B=199、C=15,920,000、粒子=300。K=1，第一条胜出，得到过绘 2、指令 1、分数 20、粒子 10，清单跳过。第二条若单独算，指令 1000、分数 19,900。这个反例已回放。</li>
+<li>对 B&gt;0 的单条，<code>Score = Instructions × B / 10</code>。多条时应平均各自的乘积，不能拿两个平均值相乘。以两条入选数据 (B,I)=(100,10)、(900,90) 为例，正确分是 4100，两个均值相乘再除 10 只得 2500。80 和 800 在这里是换算常数。</li>
+<li><strong>20% 的口径固定。</strong> 最小命中 A 是 376,409。376,408 得 0.199999899，376,409 得 0.200000420。分母与 1920×1080 相差 191,559。若 A 恰等于 2,073,600，原版输出 110.1783%，没有截断到 100%。若把 A 假设为像素计数，门槛相当于 1080p 的约 18.15%。1,882,041 恰好等于 1829×1029，不能据此反推原测试窗口尺寸或 A 的单位。</li>
+</ol>
+<h3>第二次在资源三元组之间</h3>
+<p><code>0x15F39430–9668</code> 以 MID 数量为循环上界，把相同位置的 MID、HIG、LOW 各拷一条，组成三元组。<code>0x15F3966C–9AF4</code> 对整个三元组数组降序排序。比较器取第一条的 +8 和 +16 相乘，见 <code>0x15F39730–974C、9A80–9AA0</code>。原版回放给 HIG/LOW 和 Score 刻意设置反向顺序，1～100 组的 100 批排序都只跟 MID 乘积一致。</p>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>合成资源</th>
+<th style="text-align:right">MID 平均过绘</th>
+<th style="text-align:right">MID 最大屏占比</th>
+<th style="text-align:right">清单排序键</th>
+<th style="text-align:right">写回 Score</th>
+<th>清单表现</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>甲</td>
+<td style="text-align:right">2</td>
+<td style="text-align:right">30%</td>
+<td style="text-align:right">0.60</td>
+<td style="text-align:right">200</td>
+<td>由屏占比触发，列第一</td>
+</tr>
+<tr>
+<td>乙</td>
+<td style="text-align:right">5</td>
+<td style="text-align:right">10%</td>
+<td style="text-align:right">0.50</td>
+<td style="text-align:right">90,000</td>
+<td>由过绘触发，列第二</td>
+</tr>
+<tr>
+<td>丙</td>
+<td style="text-align:right">1</td>
+<td style="text-align:right">3%</td>
+<td style="text-align:right">0.03</td>
+<td style="text-align:right">120,000</td>
+<td>假设粒子 49、DC 0，即使 HIG 过绘 50 也跳过</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>这里的乘积不再等于选中样本 B 的平均值除以 D0。</strong> 过绘用均值，覆盖用最大值。例如两个入选样本分别是过绘 8、覆盖 5%，过绘 1、覆盖 40%。平均逐样本乘积是 0.4，清单排序键却有 1.8。不能把它解释为一帧的真实过绘。</p>
+<h2 id="ch4"><span>04</span>资源表、缺档与文本</h2>
+<p>同一行的三档按位置关联。普通版先写回各档的分数，最后统一用 MID 过滤清单，因此从文本无法还原完整的资源表。</p>
+<h3>实际加载的是哪一份资源</h3>
+<p><code>0x15F38A18–8B9C</code> 先清行指针列表。主表为空会提前返回。取得主表行后再按数组顺序追加非空子表的行，<code>0x15F3B8BC</code> 还能看到 <code>UDataTable::GetAllRows</code> 的类型检查和错误串。所见追加过程中没有按软路径去重。每个档次都遍历整张合并表，档次结束后写回并保存独立数组，随后再换档。</p>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th style="text-align:right">循环值</th>
+<th>标签</th>
+<th><a href="file:///F:/dfm-re-kit.tar/dfm-re-kit/resources/andueprober/dfm-1.201.37119.49/SDK/Packages/GPResource.hpp#L1127" target="_blank">FResourceFXRow 资源字段</a></th>
+<th>取路径位置</th>
+<th>Actor 结果数组</th>
+<th><a href="file:///F:/dfm-re-kit.tar/dfm-re-kit/resources/andueprober/dfm-1.201.37119.49/SDK/Packages/GPResource.hpp#L1154" target="_blank">写回的 float</a></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:right">0</td>
+<td>MID</td>
+<td>FxSP +0xE0</td>
+<td>+0xF0</td>
+<td>+0x458</td>
+<td>+0x298 ParticleBenchmark</td>
+</tr>
+<tr>
+<td style="text-align:right">1</td>
+<td>HIG</td>
+<td>FxSP_High +0x130</td>
+<td>+0x140</td>
+<td>+0x448</td>
+<td>+0x2A0 ParticleBenchmarkHigh</td>
+</tr>
+<tr>
+<td style="text-align:right">2</td>
+<td>LOW</td>
+<td>FxSP_Low +0x108</td>
+<td>+0x118</td>
+<td>+0x468</td>
+<td>+0x29C ParticleBenchmarkLow</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>0x15F38DB0–8E04</code> 取软路径，<code>0x15F38EE8–8EF8</code> 检查装载结果。表路径的 MID/HIG/LOW 表示资源行里的三个引用，不能据此推断设备、画质、粒子 LOD 或 API 被切换三次。</p>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>装载情形</th>
+<th>这版做了什么</th>
+<th>对清单的影响</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MID 失败</td>
+<td><code>0x15F38FC4–909C</code> 建立保留路径的占位记录，四个 float 和两个计数为零，+48 有效位为 0</td>
+<td>自身过不了筛选。即使高低档后来测出大值，也不会独立入单</td>
+</tr>
+<tr>
+<td>HIG / LOW 失败</td>
+<td><code>0x15F38EFC–8F9C</code> 从 MID 数组按同一行复制，含路径、分数、指标和有效位</td>
+<td>MID 有效时失败档可能照样显示一整行数值，Score 亦按复制值写回</td>
+</tr>
+<tr>
+<td>装载成功，汇总样本为空</td>
+<td>空集合计算六个零，正常打包分支仍把有效位置 1</td>
+<td>有效标记不能证明 N&gt;0</td>
+</tr>
+<tr>
+<td>高低档实测成功</td>
+<td>取相应软引用加载，但 <code>0x15F39ED0–9EE0</code> 构造结果名时统一读取行 +0xF0</td>
+<td>文本可能三行同名。需另外保留实际加载路径，不能以显示名去重</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>0x15F39F68–A018</code> 的 56 字节记录除了上表六项，+0 写当时行索引减一，+24 是字符串，+48 是一字节有效标记。<code>0x15F391DC–9258</code> 从当前数组 <code>+0x438</code> 的第 i 项 +4 取 Score，按第 i 个行指针写，不依赖记录 +0，也不依赖清单名次。<code>0x15F3925C–92A4</code> 分档复制，<code>0x15F39E28–9E38</code> 清当前档数组并重置两个索引。<strong>写分先于清单筛选，未上榜也能有非零基准分。</strong> 已看到内存写入，没有在此处取得资产保存、重新 Cook 或 P4/CI 门禁证据。</p>
+<h3>什么时候写出，格式是什么</h3>
+<p><code>0x15F39384–93C8</code> 拼接 <code>/Content/ParticleCheckList.txt</code>。<code>0x15F393D4–942C</code> 对路径先调文件接口槽 +0x80，返回真再调 +0x90，行为符合存在检查和清理旧文件。最后两个槽的名称没有从此版符号独立确认。<code>0x15F39B40–9B78</code> 对每组只读 MID，按下表顺序短路。</p>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th style="text-align:right">次序</th>
+<th>比较</th>
+<th>在已追通的普通表路径</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:right">1</td>
+<td>Overdraw ≥ 3</td>
+<td>能命中，恰好 3 包含在内</td>
+</tr>
+<tr>
+<td style="text-align:right">2</td>
+<td>ScreenSize ≥ 0.2</td>
+<td>能命中。先把记录的 float 提升为 double，与 double 0.2 比较</td>
+</tr>
+<tr>
+<td style="text-align:right">3</td>
+<td>DrawCall &gt; 4</td>
+<td>有这个有符号比较。上游批测已清零，直接注入记录才能证明分支本身</td>
+</tr>
+<tr>
+<td style="text-align:right">4</td>
+<td>ParticleCount ≥ 50</td>
+<td>能命中，使用前 K 内的峰值</td>
+</tr>
+<tr>
+<td style="text-align:right">打印</td>
+<td>AvgInstructions</td>
+<td>进入后才读 +12。Score、HIG、LOW 不参与上述比较</td>
+</tr>
+</tbody>
+</table></div>
+<p>按格式串和换行还原的<strong>合成示例</strong>，不代表从设备取到了文件。为便于核算，仅用一条 A=100,000、B=300,000、C=240,000,000、发射器计数 52 的有效 MID 样本，假设两个替代档都缺失。对应 Score=300,000。</p>
+<pre><code class="language-text">[MID] Example_FX ---&gt; overdraw : 3.000000 | screensize : 0.053134 | instruction : 10.000000 | drawcall : 0 | particlecount : 52
+[HIG] Example_FX ---&gt; overdraw : 3.000000 | screensize : 0.053134 | instruction : 10.000000 | drawcall : 0 | particlecount : 52
+[LOW] Example_FX ---&gt; overdraw : 3.000000 | screensize : 0.053134 | instruction : 10.000000 | drawcall : 0 | particlecount : 52
+</code></pre>
+<ul>
+<li>高档标签确实拼作 <code>HIG</code>。<code>0x15F39C00 / 9C94</code> 针对第二、三条的 +48 判定 <code>[HIG] None</code> 和 <code>[LOW] None</code>。由于上述 MID 复制，<strong>None 不能用来统计缺档数</strong>。常规批测若 MID 已有效且命中，再复制 MID 也不会变成 None。</li>
+<li><code>0x15F39D24–9D54</code> 每个命中组三个字符串、写标志 8。<code>0x11770AB8–0C2C</code> 在每个元素后补 LF，LOW 模板末尾已有 LF，预期组间空一行。参数形状与 <a href="file:///D:/GR_DevTest/UE5EA/Engine/Source/Runtime/Core/Public/Misc/FileHelper.h#L159" target="_blank">SaveStringArrayToFile</a> 和 <a href="file:///D:/GR_DevTest/UE5EA/Engine/Source/Runtime/Core/Public/HAL/FileManager.h#L20" target="_blank">FILEWRITE_Append=0x08</a> 一致。后两项只作接口对照。调用后没有用返回值确认写入成功。</li>
+<li>文件写 <code>screensize</code> 的原始小数，屏幕显示函数 <code>0x15F3AB8C</code> 另有 <code>AvgOverdraw / Instruciton / Score / ScreenSize / MaxActiveParticles / MaxDrawcalls</code> 六项。其中 <code>Instruciton</code> 为原拼写。不能用文本行直接恢复 Score、K、实际播放路径和有效样本数。</li>
+</ul>
+<h2 id="ch5"><span>05</span>HD 基准的三个限值和计时来源</h2>
+<p>HD 对同一资源使用两组独立样本。时间来自场景透明计时器，粒子数来自组件。只有知道计时器是否更新、有效样本有多少，才能解释最终的毫秒数。</p>
+<h3>哪些资源会测</h3>
+<p>HD 构造默认 Distance 也是 1500，见 <code>0x112A79B0</code>。初始化检查同一场景字段，场景非空时要求值 ≥3（<code>0x15F3D68C–D6B4 → 0x10238270</code>），与普通入口的 1 分开。普通和 HD 的代码同在本版 ELF，不能由此推论同一次 Android 运行可以切换两种基准。<a href="file:///F:/dfm-re-kit.tar/dfm-re-kit/artifacts/pak/DeltaForce/Config/DefaultEngine.ini#L306" target="_blank">DefaultEngine.ini L306</a> 写有 <code>bIsHD=False</code>。</p>
+<ul>
+<li>表测试模式 1 在 <code>0x15F3D58C–D5F0</code> 先清 <code>+0x4D9</code>，第二参数为正则置 1。<code>0x15F3F880–F8C4</code> 对表内行检查 <code>GPUConsume</code>。零值进入播放流程，非零且两个额外标志都为 0 就跳过。第二参数可以要求复查已有值。另一个内部标志为 <code>+0x3B1</code>，与反射字段 <a href="file:///F:/dfm-re-kit.tar/dfm-re-kit/resources/andueprober/dfm-1.201.37119.49/SDK/Packages/DFMParticleBenchmark.hpp#L66" target="_blank">UseForSceneParticlesBenchmark +0x3B0</a> 相邻，不能只看名字把它们视为同一字节。</li>
+<li><code>0x15F40734–0820</code> 用 <code>0x107F61F0</code> 返回值的低八位选路径。0、1 先取 Low，≥4 先取 High，2、3 直接走通用路径。选出的字符串长度小于 2 时改用通用路径，不能扩大为“所有加载异常都回退”。<code>0x15F40840–0864</code> 把行的 <code>CommonSpawnDistance</code> 和 <code>CommonExistNum</code> 一并传入，<code>0x15F409C0–09F4</code> 重写相机距离并保存数量参数。此处只证实传参，未证实按该值同时生成多份。HD 超限行的常规显示路径仍可取 FxSP，见 <code>0x15F3F5C4–F5E4</code>。</li>
+<li><code>0x15F3E4FC–E5B8、F924–F9DC</code> 仍有 0.01 s 采样、5 s 切换和首延迟 0 的安排。<code>0x15F409B8–09BC、0C60–0C64</code> 同样设置 2 倍组件时间。批测采样 <code>0x15F3F208–F2E4</code> 对计时值的要求是<strong>序号 &gt;1 且 &gt;0.1 ms</strong>。粒子计数只要求序号 &gt;1。两组数组可能长度不同。</li>
+</ul>
+<h3>GPU 时间的生产链</h3>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>层</th>
+<th>核对的地址</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Actor 读取</td>
+<td><code>0x15F4018C–01C4</code></td>
+<td>取得 World，取 <code>+0x1B8</code>，调虚表 <code>+0x2F8</code> 返回 float。SDK 将该 World 字段留为未命名区</td>
+</tr>
+<tr>
+<td>具体场景</td>
+<td><code>0x119C8F64–8F88、9FB4、0x119CA1DC</code></td>
+<td>具体实现表 <code>0x1E9A76F0</code>。重定位槽 <code>0x1E9A79E8</code> 指向 <code>0x1A2F76E0</code>，直接读场景 <code>+0x4EB0</code>，构造时该字段清零</td>
+</tr>
+<tr>
+<td>返回零的另一实现</td>
+<td><code>0x1A2FA9CC–A9D8、0x1E9A8690 → 0x1A30A2D8</code></td>
+<td>表 <code>0x1E9A8398</code> 的相同槽直接返回 0。未把静态存在的任一表当成实机命中</td>
+</tr>
+<tr>
+<td>写入场景</td>
+<td><code>0x1A38A434 → 0x1A4B0638、0908–0958</code></td>
+<td>从第一个 View 的状态对象 <code>+0x3058</code> 取三个计时器。基础项在状态 +0x1EA0，附加两项 +0x1FA0、+0x20A0</td>
+</tr>
+<tr>
+<td>时间更新</td>
+<td><code>0x1A2FAEEC–B0B4、0x1A2FB680</code></td>
+<td>两个查询结果都可用时把差转 float 再除以 1000。失败分支可保留旧槽值。更新环形索引，读取函数按照当前索引取一个 float</td>
+</tr>
+<tr>
+<td>透明渲染关联</td>
+<td><code>0x1A4F394C–3988、473C–4778、3D74–4290</code></td>
+<td>基础计时器有起止调用，入口还检查通道值 0 或 3。其他两个计时器与独立透明自动降采样路径共享</td>
+</tr>
+</tbody>
+</table></div>
+<p>令 <code>T0/T1/T2</code> 为这三个槽的读取值。在到达写点的前提下，<code>0x13ACECC4 → 0x10F89734</code> 返回值最低位为 0 则写 T0，为 1 则写 T0+T1+T2。判定函数还查 <code>r.MobileMSAA</code> 和 <code>r.MobileHDR</code> 等状态，不能缩写成单一画质开关。合成槽 1、2、4 分别回放得到 1 和 7，另一虚表实现返回 0。</p>
+<p><code>r.Translucency.AllowGetGPUTimer</code> 在 <code>0x1A524CD0–4D04</code> 以 0 注册，读值指针存到 <code>0x203BA528</code>。<code>0x1A4B089C–08D4</code> 在常规分支会因它为零绕开更新。<code>r.SeparateTranslucencyAutoDownsample</code> 在 <code>0x1A5249D0</code> 也默认 0，另一分支在 <code>0x1A4B07F4、098C</code> 还可能直接走汇总。<strong>不能只凭一个开关判断当前样本有效。</strong> 在本版可读配置中未核实开启值。</p>
+<p>由此能解释两个限制。首先，计时输入覆盖场景透明工作，没有按 ParticleSystem ID 归因，其他透明物也可能进入。其次，读取缓存槽与当前播放帧没有一一对应保证。即使样本恰好重复，也无法从 0.01 s 周期证明是多帧独立结果。这里没有从 HD 聚合里找到空场相减。</p>
+<h3>两条独立的统计序列</h3>
+<p><strong>批测耗时。</strong> <code>0x15F3F2F8–F3DC</code> 调 <code>0x14A14760 → 0x14A57F94</code> 降序排，丢弃最重的 floor(10% × N) 条，接下来最多取 10 条。计数器从 1 开始，累加一条再加 1，达到 11 退出。若实际选中 M 条，除数为 <strong>M+1</strong>。在有限正常输入下可复写为</p>
+<pre><code class="language-text">v = descending(序号 &gt; 1 且 time &gt; 0.1 的计时)
+p = floor(len(v) × 0.1)
+u = v[p : p + 10]
+t = sum(u) / (len(u) + 1)
+if t &lt; 0.1 then t = 0.05
+</code></pre>
+<p>这个结果既不是 P90，也不是普通均值。没有通过过滤的时间时输出 0.05。仅有 1 个 0.2 时输出 0.1。10 个 0.32 时去掉 1 个，只加 9 个，除以 10 得 0.288。10 个 0.4 时得 0.36。除数和保底都是已回放的行为，未发现说明其设计原因的注释。</p>
+<p><strong>批测粒子。</strong> <code>0x1AE87E94–7F34</code> 逐个查看发射器实例。若组件 +0x7F0 非空，先调 <code>0x1AE85B18</code> 再回到循环。实例 +0x18D 为零时把 +0x110 累加到第一路，否则累加到第二路。<code>0x15F4062C–0648</code> 的格式串分别标为 CPU、GPU。与普通批测不同，此处循环没有检查 ERM_None。<code>0x15F401D0</code> 按每条 CPU+GPU 降序排，比较器在 <code>0x15F41578</code>，<code>0x15F3F3E8–F4A8</code> 只看前 10 条，在其中分开取 CPU 和 GPU 最大值。两个峰值不一定同帧。十条 (999,999) 会挤掉一条 (1001,0)，导致 CPU 的实际峰值超限却未命中。</p>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>注册项</th>
+<th>镜像初值和地址</th>
+<th>超限条件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>g.SingleParticleCostBenchmark</code></td>
+<td>0.3，<code>0x1F44B6A0</code></td>
+<td>t &gt; 0.3</td>
+</tr>
+<tr>
+<td><code>g.SingleParticleCPUParticlesBenchmark</code></td>
+<td>1000，<code>0x1F44B6A4</code></td>
+<td>CPU &gt; 1000</td>
+</tr>
+<tr>
+<td><code>g.SingleParticleGPUParticlesBenchmark</code></td>
+<td>1000，<code>0x1F44B6A8</code></td>
+<td>GPU &gt; 1000</td>
+</tr>
+</tbody>
+</table></div>
+<p>注册点 <code>0x15F42068–2110</code>。<code>0x15F3F4B0–F508</code> 任何一项严格大于即进入超限处理。三项恰好相等均不触发。<strong>超限判断先于百分比计算。</strong> 时间是浮点相对差，CPU 和 GPU 在 <code>0x15F3F540、F568</code> 先做有符号整数除法再转浮点，三者乘 100 后取最大值。</p>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th style="text-align:right">时间 t</th>
+<th style="text-align:right">CPU / GPU</th>
+<th>结果</th>
+<th style="text-align:right">超额显示</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:right">0.1</td>
+<td style="text-align:right">1000 / 0</td>
+<td>跳过</td>
+<td style="text-align:right">无</td>
+</tr>
+<tr>
+<td style="text-align:right">0.1</td>
+<td style="text-align:right">1001 / 0</td>
+<td>命中 CPU</td>
+<td style="text-align:right">0.000%</td>
+</tr>
+<tr>
+<td style="text-align:right">0.1</td>
+<td style="text-align:right">1999 / 0</td>
+<td>命中 CPU</td>
+<td style="text-align:right">0.000%</td>
+</tr>
+<tr>
+<td style="text-align:right">0.1</td>
+<td style="text-align:right">2500 / 0</td>
+<td>命中 CPU</td>
+<td style="text-align:right">100.000%</td>
+</tr>
+<tr>
+<td style="text-align:right">0.36</td>
+<td style="text-align:right">1001 / 0</td>
+<td>时间和 CPU 都命中</td>
+<td style="text-align:right">约 20.000%</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>0x15F3F6B8–F788</code> 追加“字符串序号、资源行序号、最大超额百分比”三元组到 +0x4B8，并把包含路径、GPU ms、CPU/GPU 粒子数、超额的文本加入 +0x4C8。<code>0x15F3F7A0–F86C</code> 不论是否超限，都把成本、计数对、行号分别追加到 +0x498、+0x478、+0x4A8。未见这一段把结果直接写回 <code>GPUConsume</code>。</p>
+<p><strong>HD 单测是另一个算法。</strong> <code>0x15F3FBB8–FBE0</code> 条件改成序号不等于 1 且时间大于约 0.00001。<code>0x15F3FCB4–FD54</code> 降序后固定跳过最高 3 条，最多取 10 条，除以实际选中数。若以 N≤3 直接进入该片段，原版算术得到 NaN。这是边界回放结果，不能推断实际文件中必然出现 NaN。<code>0x15F3FD98–FF00</code> 格式串为 <code>Cur ParticleEffect: %s, Cost GPU Time = %.4f</code>，目标后缀为 <code>Saved/ParticleBenchmarkHD_SingleParticle.txt</code>，写标志 0。</p>
+<p><strong>SDK 方法名容易误导。</strong> <a href="file:///F:/dfm-re-kit.tar/dfm-re-kit/resources/andueprober/dfm-1.201.37119.49/SDK/Packages/DFMParticleBenchmark.hpp#L73" target="_blank">四个 HD 方法</a> 包括复制 GPU 成本表、测试复制、搜集带灯效果和分析高成本清单。<code>0x15F465E4–6630</code> 的反射入口只调整调用帧，再跳到 <code>0x15F40DE8、0DD8、0DB8、0DC8</code>。四个目标在该构建均保存参数后直接返回。不能由方法名推断 Android 包会执行编辑器复制、资产落盘或高成本表导出。</p>
+<h2 id="ch6"><span>06</span>分数如何进入运行时</h2>
+<p>普通动态调度读主资源的基准分，随角度和距离折算再参与合计。HD 分支换用资源行的另一个字段。</p>
+<p><a href="file:///F:/dfm-re-kit.tar/dfm-re-kit/resources/andueprober/dfm-1.201.37119.49/SDK/Packages/GPResource.hpp#L1294" target="_blank">GPResource.hpp L1294</a> 给出资源容器 +0x8B0，加上行偏移 0x298 正好是 <code>0xB48</code>。普通动态分支 <code>0x1103E5A4–E5DC</code> 读取这一通用分数。<code>+0xB60</code> 则是 <code>GameAttention</code>。<strong>这里没有按当前档改读 Low/High，也没有读取清单文本。</strong> 是否有其他调用者另用 Low/High 仍应分开核实。</p>
+<p>定义 q 为距离平方，K 为 <code>g.DynamicParticleBenchmarkDistanceSqr</code>，镜像默认 640000。角度项不正或 q≤0 时 d=0，其余为 <code>d = Score × K / max(q,K)</code>。以 Score=48000、角度为正举例。</p>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>距离（坐标单位）</th>
+<th style="text-align:right">0</th>
+<th style="text-align:right">400</th>
+<th style="text-align:right">800</th>
+<th style="text-align:right">1500</th>
+<th style="text-align:right">1600</th>
+<th style="text-align:right">3200</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>动态分 d</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">48000</td>
+<td style="text-align:right">48000</td>
+<td style="text-align:right">13653.33</td>
+<td style="text-align:right">12000</td>
+<td style="text-align:right">3000</td>
+</tr>
+</tbody>
+</table></div>
+<p>一个容易混淆的数是 1500。普通离线构造的默认机距是 1500，运行时分数在距离 800 内才保持满值。两个常量服务于不同计算，不能据此宣称 1500 处应该还原离线满分。HD 在 <code>0x1103E6E0 → 0xC5D9360</code> 另取 <code>GPUConsume +0x2A4</code>，常规未替换路径绝对值 ≤1e−8 时用约 0.0005，再进入相同距离折算。此处没有建立 HD 报告显示的 ms 与资产数值间的单位转换。</p>
+<p><a href="file:///F:/dfm-re-kit.tar/dfm-re-kit/artifacts/pak/DeltaForce/Config/DefaultEngine.ini#L1232" target="_blank">默认开关</a> 为 <code>r.EffectScheduler.SchedulerOptimizeByScore=1</code>。<a href="file:///F:/dfm-re-kit.tar/dfm-re-kit/artifacts/pak/DeltaForce/Config/Android/AndroidScalability.ini#L461" target="_blank">Android GameplayQuality@3</a> 的动态预算 80000、屏幕预算 60000。<code>0x14A30DF8–0E24</code> 先比合计，超过后才判分项。90000+50000 恰等于 140000，90000+50001 才会触发此处的动态处理。后续还涉及关注度、保留数和恢复。FastTrans 又有单独的动态分阈值。详见<a href="DFM-Six-02-FX.md#L20">同版调度追踪</a>及<a href="DFM-Shader-Instructions-20261229.md#L16">上次指令数研究</a>。上述默认表与镜像初值不能证明在线机型最终值。</p>
+<h2 id="ch7"><span>07</span>对 BulletTest 的具体意义</h2>
+<p><strong>建议把资产筛查与真机计时分别保留，再按资源、档位、视角和播放序号关联。</strong> 资产筛查解决“为什么会重”，现有 MI 8 的 0/1/3 实例对照解决“增加了多少时间”。不能直接把 DFM 的 0.3 ms、50 粒子或固定分母抄成 GR 的验收标准。</p>
+<h3>用现有 26,451 帧检查取样敏感性</h3>
+<p>复读 <a href="file:///C:/Users/djangozhang/Documents/Unreal%20Projects/BulletTest/Saved/NeoVfx/MI8_Cases36_720.md" target="_blank">Cases36 原报告</a> 和 <a href="file:///C:/Users/djangozhang/Documents/Unreal%20Projects/BulletTest/Saved/NeoVfx/Cases36/matched.csv" target="_blank">逐帧 CSV</a>。30 段同频记录，9 个系统，前后全关 11,231 帧。对每次播放，先减本段前后两次全关均值的平均，再对播放等权。18 组原有绘制均值、帧数、峰值新增 DC 均核对通过。下列“高 30%”只对有新增绘制的帧按 <strong>GPU ms</strong> 排，不具备 DFM 的 A/B/C，不能复算 DFM 的排名。它用于观察选短区间会放大多少波动。</p>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>用例</th>
+<th style="text-align:right">实例</th>
+<th style="text-align:right">完整 3.15 s 增量 ms</th>
+<th style="text-align:right">绘制均值增量 ms</th>
+<th style="text-align:right">按 GPU 选高 30% 增量 ms</th>
+<th style="text-align:right">每次 K</th>
+<th style="text-align:right">新增 DC 峰值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>C20 间谍暗域</td>
+<td style="text-align:right">1</td>
+<td style="text-align:right">3.736</td>
+<td style="text-align:right">3.901</td>
+<td style="text-align:right">4.961</td>
+<td style="text-align:right">43</td>
+<td style="text-align:right">6</td>
+</tr>
+<tr>
+<td>C20 间谍暗域</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">11.954</td>
+<td style="text-align:right">12.736</td>
+<td style="text-align:right">17.180</td>
+<td style="text-align:right">30</td>
+<td style="text-align:right">18</td>
+</tr>
+<tr>
+<td>C37 保镖盾牌</td>
+<td style="text-align:right">1</td>
+<td style="text-align:right">2.364</td>
+<td style="text-align:right">2.450</td>
+<td style="text-align:right">3.004</td>
+<td style="text-align:right">47–48</td>
+<td style="text-align:right">13</td>
+</tr>
+<tr>
+<td>C37 保镖盾牌</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">7.049</td>
+<td style="text-align:right">7.372</td>
+<td style="text-align:right">8.705</td>
+<td style="text-align:right">38–39</td>
+<td style="text-align:right">39</td>
+</tr>
+<tr>
+<td>C05 飞行员风场</td>
+<td style="text-align:right">1</td>
+<td style="text-align:right">1.647</td>
+<td style="text-align:right">1.701</td>
+<td style="text-align:right">2.224</td>
+<td style="text-align:right">51</td>
+<td style="text-align:right">3</td>
+</tr>
+<tr>
+<td>C59 S12K 第一人称枪火</td>
+<td style="text-align:right">1</td>
+<td style="text-align:right">0.010</td>
+<td style="text-align:right">0.058</td>
+<td style="text-align:right">0.280</td>
+<td style="text-align:right">1–2</td>
+<td style="text-align:right">2</td>
+</tr>
+<tr>
+<td>C61 SKS 第一人称枪火</td>
+<td style="text-align:right">1</td>
+<td style="text-align:right">0.009</td>
+<td style="text-align:right">0.060</td>
+<td style="text-align:right">0.261</td>
+<td style="text-align:right">1–2</td>
+<td style="text-align:right">2</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>C20 单个比 C37 重约 1.45 ms，峰值 DC 却不到 C37 一半。C05 单个仅增 3 DC 也有 1.70 ms。DC 适合定位提交压力，无法独立给 GPU 排名。这里没有观测到这三项的 DFM 指标，不判断它们会不会过 DFM 清单。</li>
+<li>C59 和 C61 单个分别只有 84 和 91 个绘制帧，来自各 14 次播放。每次取高 30% 只留 1～2 帧。0.058 和 0.060 ms 小于该批前后全关最大漂移约 0.098 ms。选取高值会放大噪声，不应据 0.280 和 0.261 给两个短枪火排优劣。</li>
+<li>C20 三份由 12.74 增至 17.18 ms，提示需要同时报告持续期和高负载窗口。C37 三份峰值 39 DC，值得先检查发射器、材质和多 Pass 拆分。上述排查方向还需逐帧证据。</li>
+</ul>
+<h3>如落到现有工具，先做哪些改动</h3>
+<ol>
+<li><strong>给现在的播放日志补关联键。</strong> <a href="file:///C:/Users/djangozhang/Documents/Unreal%20Projects/BulletTest/Source/BulletTest/VfxBenchActor.cpp#L124" target="_blank">VfxBenchActor.cpp L124–138</a> 已有 Run、Window、Case、实例数和帧号。<a href="file:///C:/Users/djangozhang/Documents/Unreal%20Projects/BulletTest/Source/BulletTest/VfxBenchActor.cpp#L141" target="_blank">Tick L141 起</a> 已经区分触发、播放和清场。建议增加资源行 ID、请求路径、解析后实际路径、是否回退、材质质量、相机编号、实际 RT 尺寸、提交帧和完成帧。缺资源、零样本、真实零成本要分别编码。</li>
+<li><strong>先看时间，再单独采诊断。</strong> 真机计时保留同频、同分辨率、相同 MSAA、前后双空场、1/3 实例及重放顺序。诊断轮独立记录目标特效命中的像素并集、总片元或 quad 工作量、CPU/GPU 活粒子和真实 Draw。明确遮挡、透明裁剪、深度写入、MSAA 和多 Pass 的计数定义。读回用帧标记关联，避免调试绘制和同步等待进入计时轮。</li>
+<li><strong>保留全部原始帧和双重统计。</strong> 每档、每机位分别输出 N、K、丢弃原因、全程峰值、绘制期平均和高负载期平均。检查表可复算一次 DFM 规则，另列全时段的 DC/粒子峰值及位置，避免用像素排序截掉提交或模拟峰值。首机位若用于预热，应再测一次该方向。对只有几帧的特效采用多次释放和配对分布。</li>
+<li><strong>所有档独立报警。</strong> 行内显示每个触发原因、阈值、实测值和缺档来源，保留一个 MID 兼容视图。真实项目报警以本机预算、样本充分性和空场漂移为依据。写资产前先在报表中验证评分对不同机型和不同实例数的解释力。暂不把经验系数作为项目默认值。</li>
+</ol>
+<p>本次只做离线分析和历史数据复算，没有更改 BulletTest、GR 引擎、被测包、技能或设备状态。</p>
+<h2 id="ch8"><span>08</span>复验范围与仍然缺失的证据</h2>
+<div class="scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>原版 ARM64 回放项目</th>
+<th style="text-align:right">测试组数</th>
+<th>核对内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>上次聚合及入单复跑</td>
+<td style="text-align:right">242 + 405</td>
+<td>N=0～120，每个长度两轮。末端比较 395 进、10 跳过</td>
+</tr>
+<tr>
+<td>普通入样</td>
+<td style="text-align:right">288</td>
+<td>批测与单测、序号、A、读回 DC、空实例/模板、ERM_None 与重计数</td>
+</tr>
+<tr>
+<td>缺档与写回</td>
+<td style="text-align:right">3 + 12</td>
+<td>空字符串合成记录的复制和有效位，三档各四行的写入位置，邻接字段保持</td>
+</tr>
+<tr>
+<td>整组排序与筛选</td>
+<td style="text-align:right">100 + 128</td>
+<td>共 5,050 个资源组，反向干扰值、相邻 float、有效位与 None 分支</td>
+</tr>
+<tr>
+<td>HD 批测与单测</td>
+<td style="text-align:right">121 + 90 + 21</td>
+<td>排序、选样、除数、回退值、阈值、超额和短输入</td>
+</tr>
+<tr>
+<td>计时与派发</td>
+<td style="text-align:right">2 + 6</td>
+<td>人工指定计时槽和条件位，用六组纹理宽高验证计算着色器的派发组数</td>
+</tr>
+<tr>
+<td>HD 计数及跳行</td>
+<td style="text-align:right">11 + 12</td>
+<td>发射器两路计数、已有成本和两个标志</td>
+</tr>
+<tr>
+<td>额外边界</td>
+<td style="text-align:right">4 + 4</td>
+<td>固定面积、零分母、漏峰和并列交换</td>
+</tr>
+<tr>
+<td>合计</td>
+<td style="text-align:right"><strong>1,449</strong></td>
+<td>原有 647，新加 802。按所列用例计数，含同一构造下的多个子检查</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="DFM-ParticleBenchmark-20261230.zip">复验包</a> 内含旧脚本、新脚本、摘要、定位辅助程序、18 组历史数据及其复算程序。Unicorn 2.1.4 执行本机镜像里的原始片段。宿主模拟清零、log2、读回数据、空字符串和释放操作。虚表用 Android RELA 的静态映射交叉核对。没有运行游戏、驱动、真实纹理、文件系统写清单或完整 UE 调度。<strong>1,449 组不是 1,449 个实机资源。</strong></p>
+<ul>
+<li>同版全局索引含 Vulkan 5,932、GLES 7,148 个排列，分别有 3,296 和 3,405 个代码条目。未取得具名 <code>FParticleBenchmarkCS</code> 的可核验主体。已检查 SDK、原 ELF、可读配置、Lua、解析出的全局库和工作区包索引，未找到实际 <code>ParticleCheckList.txt</code>、可对应的 <code>ParticleBenchmark.usf</code> 或同版已填资源行。</li>
+<li><code>packs check</code> 通过，17 个基包的目录均标记为 <code>encrypted_index</code>，按页脚记录。同版运行时和开发版 AssetRegistry、项目 Vulkan 库均为 pending。可读路径查无命中不能排除其他包里存在资产。</li>
+<li>证据能到普通版写内存、检查清单写函数、HD 统计数组和运行时读字段。编辑器保存、是否自动提交、生产服值、QA 如何用清单、计时器究竟在哪台设备启用均没有实证。没有根据名字补全这些环节。</li>
+</ul>
+</article></main></div>
+<script>
+'use strict';
+const el=id=>document.getElementById(id),f=Math.fround,F=(n,k=3)=>Number(n.toFixed(k)).toLocaleString('en-US',{maximumFractionDigits:k});
+function table(head,rows){return '<div tabindex="0" class="scroll"><table><thead><tr>'+head.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'}
+function msg(header,body,warn=false){return '<div class="result'+(warn?' warn':'')+'"><b>'+header+'</b>'+body+'</div>'}
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tab]').forEach(x=>{const on=x===b;x.setAttribute('aria-pressed',on);el(x.dataset.tab).hidden=!on})})
+const examples=['1  500000 1500000 320000000 250 16 220\n2  100000 200000 16000000 250 12 24\n3  120000 210000 16800000 250 12 24','2  100 200 16000 10 0 10\n3  100 199 15920000 300 0 300','2  376409 376409 30112720 5 2 5'];
+function normal(){
+ const batch=el('mode').value==='batch',raw=el('raw').value.trim(),out=el('result');
+ const rows=raw?raw.split(/\n/).map((line,i)=>{const v=line.trim().split(/[\s,，]+/).map(Number);return {i,v}}):[];
+ if(rows.length>5000||rows.some(r=>r.v.length!==7||r.v.some(n=>!Number.isInteger(n)||n<0||n>2147483647)||r.v[0]<1||r.v[0]>3)){out.innerHTML=msg('请检查输入','最多 5000 行，每行七个非负整数，机位为 1 到 3，计数不超过 2147483647。',true);return}
+ rows.forEach(r=>{let [view,a,b,c,p,dc,total]=r.v;r.skip=!a?'A 为零':view===1?'首机位':'';r.o=a?f(f(b)/f(a)):0;r.s=f(a/1882041);r.q=f(r.o*r.s);r.p=batch?total:p;r.dc=batch?0:dc;r.cost=f(c);r.ins=b?f(f(c)/f(b)):0});
+ const ok=rows.filter(r=>!r.skip).sort((a,b)=>b.q-a.q),n=ok.length,k=n?Math.max(1,Math.trunc(n*.3)):0,S=ok.slice(0,k);
+ ok.forEach((r,i)=>r.rank=i+1);
+ const mean=h=>k?f(S.reduce((t,r)=>f(t+r[h]),0)/k):0,max=h=>S.reduce((t,r)=>Math.max(t,r[h]),0);
+ const od=mean('o'),size=max('s'),dc=max('dc'),p=max('p'),inst=f(mean('ins')/80),score=k?f(S.reduce((t,r)=>f(t+r.cost),0)/(800*k)):0;
+ const reason=[od>=3?'过绘 ≥ 3':'',size>=.2?'屏占比 ≥ 20%':'',dc>4?'DC > 4':'',p>=50?'粒子 ≥ 50':''].filter(Boolean);
+ const decision=batch?(reason.length?'进入清单 · '+reason.join('、'):'跳过清单'):'单测 · 仅生成统计';
+ out.innerHTML=msg(decision,'入样 <strong>'+n+'</strong>　保留 <strong>'+k+'</strong>　分数 <strong>'+F(score)+'</strong><small>过绘 '+F(od,5)+'　屏占比 '+F(size*100,6)+'%　指令 '+F(inst)+'　DC '+dc+'　粒子 '+p+'　排序键 '+F(f(od*size),6)+'</small>',batch&&!!reason.length)+table(['原行','机位','样本排序键','进入聚合的粒子 / DC','结果'],rows.map(r=>[r.i+1,r.v[0],F(r.q,7),r.skip?'—':r.p+' / '+r.dc,r.skip|| (r.rank<=k?'<strong style="color:#006d67">入选 #'+r.rank+'</strong>':'落选 #'+r.rank)]))
+}
+examples.forEach((s,i)=>el('load'+i).onclick=()=>{el('raw').value=s;normal()});el('raw').oninput=el('mode').onchange=normal;el('load0').click();
+const ranks=[[2,30,200],[5,10,90000],[1,3,120000]];
+function initRank(){el('edits').innerHTML=ranks.map((a,i)=>'<div class="pair">'+a.map((v,j)=>'<label>'+['甲','乙','丙'][i]+' · '+['过绘','屏占比 %','Score'][j]+'<input type="number" step="any" min="0" id="a'+i+j+'" value="'+v+'"></label>').join('')+'</div>').join('');rank()}
+function rank(){let v=ranks.map((a,i)=>{const [o,s,c]=a.map((x,j)=>el('a'+i+j).valueAsNumber);return {name:'甲乙丙'[i],o,s,c,q:f(f(o)*f(s/100)),hit:f(o)>=3||f(s/100)>=.2}});if(v.some(r=>[r.o,r.s,r.c].some(x=>x<0||!Number.isFinite(x)||x>1e10))){el('sorted').innerHTML=msg('请填入有效数值','输入 0 到 100 亿之间的数。',true);return}
+v.sort((a,b)=>b.q-a.q);el('sorted').innerHTML=msg('最终顺序　'+(v.filter(r=>r.hit).map(r=>r.name).join(' → ')||'无入选资源'),'仅调整 Score，清单次序保持不变。')+table(['资源','排序键','Score','入单'],v.map(r=>[r.name,F(r.q,6),F(r.c),r.hit?'是':'否']))}
+el('edits').oninput=rank;el('rerank').onclick=initRank;initRank();
+function hd(){const time=f(+el('tm').value),num=+el('nt').value,cpu=num?+el('cp').value:0,gpu=num?+el('gp').value:0;
+const n=time>f(.1)?num:0,p=Math.floor(n*.1),m=Math.min(n-p,10);let sum=0;for(let j=0;j<m;j++)sum=f(sum+time);
+let v=f(sum/(m+1)),t=v<f(.1)?f(.05):v;
+const reason=[t>f(.3)?'时间':'',cpu>1000?'CPU':'',gpu>1000?'GPU':''].filter(Boolean);
+const ratio=Math.max(f(f(t-f(.3))/f(.3)),Math.trunc((cpu-1000)/1000),Math.trunc((gpu-1000)/1000))*100;
+['ot','on','oc','og'].forEach((x,i)=>el(x).textContent=[time.toFixed(2),num,el('cp').value,el('gp').value][i]);
+el('hdout').innerHTML=msg(reason.length?'超限 · '+reason.join('、')+'　显示 '+ratio.toFixed(3)+'%':'未超限','通过时间过滤 '+n+' 条，跳过 '+p+' 条，取 '+m+' 条。<br><strong>'+sum.toFixed(3)+' ÷ '+(m+1)+' = '+v.toFixed(3)+'</strong> ms'+(v<f(.1)?'，低于 0.1，改记 0.05 ms':'')+'<small>实际参与判断的 CPU / GPU 峰值为 '+cpu+' / '+gpu+'。超额比例中的粒子项先做整数除法。</small>',!!reason.length)}
+['tm','nt','cp','gp'].forEach(id=>el(id).oninput=hd);[[.32,10,1001,0],[.4,10,0,0],[0,0,0,0]].forEach((v,i)=>el('hd'+i).onclick=()=>{v.forEach((n,j)=>el(['tm','nt','cp','gp'][j]).value=n);hd()});hd();
+const cases=[{"id": "C04", "name": "飞行员起跳地面", "instances": "1", "windows": "2", "frames": "373", "drawn": "140", "k_min": "20", "k_max": "21", "full_delta_ms": "0.2331", "draw_delta_ms": "0.6461", "upper30_by_gpu_ms": "1.0372", "max_extra_dc": "2"}, {"id": "C04", "name": "飞行员起跳地面", "instances": "3", "windows": "2", "frames": "360", "drawn": "130", "k_min": "19", "k_max": "19", "full_delta_ms": "0.7039", "draw_delta_ms": "1.9644", "upper30_by_gpu_ms": "2.7031", "max_extra_dc": "6"}, {"id": "C05", "name": "飞行员风场", "instances": "1", "windows": "2", "frames": "356", "drawn": "344", "k_min": "51", "k_max": "51", "full_delta_ms": "1.6472", "draw_delta_ms": "1.7008", "upper30_by_gpu_ms": "2.2237", "max_extra_dc": "3"}, {"id": "C05", "name": "飞行员风场", "instances": "3", "windows": "2", "frames": "282", "drawn": "270", "k_min": "40", "k_max": "40", "full_delta_ms": "4.4109", "draw_delta_ms": "4.6084", "upper30_by_gpu_ms": "5.7145", "max_extra_dc": "9"}, {"id": "C20", "name": "间谍暗域", "instances": "1", "windows": "2", "frames": "303", "drawn": "290", "k_min": "43", "k_max": "43", "full_delta_ms": "3.7358", "draw_delta_ms": "3.9014", "upper30_by_gpu_ms": "4.9611", "max_extra_dc": "6"}, {"id": "C20", "name": "间谍暗域", "instances": "3", "windows": "2", "frames": "214", "drawn": "201", "k_min": "30", "k_max": "30", "full_delta_ms": "11.9536", "draw_delta_ms": "12.7364", "upper30_by_gpu_ms": "17.1804", "max_extra_dc": "18"}, {"id": "C36", "name": "保镖划地", "instances": "1", "windows": "2", "frames": "373", "drawn": "176", "k_min": "26", "k_max": "26", "full_delta_ms": "0.1282", "draw_delta_ms": "0.2505", "upper30_by_gpu_ms": "0.4625", "max_extra_dc": "2"}, {"id": "C36", "name": "保镖划地", "instances": "3", "windows": "2", "frames": "375", "drawn": "179", "k_min": "26", "k_max": "27", "full_delta_ms": "0.3215", "draw_delta_ms": "0.7199", "upper30_by_gpu_ms": "1.058", "max_extra_dc": "6"}, {"id": "C37", "name": "保镖盾牌", "instances": "1", "windows": "2", "frames": "332", "drawn": "320", "k_min": "47", "k_max": "48", "full_delta_ms": "2.364", "draw_delta_ms": "2.4503", "upper30_by_gpu_ms": "3.0037", "max_extra_dc": "13"}, {"id": "C37", "name": "保镖盾牌", "instances": "3", "windows": "2", "frames": "271", "drawn": "259", "k_min": "38", "k_max": "39", "full_delta_ms": "7.0493", "draw_delta_ms": "7.3716", "upper30_by_gpu_ms": "8.7053", "max_extra_dc": "39"}, {"id": "C59", "name": "S12K 第一人称枪火", "instances": "1", "windows": "14", "frames": "2619", "drawn": "84", "k_min": "1", "k_max": "2", "full_delta_ms": "0.01", "draw_delta_ms": "0.0582", "upper30_by_gpu_ms": "0.2795", "max_extra_dc": "2"}, {"id": "C59", "name": "S12K 第一人称枪火", "instances": "3", "windows": "14", "frames": "2622", "drawn": "73", "k_min": "1", "k_max": "2", "full_delta_ms": "0.0067", "draw_delta_ms": "0.1248", "upper30_by_gpu_ms": "0.4303", "max_extra_dc": "6"}, {"id": "C61", "name": "SKS 第一人称枪火", "instances": "1", "windows": "14", "frames": "2623", "drawn": "91", "k_min": "1", "k_max": "2", "full_delta_ms": "0.0087", "draw_delta_ms": "0.0597", "upper30_by_gpu_ms": "0.2606", "max_extra_dc": "2"}, {"id": "C61", "name": "SKS 第一人称枪火", "instances": "3", "windows": "14", "frames": "2620", "drawn": "82", "k_min": "1", "k_max": "2", "full_delta_ms": "0.0076", "draw_delta_ms": "0.1274", "upper30_by_gpu_ms": "0.3178", "max_extra_dc": "6"}, {"id": "C62", "name": "常规弹线 002", "instances": "1", "windows": "2", "frames": "375", "drawn": "361", "k_min": "54", "k_max": "54", "full_delta_ms": "0.1863", "draw_delta_ms": "0.1939", "upper30_by_gpu_ms": "0.4152", "max_extra_dc": "1"}, {"id": "C62", "name": "常规弹线 002", "instances": "3", "windows": "2", "frames": "373", "drawn": "362", "k_min": "54", "k_max": "54", "full_delta_ms": "0.4709", "draw_delta_ms": "0.4839", "upper30_by_gpu_ms": "0.7022", "max_extra_dc": "3"}, {"id": "C63", "name": "霰弹枪弹线 004", "instances": "1", "windows": "2", "frames": "374", "drawn": "361", "k_min": "54", "k_max": "54", "full_delta_ms": "0.133", "draw_delta_ms": "0.1383", "upper30_by_gpu_ms": "0.3651", "max_extra_dc": "1"}, {"id": "C63", "name": "霰弹枪弹线 004", "instances": "3", "windows": "2", "frames": "375", "drawn": "362", "k_min": "54", "k_max": "54", "full_delta_ms": "0.2499", "draw_delta_ms": "0.2598", "upper30_by_gpu_ms": "0.4857", "max_extra_dc": "3"}];
+function chart(n){el('one').setAttribute('aria-pressed',n===1);el('three').setAttribute('aria-pressed',n===3);
+const r=cases.filter(c=>+c.instances===n).sort((a,b)=>b.draw_delta_ms-a.draw_delta_ms),peak=Math.max(...r.map(c=>+c.upper30_by_gpu_ms));
+el('chart').innerHTML=table(['用例','绘制 / 高 30%','完整','绘制','高 30%','每次 K','DC 峰值'],r.map(c=>[c.id+' '+c.name,'<span class="bar"><i style="width:'+c.upper30_by_gpu_ms*100/peak+'%"></i><em style="width:'+c.draw_delta_ms*100/peak+'%"></em></span>',(+c.full_delta_ms).toFixed(3),(+c.draw_delta_ms).toFixed(3),(+c.upper30_by_gpu_ms).toFixed(3),c.k_min===c.k_max?c.k_min:c.k_min+'–'+c.k_max,c.max_extra_dc]))}
+el('one').onclick=()=>chart(1);el('three').onclick=()=>chart(3);chart(1);
+const links=Array.from(document.querySelectorAll('aside a[href^="#"]'));
+function scroll(){const active=links.filter(a=>el(a.hash.slice(1)).getBoundingClientRect().top<=135).pop()||links[0];links.forEach(a=>a.classList.toggle('sel',a===active));el('progress').style.width=100*window.scrollY/(document.documentElement.scrollHeight-innerHeight)+'%'}
+window.addEventListener('scroll',scroll,{passive:true});scroll()
+</script></body></html>

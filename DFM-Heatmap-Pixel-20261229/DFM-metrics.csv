@@ -10,32 +10,32 @@
 位置,StaticMeshNum,56,u32,0x92DFCF4–92DFD14,同世界、关卡在集合、通过加载位检查的组件所引用的去重 Mesh 对象数。SP+480,0x9272EC0,,0x92EF198,0x9263908,0x9268E94,0x926CF68,uint32,0x1BD644C0,0x1BD644D0,—,见 producer_inputs.json,#FF0000FF
 位置,BatchStaticMeshNum,60,u32,0x92DFCF4–92DFD14,去重静态资产中名称包含 GeneBatch 的子集，ASCII 忽略大小写。SP+464,0x9272EC8,,0x92EF198,0x9263984,0x9268EFC,0x926CFE0,uint32,0x1BD644D8,0x1BD644E8,—,见 producer_inputs.json,#0000FFFF
 位置,StaticMeshComponentNum,64,u32,0x92DFCF4–92DFD14,同世界、关卡在集合、Mesh 非空且通过虚表 +256 的组件数。基类实现要求 +662 低两位至少一个置位,0x9272ED0,,0x92EF198,0x92639FC,0x9268F60,0x926D054,uint32,0x1BD644F0,0x1BD64500,—,见 producer_inputs.json,#00FF00FF
-位置,HISMComponentNum,68,u32,0x92DFD74 / 0x92DFE88 / 0x92E0104–92E0124 / 0x92E2358–92E2378,加一需要实例数大于零且对应标志最低位为零，标志上游待核,0x9272ED8,,0x92EF198,0x9263A78,0x9268FC8,0x926D0CC,uint32,0x1BD64508,0x1BD64518,—,见 producer_inputs.json,#FFFF00FF
-位置,HISMComponentTreeNum,72,u32,,0x92DFD74–92DFD7C 写零，正值来源待核,0x9272EF8,,0x92EF198,0x9263C54,0x9269154,0x926D298,uint32,0x1BD64520,0x1BD64530,—,需已写字段,
-位置,HISMComponentGrassNum,76,u32,,0x92DFD74–92DFD7C 写零，正值来源待核,0x9272F00,,0x92EF198,0x9263CD0,0x92691BC,0x926D310,uint32,0x1BD64538,0x1BD64548,—,需已写字段,
-位置,HISMComponentBushNum,80,u32,,0x92DFD74–92DFD7C 写零，正值来源待核,0x9272F08,,0x92EF198,0x9263D4C,0x9269224,0x926D388,uint32,0x1BD64550,0x1BD64560,—,需已写字段,
-位置,HISMPCGComponentNum,84,u32,,0x92DFD74–92DFD7C 写零，正值来源待核,0x9272EE0,,0x92EF198,0x9263AF0,0x926902C,0x926D140,uint32,0x1BD64568,0x1BD64578,—,需已写字段,
-位置,NearFoliageTypeNum,88,u32,,0x92DFD74–92DFD7C 写零，正值来源待核,0x9272EE8,,0x92EF198,0x9263B68,0x9269090,0x926D1B4,uint32,0x1BD64580,0x1BD64590,—,需已写字段,
-位置,HISMInstanceNum,92,u32,0x92DFD74 / 0x92DFE88 / 0x92E0104–92E0124 / 0x92E2358–92E2378,只累加正实例数，先加再检查控制组件计数的标志。组件筛选范围待核,0x9272EF0,,0x92EF198,0x9263BE0,0x92690F4,0x926D228,uint32,0x1BD64598,0x1BD645A8,—,见 producer_inputs.json,#FF0000FF
+位置,HISMComponentNum,68,u32,0x92DFD74 / 0x92DFE88 / 0x92E0104–92E0124 / 0x92E2358–92E2378,标准类取 +2200，OpenWorld 类取 +2216 与 +2416 之和。正数且 MeshGroup 不含 Rocks 才加一。HD 对独立标准类集合重算,0x9272ED8,,0x92EF198,0x9263A78,0x9268FC8,0x926D0CC,uint32,0x1BD64508,0x1BD64518,—,见 producer_inputs.json,#FFFF00FF
+位置,HISMComponentTreeNum,72,u32,,0x92DFD74–92DFD7C 写零，正值来源待核。本次 48 组位置对照均写零，未确认正值来源,0x9272EF8,,0x92EF198,0x9263C54,0x9269154,0x926D298,uint32,0x1BD64520,0x1BD64530,—,需已写字段,
+位置,HISMComponentGrassNum,76,u32,,0x92DFD74–92DFD7C 写零，正值来源待核。本次 48 组位置对照均写零，未确认正值来源,0x9272F00,,0x92EF198,0x9263CD0,0x92691BC,0x926D310,uint32,0x1BD64538,0x1BD64548,—,需已写字段,
+位置,HISMComponentBushNum,80,u32,,0x92DFD74–92DFD7C 写零，正值来源待核。本次 48 组位置对照均写零，未确认正值来源,0x9272F08,,0x92EF198,0x9263D4C,0x9269224,0x926D388,uint32,0x1BD64550,0x1BD64560,—,需已写字段,
+位置,HISMPCGComponentNum,84,u32,,0x92DFD74–92DFD7C 写零，正值来源待核。本次 48 组位置对照均写零，未确认正值来源,0x9272EE0,,0x92EF198,0x9263AF0,0x926902C,0x926D140,uint32,0x1BD64568,0x1BD64578,—,需已写字段,
+位置,NearFoliageTypeNum,88,u32,,0x92DFD74–92DFD7C 写零，正值来源待核。本次 48 组位置对照均写零，未确认正值来源,0x9272EE8,,0x92EF198,0x9263B68,0x9269090,0x926D1B4,uint32,0x1BD64580,0x1BD64590,—,需已写字段,
+位置,HISMInstanceNum,92,u32,0x92DFD74 / 0x92DFE88 / 0x92E0104–92E0124 / 0x92E2358–92E2378,两类只累加正实例。Rocks 不排除，HD 清零后重算标准类，受测 HD 允许无网格。见状态 5 专题,0x9272EF0,,0x92EF198,0x9263BE0,0x92690F4,0x926D228,uint32,0x1BD64598,0x1BD645A8,—,见 producer_inputs.json,#FF0000FF
 位置,TextureNum,96,u32,0x92E0E34–92E0E50,0x92DF194–92DF19C 初始化，0x92E0BF0–92E0C14 可选分发后取数组计数。默认路径未确认填充,0x9272F10,,0x92EF198,0x9263DC8,0x926928C,0x926D400,uint32,0x1BD645B0,0x1BD645C0,—,见 producer_inputs.json,#9500DAFF
 位置,Texture2DNum,100,u32,0x92E0E34–92E0E50,0x92DF194–92DF19C 初始化，0x92E0BF0–92E0C14 可选分发后取数组计数。默认路径未确认填充,0x9272F18,,0x92EF198,0x9263E40,0x92692F0,0x926D474,uint32,0x1BD645C8,0x1BD645D8,—,见 producer_inputs.json,#9500DAFF
 位置,BatchTexture2DNum,104,u32,0x92E0E34–92E0E50,0x92DF194–92DF19C 初始化，0x92E0BF0–92E0C14 可选分发后取数组计数。默认路径未确认填充,0x9272F20,,0x92EF198,0x9263EBC,0x9269358,0x926D4EC,uint32,0x1BD645E0,0x1BD645F0,—,见 producer_inputs.json,#00FF00FF
-位置,DestructibleTypeNum,108,u32,,只证实可读取，未确认有效采集,0x9272F28,,0x92EF198,0x9263F38,0x92693C0,0x926D564,uint32,0x1BD645F8,0x1BD64608,—,需已写字段,
-位置,DestructibleConcernedTypeNum,112,u32,,只证实可读取，未确认有效采集,0x9272F30,,0x92EF198,0x9263FB0,0x9269424,0x926D5D8,uint32,0x1BD64610,0x1BD64620,—,需已写字段,
-位置,DestructibleTotalNum,116,u32,,只证实可读取，未确认有效采集,0x9272F38,,0x92EF198,0x9264034,0x9269494,0x926D658,uint32,0x1BD64628,0x1BD64638,—,需已写字段,
-位置,DestructibleRangeNum,120,u32,,只证实可读取，未确认有效采集,0x9272F40,,0x92EF198,0x92640B0,0x92694FC,0x926D6D0,uint32,0x1BD64640,0x1BD64650,—,需已写字段,
-位置,TreeInstanceNum,124,u32,,只证实可读取，未确认有效采集,0x9272F48,,0x92EF198,0x926412C,0x9269564,0x926D748,uint32,0x1BD64658,0x1BD64668,—,需已写字段,
-位置,BushInstanceNum,128,u32,,只证实可读取，未确认有效采集,0x9272F50,,0x92EF198,0x92641A0,0x92695C4,0x926D7B8,uint32,0x1BD64670,0x1BD64680,—,需已写字段,
-位置,GrassInstanceNum,132,u32,,只证实可读取，未确认有效采集,0x9272F58,,0x92EF198,0x9264214,0x9269624,0x926D828,uint32,0x1BD64688,0x1BD64698,—,需已写字段,
+位置,DestructibleTypeNum,108,u32,,只证实可读取，未确认有效采集。本次位置采集没有改写预置哨兵,0x9272F28,,0x92EF198,0x9263F38,0x92693C0,0x926D564,uint32,0x1BD645F8,0x1BD64608,—,需已写字段,
+位置,DestructibleConcernedTypeNum,112,u32,,只证实可读取，未确认有效采集。本次位置采集没有改写预置哨兵,0x9272F30,,0x92EF198,0x9263FB0,0x9269424,0x926D5D8,uint32,0x1BD64610,0x1BD64620,—,需已写字段,
+位置,DestructibleTotalNum,116,u32,,只证实可读取，未确认有效采集。本次位置采集没有改写预置哨兵,0x9272F38,,0x92EF198,0x9264034,0x9269494,0x926D658,uint32,0x1BD64628,0x1BD64638,—,需已写字段,
+位置,DestructibleRangeNum,120,u32,,只证实可读取，未确认有效采集。本次位置采集没有改写预置哨兵,0x9272F40,,0x92EF198,0x92640B0,0x92694FC,0x926D6D0,uint32,0x1BD64640,0x1BD64650,—,需已写字段,
+位置,TreeInstanceNum,124,u32,,只证实可读取，未确认有效采集。本次位置采集没有改写预置哨兵,0x9272F48,,0x92EF198,0x926412C,0x9269564,0x926D748,uint32,0x1BD64658,0x1BD64668,—,需已写字段,
+位置,BushInstanceNum,128,u32,,只证实可读取，未确认有效采集。本次位置采集没有改写预置哨兵,0x9272F50,,0x92EF198,0x92641A0,0x92695C4,0x926D7B8,uint32,0x1BD64670,0x1BD64680,—,需已写字段,
+位置,GrassInstanceNum,132,u32,,只证实可读取，未确认有效采集。本次位置采集没有改写预置哨兵,0x9272F58,,0x92EF198,0x9264214,0x9269624,0x926D828,uint32,0x1BD64688,0x1BD64698,—,需已写字段,
 位置,ParticleCompNum,136,u32,0x92DFCF4–92DFD14,工作区 SP+1096 减 SP+1140，统计范围待核,0x9272F60,,0x92EF198,0x926428C,0x9269688,0x926D89C,uint32,0x1BD646A0,0x1BD646B0,—,见 producer_inputs.json,#00FF00FF
 位置,LightMapNum,140,u32,0x1267FB1C / 0x92DE96C / 0x92E0C18–92E0E5C,按对象去重的非空 LightMapTexture2D 数,0x9272F68,,0x92EF198,0x9264300,0x92696E8,0x926D90C,uint32,0x1BD646B8,0x1BD646C8,—,见 producer_inputs.json,#FFFF00FF
 位置,LightMapSize,144,u64,0x1267FB1C / 0x92DE96C / 0x92E0C18–92E0E5C,先对每个唯一对象算宽×高，按 mip 差每层右移两位，累加后右移 20 位。像素量,0x9272F70,,0x92EF198,0x9264378,0x926974C,0x926D980,uint64,0x1BD646D0,0x1BD646E0,—,见 producer_inputs.json,#FF0000FF
-位置,TextureSize,152,u64,,0x92E0E58 写零。未确认后续有效写入,0x9272F78,,0x92EF198,0x92643F8,0x92697B8,0x926D9FC,uint64,0x1BD646E8,0x1BD646F8,—,需已写字段,
-位置,BatchTextureSize,160,u64,,0x92E0E58 写零。未确认后续有效写入,0x9272F80,,0x92EF198,0x9264478,0x9269824,0x926DA78,uint64,0x1BD64700,0x1BD64710,—,需已写字段,
+位置,TextureSize,152,u64,,0x92E0E58 写零。未确认后续有效写入。本次 48 组位置对照均写零，未确认正值来源,0x9272F78,,0x92EF198,0x92643F8,0x92697B8,0x926D9FC,uint64,0x1BD646E8,0x1BD646F8,—,需已写字段,
+位置,BatchTextureSize,160,u64,,0x92E0E58 写零。未确认后续有效写入。本次 48 组位置对照均写零，未确认正值来源,0x9272F80,,0x92EF198,0x9264478,0x9269824,0x926DA78,uint64,0x1BD64700,0x1BD64710,—,需已写字段,
 位置,TotleMemorySize,168,u64,0x92E3B68–92E3B9C / HD 0x92E1884–92E18F0 / 0x92E3B9C,移动网格、碰撞、原 SP+208 和其他小计之和右移 20 位。HD 新建位置写零。仍需其他小计,0x9272F88,,0x92EF198,0x92644F0,0x9269888,0x926DAEC,uint64,0x1BD64718,0x1BD64728,—,见 producer_inputs.json,#9500DAFF
 位置,MeshMemorySize,176,u64,0x92E3B68–92E3B9C / HD 0x92E1884–92E18F0 / 0x92E3B9C,"移动静态资产逐个计 max(G,R)+CPU，再加骨骼尾部小计，右移 10 位。HD 新建位置写零",0x9272F90,,0x92EF198,0x9264564,0x92698E8,0x926DB5C,uint64,0x1BD64730,0x1BD64740,—,见 producer_inputs.json,#00FF00FF
 位置,MeshLODCount,184,u64,0x92E2FC0 / HD 0x92E1884–92E18F0 / 0x92E3B9C,移动按去重静态资产累加已选 LOD 数低字节，HD 新建位置为零。可选由需求快照复算,0x9272F98,,0x92EF198,0x92645E0,0x9269950,0x926DBD4,uint64,0x1BD64748,0x1BD64758,—,见 producer_inputs.json,#FFFF00FF
-位置,LightMemoryMB,192,i32,,只证实可读取，未确认有效采集,0x9272FA0,,0x92EF198,0x926465C,0x92699B8,0x926DC4C,int32,0x1BD64760,0x1BD64770,—,需已写字段,
+位置,LightMemoryMB,192,i32,,只证实可读取，未确认有效采集。本次位置采集没有改写预置哨兵，切换灯光内存标志亦同,0x9272FA0,,0x92EF198,0x926465C,0x92699B8,0x926DC4C,int32,0x1BD64760,0x1BD64770,—,需已写字段,
 位置,PhysicsNumStaticActors,196,u32,0x92E0420–92E0A5C,场景接口提供静态、动态、活动对象数和活动变换数。总数取静态加动态。假设物理开关已启用，对象稳定,0x9272FAC,,0x92EF198,0x92646D8,0x9269A20,0x926DCC4,uint32,0x1BD64778,0x1BD64788,—,见 producer_inputs.json,#FF0000FF
 位置,PhysicsNumDynamicActors,200,u32,0x92E0420–92E0A5C,场景接口提供静态、动态、活动对象数和活动变换数。总数取静态加动态。假设物理开关已启用，对象稳定,0x9272FB4,,0x92EF198,0x9264754,0x9269A88,0x926DD3C,uint32,0x1BD64790,0x1BD647A0,—,见 producer_inputs.json,#9500DAFF
 位置,PhysicsNumActors,204,u32,0x92E0420–92E0A5C,场景接口提供静态、动态、活动对象数和活动变换数。总数取静态加动态。假设物理开关已启用，对象稳定,0x9272FBC,,0x92EF198,0x92647D0,0x9269AF0,0x926DDB4,uint32,0x1BD647A8,0x1BD647B8,—,见 producer_inputs.json,#9500DAFF
@@ -54,15 +54,15 @@
 位置,PhysicsNumConvexVertices,256,u32,0x92E0420–92E0A5C,凸包按原始缩放，验证四元数、缩放和对象后累加顶点数。假设物理开关已启用，对象稳定,0x9273024,,0x92EF198,0x9264E24,0x926A03C,0x926E3D0,uint32,0x1BD648E0,0x1BD648F0,—,见 producer_inputs.json,#FFFF00FF
 位置,PhysicsNumTriangleFaces,260,u32,0x92E0420–92E0A5C,三角网格按缩放绝对值，验证四元数、缩放和对象后累加面数。假设物理开关已启用，对象稳定,0x927302C,,0x92EF198,0x9264EA4,0x926A0A8,0x926E44C,uint32,0x1BD648F8,0x1BD64908,—,见 producer_inputs.json,#FF0000FF
 位置,PhysicsNumTriangleVertices,264,u32,0x92E0420–92E0A5C,三角网格按缩放绝对值，验证四元数、缩放和对象后累加顶点数。假设物理开关已启用，对象稳定,0x9273034,,0x92EF198,0x9264F20,0x926A110,0x926E4C4,uint32,0x1BD64910,0x1BD64920,—,见 producer_inputs.json,#0000FFFF
-位置,PRTCpuMemoryAllMB,268,f32,,只证实可读取，未确认有效采集,0x927303C,,0x92EF198,0x9264FAC,0x926A188,0x926E54C,float,0x1BD64928,0x1BD64938,—,需已写字段,
-位置,PRTCpuMemoryAtfMB,272,f32,,只证实可读取，未确认有效采集,0x9273044,,0x92EF198,0x9265028,0x926A1F0,0x926E5C4,float,0x1BD64940,0x1BD64950,—,需已写字段,
-位置,PRTCpuMemoryDenseMB,276,f32,,只证实可读取，未确认有效采集,0x927304C,,0x92EF198,0x92650A0,0x926A254,0x926E638,float,0x1BD64958,0x1BD64968,—,需已写字段,
-位置,PRTCpuMemoryDVFMB,280,f32,,只证实可读取，未确认有效采集,0x9273054,,0x92EF198,0x9265124,0x926A2C4,0x926E6B8,float,0x1BD64970,0x1BD64980,—,需已写字段,
-位置,PRTCpuMemoryProbeMB,284,f32,,只证实可读取，未确认有效采集,0x927305C,,0x92EF198,0x92651A0,0x926A32C,0x926E730,float,0x1BD64988,0x1BD64998,—,需已写字段,
+位置,PRTCpuMemoryAllMB,268,f32,,只证实可读取，未确认有效采集。本次位置采集没有改写预置哨兵,0x927303C,,0x92EF198,0x9264FAC,0x926A188,0x926E54C,float,0x1BD64928,0x1BD64938,—,需已写字段,
+位置,PRTCpuMemoryAtfMB,272,f32,,只证实可读取，未确认有效采集。本次位置采集没有改写预置哨兵,0x9273044,,0x92EF198,0x9265028,0x926A1F0,0x926E5C4,float,0x1BD64940,0x1BD64950,—,需已写字段,
+位置,PRTCpuMemoryDenseMB,276,f32,,只证实可读取，未确认有效采集。本次位置采集没有改写预置哨兵,0x927304C,,0x92EF198,0x92650A0,0x926A254,0x926E638,float,0x1BD64958,0x1BD64968,—,需已写字段,
+位置,PRTCpuMemoryDVFMB,280,f32,,只证实可读取，未确认有效采集。本次位置采集没有改写预置哨兵,0x9273054,,0x92EF198,0x9265124,0x926A2C4,0x926E6B8,float,0x1BD64970,0x1BD64980,—,需已写字段,
+位置,PRTCpuMemoryProbeMB,284,f32,,只证实可读取，未确认有效采集。本次位置采集没有改写预置哨兵,0x927305C,,0x92EF198,0x92651A0,0x926A32C,0x926E730,float,0x1BD64988,0x1BD64998,—,需已写字段,
 视角,Memory,8,u64,0x92DDBF8–92DDC00 / 0x19593BCC / 0x19593B5C,视角读取，优先 ue4.getUsedMemory，否则 VmRSS。有效 kB 数字左移 10 位,0x9255704,0x9259A34,0x92EF2B4,0x92653CC,0x926A46C,0x926E89C,uint64,0x1BD63A00,0x1BD63A10,清零,见 producer_inputs.json,#00FF00FF
 视角,UsedVideoMemory,16,u32,,只证实可读取，未确认有效采集,0x9255928,0x925A628,0x92EF2B4,0x92659CC,0x926BE80,0x92705B0,uint32,0x1BD63A18,0x1BD63A28,清零,需已写字段,
 视角,UsedSystemMemory,20,u32,,只证实可读取，未确认有效采集,0x9255930,0x925A658,0x92EF2B4,0x92659D8,0x926BEE0,0x927061C,uint32,0x1BD63A30,0x1BD63A40,清零,需已写字段,
-视角,BasePassDrawCallNum,24,u32,,有构造清零和读出，缺非零渲染回填及跨帧口径,0x925573C,0x9259A8C,0x92EF2B4,0x9265358,0x926A548,0x926E990,uint32,0x1BD63A48,0x1BD63A58,清零,需已写字段,
+视角,BasePassDrawCallNum,24,u32,,有构造清零和读出，缺非零渲染回填及跨帧口径。本版离线联测未见主视角接收帧总绘制数,0x925573C,0x9259A8C,0x92EF2B4,0x9265358,0x926A548,0x926E990,uint32,0x1BD63A48,0x1BD63A58,清零,需已写字段,
 视角,BPStaticMeshDrawCallNum,28,u32,,两张 HD 权重表均引用。未确认渲染采集与模型调用,0x9255744,0x9259ABC,0x92EF2B4,0x9265368,0x926A5AC,0x926EA00,uint32,0x1BD63A60,0x1BD63A70,清零,需已写字段,
 视角,BPBatchH0DrawCallNum,32,u32,,只证实可读取，未确认有效采集,0x925574C,0x9259AEC,0x92EF2B4,0x9265370,0x926A614,0x926EA74,uint32,0x1BD63A78,0x1BD63A88,清零,需已写字段,
 视角,BPBatchH1DrawCallNum,36,u32,,只证实可读取，未确认有效采集,0x9255754,0x9259B1C,0x92EF2B4,0x9265380,0x926A67C,0x926EAE8,uint32,0x1BD63A90,0x1BD63AA0,清零,需已写字段,
@@ -97,7 +97,7 @@
 视角,NumNonStreamingSkeletalMesh,184,u32,0x92DDC80–92DDCB4,本版 +352 为 0x1B1722BC 直接返回，默认仅复制零。非零输入只测下游。接口 +352 返回块偏移 +88，取低 32 位。先通过接口 +160 的检查,0x9255830,0x925A02C,0x92EF2B4,0x9265744,0x926B17C,0x926F72C,uint32,0x1BD63D90,0x1BD63DA0,清零,见 producer_inputs.json,#FFFF00FF
 视角,BPDesStaticMeshInView,188,u32,,只证实可读取，未确认有效采集,0x9255848,0x925A0BC,0x92EF2B4,0x9265798,0x926B2C8,0x926F89C,uint32,0x1BD63DA8,0x1BD63DB8,清零,需已写字段,
 视角,PVSCullingCount,192,u32,,只证实可读取，未确认有效采集,0x9255850,0x925A0EC,0x92EF2B4,0x92657B4,0x926B330,0x926F910,uint32,0x1BD63DC0,0x1BD63DD0,清零,需已写字段,
-视角,GPUTime,196,f32,,有构造清零和读出，缺非零渲染回填及跨帧口径,0x9255920,0x925A5FC,0x92EF2B4,0x92659BC,0x926BE20,0x9270544,float,0x1BD63DD8,0x1BD63DE8,清零,需已写字段,
+视角,GPUTime,196,f32,,有构造清零和读出，缺非零渲染回填及跨帧口径。本版离线联测未见主视角接收独立外层耗时,0x9255920,0x925A5FC,0x92EF2B4,0x92659BC,0x926BE20,0x9270544,float,0x1BD63DD8,0x1BD63DE8,清零,需已写字段,
 视角,TotalVertexNum,200,u32,,只证实可读取，未确认有效采集,0x9255858,0x925A11C,0x92EF2B4,0x92657C8,0x926B390,0x926F97C,uint32,0x1BD63DF0,0x1BD63E00,清零,需已写字段,
 视角,FoliageVertexNum,204,u32,,只证实可读取，未确认有效采集,0x9255860,0x925A14C,0x92EF2B4,0x92657E4,0x926B3F8,0x926F9F0,uint32,0x1BD63E08,0x1BD63E18,清零,需已写字段,
 视角,RocksVertexNum,208,u32,,只证实可读取，未确认有效采集,0x9255868,0x925A17C,0x92EF2B4,0x92657F4,0x926B45C,0x926FA60,uint32,0x1BD63E20,0x1BD63E30,清零,需已写字段,

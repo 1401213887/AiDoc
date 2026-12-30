@@ -1,0 +1,13 @@
+﻿vslot,valid_owner,fixture,calls,temp_dc,temp_gpu,state,index,countdown,main_dc,main_gpu,owner_or_profiler_array_accesses
+80,0,default,0,0,0.0,5,7,0,137,12.5,0
+80,0,empty_handlers,2,0,0.0,5,7,0,137,12.5,0
+80,0,positive_temp_write,1,2345,4.75,5,7,0,137,12.5,0
+80,1,default,0,0,0.0,5,7,0,137,12.5,0
+80,1,empty_handlers,2,0,0.0,5,7,0,137,12.5,0
+80,1,positive_temp_write,1,2345,4.75,5,7,0,137,12.5,0
+88,0,default,0,0,0.0,5,7,0,137,12.5,0
+88,0,empty_handlers,2,0,0.0,5,7,0,137,12.5,0
+88,0,positive_temp_write,1,2345,4.75,5,7,0,137,12.5,0
+88,1,default,0,0,0.0,5,7,0,137,12.5,0
+88,1,empty_handlers,2,0,0.0,5,7,0,137,12.5,0
+88,1,positive_temp_write,1,2345,4.75,5,7,0,137,12.5,0

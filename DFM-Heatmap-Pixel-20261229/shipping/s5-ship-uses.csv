@@ -1,0 +1,32 @@
+﻿entry,site,name
+0x12152950,0x121531e8,STAT_NamedEvents
+0x12152950,0x121533b8,STAT_FPS
+0x12152950,0x12153570,STAT_RES
+0x12152950,0x12153728,STAT_Summary
+0x12152950,0x121538d8,STAT_Unit
+0x12152950,0x12153a90,STAT_Hitches
+0x12152950,0x12153c48,STAT_AI
+0x12152950,0x12153df8,STAT_Timecode
+0x12152950,0x12153fa8,STAT_ColorList
+0x12152950,0x12154158,STAT_Levels
+0x12152950,0x12154308,STAT_Detailed
+0x19a5f6f4,0x19a60144,r.ProfileGPU.Pattern
+0x19a5f6f4,0x19a601f0,r.ProfileGPU.Root
+0x19a5f6f4,0x19a60260,r.ProfileGPU.ThresholdPercent
+0x19a5f6f4,0x19a602cc,r.ProfileGPU.ShowEventHistogram
+0x19a5f6f4,0x19a60330,r.ProfileGPU.ShowLeafEvents
+0x19a5f6f4,0x19a60394,r.ProfileGPU.ShowTransitions
+0x19a5f6f4,0x19a603f8,r.ProfileGPU.PrintAssetSummary
+0x19a5f6f4,0x19a60460,r.ProfileGPU.AssetSummaryCallOuts
+0x19a5f6f4,0x19a60594,r.ProfileGPU.DumpToFile
+0x19a5f6f4,0x19a605f8,r.ProfileGPU.Sort
+0x9262e08,0x9262ea4,stat SceneRendering -nodisplay
+0x9262e08,0x9262ef4,stat InitViews -nodisplay
+0x9262e08,0x9262f48,stat physics -nodisplay
+0x9262e08,0x9262f90,stat Engine -nodisplay
+0x9262e08,0x9262fdc,stat Memory -nodisplay
+0x9262e08,0x9263024,stat Foliage -nodisplay
+0x14a1188c,0x14a11e2c,r.GPUStatsEnabled 1
+0x14a1188c,0x14a11e98,r.GPUStatsEnabled 1
+0x14a1188c,0x14a11eec,stat GPU
+0x14a1188c,0x14a11f58,stat GPU

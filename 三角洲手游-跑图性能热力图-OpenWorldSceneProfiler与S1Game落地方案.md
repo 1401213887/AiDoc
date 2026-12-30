@@ -1,7 +1,7 @@
 # 三角洲手游跑图性能热力图与 S1Game 落地方案
 三角洲手游国服 Android 1.201.37119.49 已能从位置和视角记录复算无底图热力图。内存指标还可从系统的 VmRSS 起算。渲染统计写回、状态 5 的出口和启用模型的预测公式仍未确认。第 1 至 4 节讲三角洲，第 5 节起为独立的 S1Game 方案。
 
-**阅读入口**　[DFM 像素复算与证据表](file:///E:/AiDoc/DFM-Heatmap-Pixel-20261229/index.html)　[三角洲的取证范围](#part1)　[工程改动清单](#part5)　[NeoRing 200 点复核](#part6)　[分期验收](#part9)　[点位明细](#part11)
+**阅读入口**　[Shipping 与普通换点](DFM-Heatmap-Pixel-20261229/index.html#shipping)　[跨图与 PSO 触发条件](DFM-Heatmap-Pixel-20261229/index.html#flow)　[状态 5 的首写和推进核验](DFM-Heatmap-Pixel-20261229/index.html#state5)　[DFM 像素复算与证据表](file:///E:/AiDoc/DFM-Heatmap-Pixel-20261229/index.html)　[三角洲的取证范围](#part1)　[工程改动清单](#part5)　[NeoRing 200 点复核](#part6)　[分期验收](#part9)　[点位明细](#part11)
 
 <a id="part1"></a>
 

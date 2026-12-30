@@ -1,0 +1,21 @@
+﻿method,call,callee,configOffset,start,bytes,mode,pc,op
+OnBeginAutoAnaly,0x92d9f50,0x92ee120,-,-,-,-,-,-
+OnBeginProfile,0x92dabd0,0x92ee120,184,184,4,R,0x92da340,"ldr w9,[x0,184]"
+OnBeginProfile,0x92dac50,0x92ee120,-,-,-,-,-,-
+OnBeginProfile,0x92dacd4,0x92ee120,-,-,-,-,-,-
+OnBeginProfile,0x92dad54,0x92ee120,-,-,-,-,-,-
+OnBeginProfile,0x92daddc,0x92ee120,-,-,-,-,-,-
+OnBeginProfile,0x92dae5c,0x92ee120,-,-,-,-,-,-
+OnStopAutoAnaly,0x92db1b4,0x92ee120,-,-,-,-,-,-
+OnTick,0x92db934,0x92ee120,-,-,-,-,-,-
+OnUpdateClientProfile,0x92dbedc,0x92ee120,-,-,-,-,-,-
+OnUpdateClientProfile,0x92dbf60,0x92ee120,-,-,-,-,-,-
+CollectGameThreadProfileData_PerLocation,0x92e44e0,0x92ee120,-,-,-,-,-,-
+ProfilePrepareData,0x92e4eec,0x92ee120,-,-,-,-,-,-
+ProfileBeginLoad,0x92e644c,0x92ee120,-,-,-,-,-,-
+ProfileSample,0x92e6a50,0x92ee120,-,-,-,-,-,-
+OnStartDumpRenderDetail,0x92e7efc,0x92ee120,-,-,-,-,-,-
+GetProfilerCustomSampleConfig,0x92ea5bc,0x92ee120,-,-,-,-,-,-
+0x930c600,0x930c678,0x92ee120,-,-,-,-,-,-
+0x930d538,0x930d724,0x92ee120,-,-,-,-,-,-
+IsValid,0x933de3c,0x92dc4e0,-,-,-,-,-,-

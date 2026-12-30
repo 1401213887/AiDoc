@@ -1,0 +1,92 @@
+﻿kind,site,target,label
+address,0x1efd6940,0x196696d8,CoreStatsInit
+address,0x1efd6a60,0x19a5f6f4,GPUCVarInit
+address,0x1e8f17c0,0x10d73ed4,StatExec
+address,0x1eb53810,0xaf84364,Viewport+1112
+address,0x1d4f44d0,0x14a1188c,AScreenEffectBenchmark.BeginPlay
+address,0x1d4f44d8,0x14a1258c,AScreenEffectBenchmark.EndPlay
+address,0x1bd6a960,0x933d9c4,CollectRenderThreadProfileData
+address,0x1bd6a870,0x933d90c,DumpRenderThreadProfileData
+address,0x1bd6ab10,0x933dacc,ExcuteStatCommand.single
+address,0x1bd6af90,0x933e950,ExcuteStatCommand.batch
+address,0x1bd6a6c0,0x933d32c,OnTick
+member,0x1f020e58,0x19fd4f7,FOpenWorldSceneProfiler::DumpRenderThreadProfileData_BS
+member,0x1f020e68,0x1e3dbf4,FOpenWorldSceneProfiler::DumpRenderThreadProfileData_ES
+member,0x1f020e98,0x2319cfa,FOpenWorldSceneProfiler::CollectRenderThreadProfileData_BS
+member,0x1f020ea8,0x227ea48,FOpenWorldSceneProfiler::CollectRenderThreadProfileData_ES
+member,0x1f021328,0x2453e64,FOpenWorldSceneProfiler::ExcuteStatCommand_e4b_BS
+member,0x1f021338,0x1bd0fa9,FOpenWorldSceneProfiler::ExcuteStatCommand_e4b_ES
+member,0x1f021348,0x1e3dc5e,FOpenWorldSceneProfiler::ExcuteStatCommand_a42_BS
+member,0x1f021358,0x1654d7c,FOpenWorldSceneProfiler::ExcuteStatCommand_a42_ES
+member,0x1f3decc8,0x16ac035,AScreenEffectBenchmark::GetCurrentScreenEffectGPUCost_BS
+member,0x1f3decd8,0x1fcda4b,AScreenEffectBenchmark::GetCurrentScreenEffectGPUCost_ES
+member,0x1f3dece8,0x19ba296,AScreenEffectBenchmark::GetStableBackGroundGPUCost_BS
+member,0x1f3decf8,0x28f2d8b,AScreenEffectBenchmark::GetStableBackGroundGPUCost_ES
+member,0x1f3ded08,0x2684649,AScreenEffectBenchmark::GetPostProcessGPUCost_BS
+member,0x1f3ded18,0x2068f0c,AScreenEffectBenchmark::GetPostProcessGPUCost_ES
+member,0x1f3ded28,0x1fcda84,AScreenEffectBenchmark::GetGPUCostWithStatName_BS
+member,0x1f3ded38,0x19ba2cc,AScreenEffectBenchmark::GetGPUCostWithStatName_ES
+bind,0x19669a94,0x1e8f17b0,"add x8,x8,1968"
+bind,0x11eef9d4,0x1ac99b40,"add x8,x8,2880"
+bind,0x11ef0570,0x1ac99c98,"add x2,x2,3224"
+bind,0x11ef058c,0x1ac99cd0,"add x2,x2,3280"
+bind,0x11ef0dd4,0x1ac99d08,"add x8,x8,3336"
+direct,0x92daab4,0x92dc610,bl 92dc610
+direct,0x92e6a64,0x92dc610,bl 92dc610
+direct,0x92e7f10,0x92dc610,bl 92dc610
+direct,0x933e950,0x92ee17c,b 92ee17c
+direct,0x933dacc,0x92ee46c,b 92ee46c
+direct,0x92ee440,0x9262e08,bl 9262e08
+virtual,0x92dc9d8,-,blr x9
+virtual,0x92ee2d8,-,blr x9
+virtual,0x92ee5a8,-,blr x9
+direct,0x10d73f08,0x10d75390,bl 10d75390
+direct,0x10d73f20,0x10d75390,bl 10d75390
+direct,0x10d74108,0x10d79038,bl 10d79038
+direct,0x10d7427c,0x10d79038,bl 10d79038
+direct,0x10d742fc,0xfe64668,bl fe64668
+direct,0x10d7431c,0xfe64674,bl fe64674
+direct,0x10d7434c,0xfe64680,bl fe64680
+virtual,0x1ac99c1c,-,blr x8
+direct,0x1ac99ccc,0x1aca9294,b 1aca9294
+direct,0x1ac99d04,0x1aca9294,b 1aca9294
+direct,0x1aca9394,0x13ad2360,bl 13ad2360
+direct,0x1aca93ec,0x13acc5e0,bl 13acc5e0
+direct,0x13ad2360,0x12505a10,b 12505a10
+direct,0x13acc5e0,0x10fe607c,b 10fe607c
+direct,0x92e6e08,0x92ddb34,bl 92ddb34
+direct,0x92e6e1c,0x92dc254,bl 92dc254
+direct,0x92e7468,0x92ddb34,bl 92ddb34
+direct,0x92e747c,0x92dc254,bl 92dc254
+direct,0x92dbc00,0x92db1cc,bl 92db1cc
+direct,0x92dbc08,0x92e75bc,bl 92e75bc
+direct,0x92db0d8,0x92db1cc,bl 92db1cc
+direct,0x92e711c,0x92ed64c,bl 92ed64c
+direct,0x92e7130,0x92ed76c,bl 92ed76c
+direct,0x92e7144,0x92ed8c0,bl 92ed8c0
+direct,0x92e7158,0x92dc254,bl 92dc254
+direct,0x92e8710,0x92ed64c,bl 92ed64c
+direct,0x92e8794,0x92dc254,bl 92dc254
+direct,0x14a11eac,0x114fbda0,bl 114fbda0
+direct,0x14a11f6c,0x114fbda0,bl 114fbda0
+direct,0x14a12860,0x114fbda0,bl 114fbda0
+direct,0x14a13364,0x14a14954,bl 14a14954
+direct,0x14a13570,0x14a14954,bl 14a14954
+direct,0x14a14490,0x14a14778,bl 14a14778
+direct,0x14a14620,0x14a14778,bl 14a14778
+step,0x10d73f3c,-,"mov w0,wzr"
+step,0x10d73f50,-,ret
+step,0x92dbd9c,-,"adrp x8,1f6a8000"
+step,0x92dba04,-,"str w9,[x19,288]"
+step,0x92dba0c,-,"str w8,[x19,48]"
+step,0x92ddcf4,-,"mov w8,664"
+step,0x92ddcc4,-,"ldr x10,[x19,88]"
+step,0x92e7118,-,"str w8,[x19,48]"
+step,0x92e870c,-,"str w8,[x19,72]"
+step,0x92dc4b0,-,"str w20,[x19,24]"
+step,0x92e7640,-,"ldr w8,[x26,200]"
+step,0x92e7644,-,"ldr w9,[x26,244]"
+step,0x92e7864,-,"ldr x23,[x26,192]"
+step,0x92e78fc,-,"ldr s0,[x8,x22,lsl 2]"
+step,0x92eca54,-,"ldr x9,[x19,120]"
+step,0x92eca60,-,"add x0,x8,632"

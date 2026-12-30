@@ -1,0 +1,8 @@
+﻿code,label,nameVA,addrSlot
+0,Unknown,0x2ba9368,-
+1,Debug,0x29a4694,0x1e8e8e18
+2,DebugGame,0x341d29a,0x1e8e8e20
+3,Development,0x321677e,0x1e8e8e28
+4,Shipping,0x322ac2a,0x1e8e8e30
+5,Test,0x3125bcc,0x1e8e8e38
+6,Unknown,0x2ba9368,-

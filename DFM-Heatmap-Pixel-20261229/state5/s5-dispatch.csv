@@ -1,0 +1,14 @@
+﻿id,entry,instructions_including_guards,reflected_calls,direct_setter,indirect_calls
+0,0x92dba34,102,ProfilePrepareData,,
+1,0x92dbb50,31,AnalyseStreaming,,
+2,0x92dbb10,31,ProfileBeginLoad,,
+3,0x92dbb1c,31,ProfileTickLoading,,
+4,0x92dbad4,62,CollectGameThreadProfileData_PerLocation|ProfileSample,0x92dbb48,
+5,0x92dbb5c,68,,,
+6,0x92dbbfc,103,OnEndProfile|PrintStatValues,,
+7,0x92dbb28,38,,0x92dbb48,
+8,0x92dbd90,31,OnCaptureGPUFrame,,
+9,0x92dbb04,31,OnCollectProfileDataPIX,,
+10,0x92dbc9c,272,GetWorld,0x92dbb48,0x92dbcc8|0x92dbd00|0x92dbd24|0x92dbfb4|0x92dc050|0x92dc06c|0x92dc0d8|0x92dc174|0x92dc190
+11,0x92dbac8,31,OnStartDumpRenderDetail,,
+12,0x92dbaf8,31,OnDumpingRenderDetail,,

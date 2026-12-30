@@ -1,0 +1,11 @@
+﻿segment,bit,seq,site,command
+begin,0,0,-,-
+end,0,0,-,-
+begin,1,0,0x14a11aec,ViewMode Lit
+begin,1,1,0x14a11bac,r.setres 2560x1440w
+begin,1,2,0x14a11c6c,r.screenpercentage 100
+begin,1,3,0x14a11d2c,showflag.staticmeshes 0
+begin,1,4,0x14a11dec,r.SecondaryScreenPercentage.GameViewport 100
+begin,1,5,0x14a11eac,r.GPUStatsEnabled 1
+begin,1,6,0x14a11f6c,stat GPU
+end,1,0,0x14a12860,stat GPU

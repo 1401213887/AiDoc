@@ -1,0 +1,44 @@
+{
+  "build": "8cbb29a1d7283485daf2afc5f257fefb76e96b13",
+  "files": 5858,
+  "layers": {
+    "kit": 5807,
+    "reviewed": 49,
+    "recovered": 2
+  },
+  "comparisonExceptions": [
+    [
+      "DFM/Business/Module/QuestModule/UI/Season/QuestSeasonEndingBoard.lua",
+      "Prototype 27: JMP A differs"
+    ],
+    [
+      "DFM/Business/Module/QuestModule/UI/Season/QuestSeasonInvestigationBoard.lua",
+      "Prototype 41: JMP A differs"
+    ]
+  ],
+  "matches": {
+    "profiler": 0,
+    "module-name": 1,
+    "register": 3,
+    "id-near-profile": 0,
+    "driver": 4
+  },
+  "bindings": [
+    [
+      "MetaDorian/MetaDorianImpl/MetaDorianImpl_Ma5_8264370.lua",
+      39,
+      "AddDorianFunction"
+    ],
+    [
+      "MetaDorian/MetaStatMonitorImp.lua",
+      481,
+      "AddDorianFunction"
+    ],
+    [
+      "MetaDorian/MetaStatMonitorImp.lua",
+      482,
+      "AddDorianFunction"
+    ]
+  ],
+  "sha256": "34450f852c2d088f0bb03e74f3125b2c2bf735a1fbfe81c613f4b4151878d129"
+}

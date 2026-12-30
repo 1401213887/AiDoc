@@ -1,0 +1,6 @@
+﻿path,entry,instructions,syntacticReturns,noDispatch,respectingZero,objectOps,dispatchSites,nonGuardCalls
+inline5,0x92dbb5c,68,30,8,8,2,3,0
+collect,0x933d9c4,58,10,4,4,2,2,0
+dump,0x933d90c,42,10,4,4,0,2,0
+post,0x14a14778,117,78,10,4,0,2,0
+named,0x14a14954,124,78,10,4,0,2,0

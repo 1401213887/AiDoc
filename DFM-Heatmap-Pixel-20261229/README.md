@@ -1,5 +1,11 @@
 # DFM 无底图热力图复算
 
+**Shipping 与状态 5。** [构建和回填证据](Perf-Heatmap-Shipping-20261230.md)确认当前默认路径缺少到期换点逻辑。[回放三个任务](index.html#shipping)可看到同一批位姿中只有 9 自增主游标。具体裁剪宏仍待同源构建验证。
+
+**跨图和 PSO。** 新增[两路命令 2 与列表触发条件](Perf-Heatmap-Flow-20261230.md)及[384 组命令和 66 组时序对照](index.html#flow)。地图号递增与状态 5 普通采样换点需要分别核对。
+
+**状态 5 的渲染统计和正常推进。** 150 次启动中 120 次进入状态 5，7,680 次有效更新未换点。改变帧统计和读写先后，仍未发现独立耗时回填主视角。补充了 HISM 组件与实例的上游和整图对照。见[状态 5 专题](Perf-Heatmap-State5-20261230.md)和[逐次回放](index.html#state5)。
+
 直接打开 index.html。离线页面能改两组样例的读数、预算、色表和查询位置。报告见 Perf-Heatmap-Pixel-20261229.md。样例为合成值。没有使用项目实测阈值。demo/ 和 rss/ 的 PNG 为 Python 对照图。Memory-native-lab.png 和 Memory-second-low.png 由同版编码指令与本机 zlib 生成。像素集中在左上区域，可在页面局部放大查看。
 
 ## 运行
@@ -105,3 +111,32 @@ python -B -X utf8 -m unittest test_pixel test_p0 test_relay test_stop -v
 运行 `python -B -X utf8 dfm_build.py` 对照 512 组组件标志、432 组状态 9 情形及 18 张合成图。`python -B -X utf8 dfm_pixel.py build-input.json -o result` 输出移动端 A+B 的网格内存图，(208,200) 为 14，红色。见 [输入](build-input.json)、[逐项记录](build-observations.json)、[原指令段实验结果](build.log)。
 
 `position.raw.mesh_snapshot` 必须单独提供。`platform` 控制位置采集，`palette` 独立控制出图。`components` 每个组件一项，给已解析世界与关卡，`flags662` 仅按本版 UStaticMeshComponent 的实现解释。`assets` 按对象 ID 组织。`chosen` 是已选尾部级数。`other` 顺序为 sp+72、80、88、192，`before208` 是旧小计。`skeletal_tails` 是每个骨骼已选的逐级字节数。`laboratory_words` 仅供实验回放，不作为实测数据源。对照 [网格内存输入](pair-position.json) 和 [需求池输入](pair-view.json)，同一组流送输入分别得到 3 KiB 绿色和 10240 B 红色。另 6 张图使用 pair- 文件名前缀。
+
+
+## 2026-12-30 状态 5 对照
+
+在离线包的根目录运行下方命令。前两条只用 Python 标准库。全图、绘图和全套测试沿用原依赖。
+
+    python -B -X utf8 dfm_state5.py
+    python -B -X utf8 dfm_state5.py --objects state5/example-objects.json
+    python -B -X utf8 dfm_state5.py --pixels
+    python -B -X utf8 dfm_pixel.py state5/example-map.json -o result-hism
+    python -B -X utf8 -m unittest discover
+
+[实验数据说明](state5/README.md)列出输入格式与证据边界。输出目录可自行更换。采集平台由 position.raw.hism_snapshot.platform 指定，配色由 palette 指定。旧 accepted_components 入口保持原义。两类输入不可混用。
+
+
+## 2026-12-30 跨图与 PSO
+
+在包根目录按输入独立复算 10 张表并运行反例测试。只使用 Python 标准库。
+
+    python -B -X utf8 dfm_flow.py
+    python -B -X utf8 -m unittest test_flow
+
+
+## 2026-12-30 Shipping 与普通换点
+
+[27 张表的字段、条件和复算方法](shipping/README.md)。在包根目录执行，均只使用 Python 标准库。
+
+    python -B -X utf8 -S dfm_shipping.py
+    python -B -X utf8 -S -m unittest test_shipping

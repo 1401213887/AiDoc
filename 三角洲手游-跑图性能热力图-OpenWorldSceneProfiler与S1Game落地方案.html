@@ -47,7 +47,7 @@ tr:target{background:#193c3b}tr:nth-child(even){background:#ffffff03}
 </style></head><body><div class="wrap"><h1>三角洲手游跑图性能热力图与 S1Game 落地方案</h1>
 <div class="sub">场景性能分析　/　Android 1.201.37119.49　·　GR DevTest　·　2026-12-29</div>
 <p class="lead">三角洲手游国服 Android 1.201.37119.49 已能从位置和视角记录复算无底图热力图。内存指标还可从系统的 VmRSS 起算。渲染统计写回、状态 5 的出口和启用模型的预测公式仍未确认。第 1 至 4 节讲三角洲，第 5 节起为独立的 S1Game 方案。</p>
-<p><strong>阅读入口</strong>　<a href="file:///E:/AiDoc/DFM-Heatmap-Pixel-20261229/index.html">DFM 像素复算与证据表</a>　<a href="#part1">三角洲的取证范围</a>　<a href="#part5">工程改动清单</a>　<a href="#part6">NeoRing 200 点复核</a>　<a href="#part9">分期验收</a>　<a href="#part11">点位明细</a></p>
+<p><strong>阅读入口</strong>　<a href="DFM-Heatmap-Pixel-20261229/index.html#shipping">Shipping 与普通换点</a>　<a href="DFM-Heatmap-Pixel-20261229/index.html#flow">跨图与 PSO 触发条件</a>　<a href="DFM-Heatmap-Pixel-20261229/index.html#state5">状态 5 的首写和推进核验</a>　<a href="file:///E:/AiDoc/DFM-Heatmap-Pixel-20261229/index.html">DFM 像素复算与证据表</a>　<a href="#part1">三角洲的取证范围</a>　<a href="#part5">工程改动清单</a>　<a href="#part6">NeoRing 200 点复核</a>　<a href="#part9">分期验收</a>　<a href="#part11">点位明细</a></p>
 <p><a id="part1"></a></p>
 <h2>1　OpenWorldSceneProfiler 如何从跑图生成空间性能热力图</h2>
 <p><strong>有这项研发测试能力。</strong> 一条原生路径把地图上的采样点、相机方向和性能读数连到按指标生成的二维图像，并带有图片提交逻辑。现有材料没有普通玩家对局触发它的证据。<a class="ref" href="file:///F:/dfm-workspace/knowledge/performance/map-heatmap.md#L5"><code>map-heatmap.md:5</code></a> <a class="ref" href="file:///F:/dfm-workspace/reports/Perf-Heatmap-20261229.md#L3"><code>Perf-Heatmap-20261229.md:3-5</code></a></p>

@@ -1,0 +1,141 @@
+﻿seq,fixture,command,token,broadcast,callback,action,before,after,ret,trace
+0,active,stat SceneRendering -nodisplay,SceneRendering,SceneRendering,0x1ac99c98,add,-,SceneRendering,0,parse|prefix|check|false
+1,active,stat InitViews -nodisplay,InitViews,InitViews,0x1ac99c98,add,SceneRendering,"SceneRendering,InitViews",0,parse|prefix|check|false
+2,active,stat physics -nodisplay,physics,physics,0x1ac99c98,add,"SceneRendering,InitViews","SceneRendering,InitViews,physics",0,parse|prefix|check|false
+3,active,stat Engine -nodisplay,Engine,Engine,0x1ac99c98,add,"SceneRendering,InitViews,physics","SceneRendering,InitViews,physics,Engine",0,parse|prefix|check|false
+4,active,stat Memory -nodisplay,Memory,Memory,0x1ac99c98,add,"SceneRendering,InitViews,physics,Engine","SceneRendering,InitViews,physics,Engine,Memory",0,parse|prefix|check|false
+5,active,stat Foliage -nodisplay,Foliage,Foliage,0x1ac99c98,add,"SceneRendering,InitViews,physics,Engine,Memory","SceneRendering,InitViews,physics,Engine,Memory,Foliage",0,parse|prefix|check|false
+6,active,stat SceneRendering -nodisplay,SceneRendering,SceneRendering,0x1ac99cd0,remove,"SceneRendering,InitViews,physics,Engine,Memory,Foliage","InitViews,physics,Engine,Memory,Foliage",0,parse|prefix|check|false
+7,active,stat InitViews -nodisplay,InitViews,InitViews,0x1ac99cd0,remove,"InitViews,physics,Engine,Memory,Foliage","physics,Engine,Memory,Foliage",0,parse|prefix|check|false
+8,active,stat physics -nodisplay,physics,physics,0x1ac99cd0,remove,"physics,Engine,Memory,Foliage","Engine,Memory,Foliage",0,parse|prefix|check|false
+9,active,stat Engine -nodisplay,Engine,Engine,0x1ac99cd0,remove,"Engine,Memory,Foliage","Memory,Foliage",0,parse|prefix|check|false
+10,active,stat Memory -nodisplay,Memory,Memory,0x1ac99cd0,remove,"Memory,Foliage",Foliage,0,parse|prefix|check|false
+11,active,stat Foliage -nodisplay,Foliage,Foliage,0x1ac99cd0,remove,Foliage,-,0,parse|prefix|check|false
+12,active,stat SceneRendering,SceneRendering,SceneRendering,0x1ac99c98,add,-,SceneRendering,0,parse|prefix|check|false
+13,active,stat InitViews,InitViews,InitViews,0x1ac99c98,add,SceneRendering,"SceneRendering,InitViews",0,parse|prefix|check|false
+14,active,stat physics,physics,physics,0x1ac99c98,add,"SceneRendering,InitViews","SceneRendering,InitViews,physics",0,parse|prefix|check|false
+15,active,stat Engine,Engine,Engine,0x1ac99c98,add,"SceneRendering,InitViews,physics","SceneRendering,InitViews,physics,Engine",0,parse|prefix|check|false
+16,active,stat Memory,Memory,Memory,0x1ac99c98,add,"SceneRendering,InitViews,physics,Engine","SceneRendering,InitViews,physics,Engine,Memory",0,parse|prefix|check|false
+17,active,stat Foliage,Foliage,Foliage,0x1ac99c98,add,"SceneRendering,InitViews,physics,Engine,Memory","SceneRendering,InitViews,physics,Engine,Memory,Foliage",0,parse|prefix|check|false
+18,active,stat SceneRendering+ -nodisplay,SceneRendering,SceneRendering,0x1ac99cd0,remove,"SceneRendering,InitViews,physics,Engine,Memory,Foliage","InitViews,physics,Engine,Memory,Foliage",0,parse|prefix|check|false
+19,active,stat InitViews+ -nodisplay,InitViews,InitViews,0x1ac99cd0,remove,"InitViews,physics,Engine,Memory,Foliage","physics,Engine,Memory,Foliage",0,parse|prefix|check|false
+20,active,stat physics+ -nodisplay,physics,physics,0x1ac99cd0,remove,"physics,Engine,Memory,Foliage","Engine,Memory,Foliage",0,parse|prefix|check|false
+21,active,stat Engine+ -nodisplay,Engine,Engine,0x1ac99cd0,remove,"Engine,Memory,Foliage","Memory,Foliage",0,parse|prefix|check|false
+22,active,stat Memory+ -nodisplay,Memory,Memory,0x1ac99cd0,remove,"Memory,Foliage",Foliage,0,parse|prefix|check|false
+23,active,stat Foliage+ -nodisplay,Foliage,Foliage,0x1ac99cd0,remove,Foliage,-,0,parse|prefix|check|false
+24,active,stat Unit,Unit,Unit,0x1ac99c98,add,-,Unit,0,parse|prefix|check|false
+25,active,STAT STATGROUP_Unit,STATGROUP_Unit,Unit,0x1ac99cd0,remove,Unit,-,0,parse|prefix|check|false
+26,active,stat FPS,FPS,FPS,0x1ac99c98,add,-,FPS,0,parse|prefix|check|false
+27,active,stat TEST_Missing_937,TEST_Missing_937,TEST_Missing_937,0x1ac99c98,add,FPS,"FPS,TEST_Missing_937",0,parse|prefix|check|false
+28,active,stat SceneRendering,SceneRendering,SceneRendering,0x1ac99c98,add,"FPS,TEST_Missing_937","FPS,TEST_Missing_937,SceneRendering",0,parse|prefix|check|false
+29,active,stat STATGROUP_None,STATGROUP_None,-,0x1ac99d08,clear,"FPS,TEST_Missing_937,SceneRendering",-,0,parse|false
+30,active,stat,-,-,-,-,-,-,0,false
+31,active,budget SceneRendering,-,-,-,-,-,-,0,budget|false
+32,active,statx SceneRendering,-,-,-,-,-,-,0,false
+33,active,stat InitViews -nodisplay,InitViews,InitViews,0x1ac99c98,add,-,InitViews,0,parse|prefix|check|false
+34,active,stat InitViews -nodisplay,InitViews,InitViews,0x1ac99cd0,remove,InitViews,-,0,parse|prefix|check|false
+0,unbound,stat SceneRendering -nodisplay,SceneRendering,-,-,-,-,-,0,parse|prefix|false
+1,unbound,stat InitViews -nodisplay,InitViews,-,-,-,-,-,0,parse|prefix|false
+2,unbound,stat physics -nodisplay,physics,-,-,-,-,-,0,parse|prefix|false
+3,unbound,stat Engine -nodisplay,Engine,-,-,-,-,-,0,parse|prefix|false
+4,unbound,stat Memory -nodisplay,Memory,-,-,-,-,-,0,parse|prefix|false
+5,unbound,stat Foliage -nodisplay,Foliage,-,-,-,-,-,0,parse|prefix|false
+6,unbound,stat SceneRendering -nodisplay,SceneRendering,-,-,-,-,-,0,parse|prefix|false
+7,unbound,stat InitViews -nodisplay,InitViews,-,-,-,-,-,0,parse|prefix|false
+8,unbound,stat physics -nodisplay,physics,-,-,-,-,-,0,parse|prefix|false
+9,unbound,stat Engine -nodisplay,Engine,-,-,-,-,-,0,parse|prefix|false
+10,unbound,stat Memory -nodisplay,Memory,-,-,-,-,-,0,parse|prefix|false
+11,unbound,stat Foliage -nodisplay,Foliage,-,-,-,-,-,0,parse|prefix|false
+12,unbound,stat SceneRendering,SceneRendering,-,-,-,-,-,0,parse|prefix|false
+13,unbound,stat InitViews,InitViews,-,-,-,-,-,0,parse|prefix|false
+14,unbound,stat physics,physics,-,-,-,-,-,0,parse|prefix|false
+15,unbound,stat Engine,Engine,-,-,-,-,-,0,parse|prefix|false
+16,unbound,stat Memory,Memory,-,-,-,-,-,0,parse|prefix|false
+17,unbound,stat Foliage,Foliage,-,-,-,-,-,0,parse|prefix|false
+18,unbound,stat SceneRendering+ -nodisplay,SceneRendering,-,-,-,-,-,0,parse|prefix|false
+19,unbound,stat InitViews+ -nodisplay,InitViews,-,-,-,-,-,0,parse|prefix|false
+20,unbound,stat physics+ -nodisplay,physics,-,-,-,-,-,0,parse|prefix|false
+21,unbound,stat Engine+ -nodisplay,Engine,-,-,-,-,-,0,parse|prefix|false
+22,unbound,stat Memory+ -nodisplay,Memory,-,-,-,-,-,0,parse|prefix|false
+23,unbound,stat Foliage+ -nodisplay,Foliage,-,-,-,-,-,0,parse|prefix|false
+24,unbound,stat Unit,Unit,-,-,-,-,-,0,parse|prefix|false
+25,unbound,STAT STATGROUP_Unit,STATGROUP_Unit,-,-,-,-,-,0,parse|prefix|false
+26,unbound,stat FPS,FPS,-,-,-,-,-,0,parse|prefix|false
+27,unbound,stat TEST_Missing_937,TEST_Missing_937,-,-,-,-,-,0,parse|prefix|false
+28,unbound,stat SceneRendering,SceneRendering,-,-,-,-,-,0,parse|prefix|false
+29,unbound,stat STATGROUP_None,STATGROUP_None,-,0x1ac99d08,-,-,-,0,parse|false
+30,unbound,stat,-,-,-,-,-,-,0,false
+31,unbound,budget SceneRendering,-,-,-,-,-,-,0,budget|false
+32,unbound,statx SceneRendering,-,-,-,-,-,-,0,false
+33,unbound,stat InitViews -nodisplay,InitViews,-,-,-,-,-,0,parse|prefix|false
+34,unbound,stat InitViews -nodisplay,InitViews,-,-,-,-,-,0,parse|prefix|false
+0,not_current,stat SceneRendering -nodisplay,SceneRendering,SceneRendering,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+1,not_current,stat InitViews -nodisplay,InitViews,InitViews,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+2,not_current,stat physics -nodisplay,physics,physics,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+3,not_current,stat Engine -nodisplay,Engine,Engine,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+4,not_current,stat Memory -nodisplay,Memory,Memory,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+5,not_current,stat Foliage -nodisplay,Foliage,Foliage,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+6,not_current,stat SceneRendering -nodisplay,SceneRendering,SceneRendering,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+7,not_current,stat InitViews -nodisplay,InitViews,InitViews,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+8,not_current,stat physics -nodisplay,physics,physics,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+9,not_current,stat Engine -nodisplay,Engine,Engine,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+10,not_current,stat Memory -nodisplay,Memory,Memory,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+11,not_current,stat Foliage -nodisplay,Foliage,Foliage,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+12,not_current,stat SceneRendering,SceneRendering,SceneRendering,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+13,not_current,stat InitViews,InitViews,InitViews,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+14,not_current,stat physics,physics,physics,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+15,not_current,stat Engine,Engine,Engine,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+16,not_current,stat Memory,Memory,Memory,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+17,not_current,stat Foliage,Foliage,Foliage,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+18,not_current,stat SceneRendering+ -nodisplay,SceneRendering,SceneRendering,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+19,not_current,stat InitViews+ -nodisplay,InitViews,InitViews,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+20,not_current,stat physics+ -nodisplay,physics,physics,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+21,not_current,stat Engine+ -nodisplay,Engine,Engine,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+22,not_current,stat Memory+ -nodisplay,Memory,Memory,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+23,not_current,stat Foliage+ -nodisplay,Foliage,Foliage,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+24,not_current,stat Unit,Unit,Unit,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+25,not_current,STAT STATGROUP_Unit,STATGROUP_Unit,Unit,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+26,not_current,stat FPS,FPS,FPS,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+27,not_current,stat TEST_Missing_937,TEST_Missing_937,TEST_Missing_937,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+28,not_current,stat SceneRendering,SceneRendering,SceneRendering,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+29,not_current,stat STATGROUP_None,STATGROUP_None,-,0x1ac99d08,clear,-,-,0,parse|false
+30,not_current,stat,-,-,-,-,-,-,0,false
+31,not_current,budget SceneRendering,-,-,-,-,-,-,0,budget|false
+32,not_current,statx SceneRendering,-,-,-,-,-,-,0,false
+33,not_current,stat InitViews -nodisplay,InitViews,InitViews,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+34,not_current,stat InitViews -nodisplay,InitViews,InitViews,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+0,other_game,stat SceneRendering -nodisplay,SceneRendering,SceneRendering,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+1,other_game,stat InitViews -nodisplay,InitViews,InitViews,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+2,other_game,stat physics -nodisplay,physics,physics,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+3,other_game,stat Engine -nodisplay,Engine,Engine,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+4,other_game,stat Memory -nodisplay,Memory,Memory,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+5,other_game,stat Foliage -nodisplay,Foliage,Foliage,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+6,other_game,stat SceneRendering -nodisplay,SceneRendering,SceneRendering,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+7,other_game,stat InitViews -nodisplay,InitViews,InitViews,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+8,other_game,stat physics -nodisplay,physics,physics,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+9,other_game,stat Engine -nodisplay,Engine,Engine,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+10,other_game,stat Memory -nodisplay,Memory,Memory,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+11,other_game,stat Foliage -nodisplay,Foliage,Foliage,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+12,other_game,stat SceneRendering,SceneRendering,SceneRendering,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+13,other_game,stat InitViews,InitViews,InitViews,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+14,other_game,stat physics,physics,physics,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+15,other_game,stat Engine,Engine,Engine,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+16,other_game,stat Memory,Memory,Memory,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+17,other_game,stat Foliage,Foliage,Foliage,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+18,other_game,stat SceneRendering+ -nodisplay,SceneRendering,SceneRendering,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+19,other_game,stat InitViews+ -nodisplay,InitViews,InitViews,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+20,other_game,stat physics+ -nodisplay,physics,physics,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+21,other_game,stat Engine+ -nodisplay,Engine,Engine,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+22,other_game,stat Memory+ -nodisplay,Memory,Memory,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+23,other_game,stat Foliage+ -nodisplay,Foliage,Foliage,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+24,other_game,stat Unit,Unit,Unit,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+25,other_game,STAT STATGROUP_Unit,STATGROUP_Unit,Unit,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+26,other_game,stat FPS,FPS,FPS,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+27,other_game,stat TEST_Missing_937,TEST_Missing_937,TEST_Missing_937,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+28,other_game,stat SceneRendering,SceneRendering,SceneRendering,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+29,other_game,stat STATGROUP_None,STATGROUP_None,-,0x1ac99d08,clear,-,-,0,parse|false
+30,other_game,stat,-,-,-,-,-,-,0,false
+31,other_game,budget SceneRendering,-,-,-,-,-,-,0,budget|false
+32,other_game,statx SceneRendering,-,-,-,-,-,-,0,false
+33,other_game,stat InitViews -nodisplay,InitViews,InitViews,0x1ac99cd0,-,-,-,0,parse|prefix|check|false
+34,other_game,stat InitViews -nodisplay,InitViews,InitViews,0x1ac99cd0,-,-,-,0,parse|prefix|check|false

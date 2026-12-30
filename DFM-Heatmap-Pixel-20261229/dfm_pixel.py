@@ -86,6 +86,17 @@ def physics_counts(src):
 
 def rawvalue(name,src):
     """Inputs may be OS readings, resource subtotals or named slots in the final producer. See README."""
+    if 'hism_snapshot' in src:
+        from dfm_state5 import enumerate_objects
+        snapshot=src['hism_snapshot']
+        if (len(src)!=1 or name not in ('HISMComponentNum','HISMInstanceNum')
+                or not isinstance(snapshot,dict)
+                or set(snapshot)!={'objects','platform'}
+                or not isinstance(snapshot['objects'],list)
+                or snapshot['platform'] not in ('mobile','hd')):
+            raise ValueError('hism_snapshot 单独提供 platform 和 objects，只能用于 HISM 组件或实例数')
+        hism_counts=enumerate_objects(snapshot['objects'],snapshot['platform']=='hd')
+        return hism_counts['components' if name=='HISMComponentNum' else 'instances']
     if 'mesh_demands' in src:
         from dfm_build import demand
         if len(src)!=1 or name!='RequiredStaticMeshPool':

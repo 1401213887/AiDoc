@@ -1,0 +1,135 @@
+{
+ "objects": [
+  [],
+  [],
+  [
+   [
+    0,
+    "Leaf",
+    0,
+    0,
+    3,
+    1,
+    0
+   ]
+  ],
+  [
+   [
+    0,
+    "Leaf",
+    0,
+    0,
+    3,
+    5,
+    0
+   ],
+   [
+    0,
+    "Rocks",
+    0,
+    0,
+    1,
+    7,
+    0
+   ],
+   [
+    0,
+    null,
+    0,
+    0,
+    1,
+    10,
+    0
+   ],
+   [
+    1,
+    "Leaf",
+    0,
+    0,
+    1,
+    6,
+    2
+   ],
+   [
+    2,
+    "Leaf",
+    0,
+    0,
+    2,
+    90,
+    0
+   ]
+  ]
+ ],
+ "input": {
+  "metric": "HISMComponentNum",
+  "quality": 2,
+  "palette": "hd",
+  "references": [
+   2,
+   2,
+   2,
+   2,
+   2
+  ],
+  "inspect": [
+   [
+    208,
+    200
+   ]
+  ],
+  "points": [
+   {
+    "xy": [
+     0,
+     0
+    ],
+    "position": {
+     "HISMComponentNum": 0
+    }
+   },
+   {
+    "xy": [
+     512,
+     512
+    ],
+    "position": {
+     "HISMComponentNum": 0
+    }
+   },
+   {
+    "xy": [
+     100,
+     100
+    ],
+    "position": {
+     "HISMComponentNum": 1
+    }
+   },
+   {
+    "xy": [
+     104,
+     100
+    ],
+    "position": {
+     "HISMComponentNum": 2
+    }
+   }
+  ]
+ },
+ "pixel": {
+  "pixel": [
+   208,
+   200
+  ],
+  "index": 205008,
+  "ring": 0,
+  "value": 2.0,
+  "ratio": 1.0,
+  "RGBA": "#FFFF00FF",
+  "matching_points": [
+   3
+  ]
+ },
+ "sha256": "ce737d78e8d41f9337fbf4e304c11b26094c11635e443e1bf0810f8c9e819e65"
+}

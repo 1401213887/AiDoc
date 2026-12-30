@@ -1,0 +1,23 @@
+﻿name,target,site,operation,owner
+OnOpenWorldProfileEnd,0x15f83170,0x15f80af0,bl 15f83170,0x15f80a24
+OnOpenWorldProfileEnd,0x15f83170,0x15fa9130,b 15f83170,0x15fa9120
+OnOpenWorldProfileState,0x15f80a24,0x15f8089c,"adr x2,15f80a24",0x15f807f4
+OnOpenWorldProfileState,0x15f80a24,0x15fa9190,bl 15f80a24,0x15fa9134
+OnSceneProfile,0x92ef7e4,0x933ea2c,b 92ef7e4,0x933ea2c
+OnSceneProfileThunk,0x933ea2c,0x1bd6b020,RELA,-
+PSOStage,0x15f83530,0x15f810b4,bl 15f83530,0x15f80fa4
+PSOTimer,0x15f80fa4,0x15f80cf8,"adr x8,15f80fa4",0x15f80b5c
+PSOTimer,0x15f80fa4,0x15f82d88,bl 15f80fa4,0x15f82cb0
+PSOTimer,0x15f80fa4,0x15f83294,"adr x8,15f80fa4",0x15f83170
+PSOTimer,0x15f80fa4,0x15fa40a4,b 15f80fa4,0x15fa40a4
+StartAutomationForOpenWorld,0x15f82a94,0x15fa403c,bl 15f82a94,0x15fa3fd4
+bindPSO,0x15f807f4,0x15fa3fc4,b 15f807f4,0x15fa3fc4
+execProfileState,0x15fa9134,0x1ddd1750,RELA,-
+mapSignal,0x93a83e8,0x1bd98ea0,RELA,-
+nextMap,0x9392b4c,0x93928ec,bl 9392b4c,0x93927e8
+nextMap,0x9392b4c,0x93a83e4,b 9392b4c,0x93a83c8
+nextMap,0x9392b4c,0x93a8408,bl 9392b4c,0x93a83e8
+nextMap,0x9392b4c,0x93aadc4,b 9392b4c,0x93aadc4
+profileFlow,0x93927e8,0x939261c,bl 93927e8,0x9392458
+profileFlow,0x93927e8,0x9392b48,b 93927e8,0x9392940
+profileFlow,0x93927e8,0x93aadc0,b 93927e8,0x93aadc0

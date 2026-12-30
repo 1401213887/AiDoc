@@ -1,0 +1,38 @@
+﻿fixture,path,entry,order,call,sink,command,flag
+absent,setup,0x92dc610,0,-,-,-,-1
+absent,batch,0x933e950,0,0x92ee3b4,world,r.SpringArmTickEnable 0,0
+absent,single,0x933dacc,0,-,-,-,-1
+stale,setup,0x92dc610,0,-,-,-,-1
+stale,batch,0x933e950,0,0x92ee3b4,world,r.SpringArmTickEnable 0,0
+stale,single,0x933dacc,0,-,-,-,-1
+inactive,setup,0x92dc610,0,-,-,-,-1
+inactive,batch,0x933e950,0,0x92ee3b4,world,r.SpringArmTickEnable 0,0
+inactive,single,0x933dacc,0,-,-,-,-1
+valid,setup,0x92dc610,0,0x92dc9d8,player,m.StopAISpawn 1,0
+valid,setup,0x92dc610,1,0x92dca4c,player,r.SpringArmTickEnable 0,0
+valid,setup,0x92dc610,2,0x92dcac8,player,r.Mobile.ShadowCacheEnable 0,0
+valid,setup,0x92dc610,3,0x92dcb44,player,t.MaxFPS -1,0
+valid,setup,0x92dc610,4,0x92dcbc0,player,r.LuaCatchAsyncLoadingFlush 0,0
+valid,batch,0x933e950,0,0x92ee2d8,player,stat SceneRendering -nodisplay,0
+valid,batch,0x933e950,1,0x92ee2d8,player,stat InitViews -nodisplay,0
+valid,batch,0x933e950,2,0x92ee2d8,player,stat physics -nodisplay,0
+valid,batch,0x933e950,3,0x92ee2d8,player,stat Engine -nodisplay,0
+valid,batch,0x933e950,4,0x92ee2d8,player,stat Memory -nodisplay,0
+valid,batch,0x933e950,5,0x92ee2d8,player,stat Foliage -nodisplay,0
+valid,batch,0x933e950,6,0x92ee348,player,m.StopAISpawn 1,1
+valid,batch,0x933e950,7,0x92ee3b4,world,r.SpringArmTickEnable 0,0
+valid,single,0x933dacc,0,0x92ee5a8,player,stat SceneRendering -nodisplay,1
+warm,setup,0x92dc610,0,0x92dc9d8,player,m.StopAISpawn 1,0
+warm,setup,0x92dc610,1,0x92dca4c,player,r.SpringArmTickEnable 0,0
+warm,setup,0x92dc610,2,0x92dcac8,player,r.Mobile.ShadowCacheEnable 0,0
+warm,setup,0x92dc610,3,0x92dcb44,player,t.MaxFPS -1,0
+warm,setup,0x92dc610,4,0x92dcbc0,player,r.LuaCatchAsyncLoadingFlush 0,0
+warm,batch,0x933e950,0,0x92ee2d8,player,stat SceneRendering -nodisplay,0
+warm,batch,0x933e950,1,0x92ee2d8,player,stat InitViews -nodisplay,0
+warm,batch,0x933e950,2,0x92ee2d8,player,stat physics -nodisplay,0
+warm,batch,0x933e950,3,0x92ee2d8,player,stat Engine -nodisplay,0
+warm,batch,0x933e950,4,0x92ee2d8,player,stat Memory -nodisplay,0
+warm,batch,0x933e950,5,0x92ee2d8,player,stat Foliage -nodisplay,0
+warm,batch,0x933e950,6,0x92ee348,player,m.StopAISpawn 1,1
+warm,batch,0x933e950,7,0x92ee3b4,world,r.SpringArmTickEnable 0,0
+warm,single,0x933dacc,0,0x92ee5a8,player,stat SceneRendering -nodisplay,1

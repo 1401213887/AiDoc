@@ -1,0 +1,309 @@
+﻿player,initial,args,sink,first,second,load,world,stage,timers,value,state,cursor,counter
+valid,0,,player,Openworld.ProfileState 2,OpenWorld.Profile ,0,0,32,1,32,5,3,2
+valid,1,,player,Openworld.ProfileState 2,OpenWorld.Profile ,0,0,32,1,32,5,3,2
+valid,4,,player,Openworld.ProfileState 2,OpenWorld.Profile ,0,0,32,1,32,5,3,2
+valid,8,,player,Openworld.ProfileState 2,OpenWorld.Profile ,0,0,32,1,32,5,3,2
+valid,16,,player,Openworld.ProfileState 2,OpenWorld.Profile ,0,0,32,1,32,5,3,2
+valid,32,,player,Openworld.ProfileState 2,OpenWorld.Profile ,0,0,32,1,32,5,3,2
+valid,255,,player,Openworld.ProfileState 2,OpenWorld.Profile ,0,0,32,1,32,5,3,2
+valid,0,East,player,Openworld.ProfileState 2,OpenWorld.Profile East,0,0,32,1,32,5,3,2
+valid,1,East,player,Openworld.ProfileState 2,OpenWorld.Profile East,0,0,32,1,32,5,3,2
+valid,4,East,player,Openworld.ProfileState 2,OpenWorld.Profile East,0,0,32,1,32,5,3,2
+valid,8,East,player,Openworld.ProfileState 2,OpenWorld.Profile East,0,0,32,1,32,5,3,2
+valid,16,East,player,Openworld.ProfileState 2,OpenWorld.Profile East,0,0,32,1,32,5,3,2
+valid,32,East,player,Openworld.ProfileState 2,OpenWorld.Profile East,0,0,32,1,32,5,3,2
+valid,255,East,player,Openworld.ProfileState 2,OpenWorld.Profile East,0,0,32,1,32,5,3,2
+valid,0,Area=East,player,Openworld.ProfileState 2,OpenWorld.Profile Area=East,0,0,32,1,32,5,3,2
+valid,1,Area=East,player,Openworld.ProfileState 2,OpenWorld.Profile Area=East,0,0,32,1,32,5,3,2
+valid,4,Area=East,player,Openworld.ProfileState 2,OpenWorld.Profile Area=East,0,0,32,1,32,5,3,2
+valid,8,Area=East,player,Openworld.ProfileState 2,OpenWorld.Profile Area=East,0,0,32,1,32,5,3,2
+valid,16,Area=East,player,Openworld.ProfileState 2,OpenWorld.Profile Area=East,0,0,32,1,32,5,3,2
+valid,32,Area=East,player,Openworld.ProfileState 2,OpenWorld.Profile Area=East,0,0,32,1,32,5,3,2
+valid,255,Area=East,player,Openworld.ProfileState 2,OpenWorld.Profile Area=East,0,0,32,1,32,5,3,2
+valid,0,Area=East Valley,player,Openworld.ProfileState 2,OpenWorld.Profile Area=East Valley,0,0,32,1,32,5,3,2
+valid,1,Area=East Valley,player,Openworld.ProfileState 2,OpenWorld.Profile Area=East Valley,0,0,32,1,32,5,3,2
+valid,4,Area=East Valley,player,Openworld.ProfileState 2,OpenWorld.Profile Area=East Valley,0,0,32,1,32,5,3,2
+valid,8,Area=East Valley,player,Openworld.ProfileState 2,OpenWorld.Profile Area=East Valley,0,0,32,1,32,5,3,2
+valid,16,Area=East Valley,player,Openworld.ProfileState 2,OpenWorld.Profile Area=East Valley,0,0,32,1,32,5,3,2
+valid,32,Area=East Valley,player,Openworld.ProfileState 2,OpenWorld.Profile Area=East Valley,0,0,32,1,32,5,3,2
+valid,255,Area=East Valley,player,Openworld.ProfileState 2,OpenWorld.Profile Area=East Valley,0,0,32,1,32,5,3,2
+valid,0,ProfileType=3,player,Openworld.ProfileState 2,OpenWorld.Profile ProfileType=3,0,0,32,1,32,5,3,2
+valid,1,ProfileType=3,player,Openworld.ProfileState 2,OpenWorld.Profile ProfileType=3,0,0,32,1,32,5,3,2
+valid,4,ProfileType=3,player,Openworld.ProfileState 2,OpenWorld.Profile ProfileType=3,0,0,32,1,32,5,3,2
+valid,8,ProfileType=3,player,Openworld.ProfileState 2,OpenWorld.Profile ProfileType=3,0,0,32,1,32,5,3,2
+valid,16,ProfileType=3,player,Openworld.ProfileState 2,OpenWorld.Profile ProfileType=3,0,0,32,1,32,5,3,2
+valid,32,ProfileType=3,player,Openworld.ProfileState 2,OpenWorld.Profile ProfileType=3,0,0,32,1,32,5,3,2
+valid,255,ProfileType=3,player,Openworld.ProfileState 2,OpenWorld.Profile ProfileType=3,0,0,32,1,32,5,3,2
+valid,0,CaptureGpuMetrics,player,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics,0,0,32,1,32,5,3,2
+valid,1,CaptureGpuMetrics,player,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics,0,0,32,1,32,5,3,2
+valid,4,CaptureGpuMetrics,player,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics,0,0,32,1,32,5,3,2
+valid,8,CaptureGpuMetrics,player,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics,0,0,32,1,32,5,3,2
+valid,16,CaptureGpuMetrics,player,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics,0,0,32,1,32,5,3,2
+valid,32,CaptureGpuMetrics,player,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics,0,0,32,1,32,5,3,2
+valid,255,CaptureGpuMetrics,player,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics,0,0,32,1,32,5,3,2
+valid,0,CaptureGpuMetrics ProfileType=2,player,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=2,0,0,32,1,32,5,3,2
+valid,1,CaptureGpuMetrics ProfileType=2,player,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=2,0,0,32,1,32,5,3,2
+valid,4,CaptureGpuMetrics ProfileType=2,player,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=2,0,0,32,1,32,5,3,2
+valid,8,CaptureGpuMetrics ProfileType=2,player,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=2,0,0,32,1,32,5,3,2
+valid,16,CaptureGpuMetrics ProfileType=2,player,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=2,0,0,32,1,32,5,3,2
+valid,32,CaptureGpuMetrics ProfileType=2,player,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=2,0,0,32,1,32,5,3,2
+valid,255,CaptureGpuMetrics ProfileType=2,player,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=2,0,0,32,1,32,5,3,2
+valid,0,CaptureGpuMetrics ProfileType=3,player,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=3,0,0,32,1,32,5,3,2
+valid,1,CaptureGpuMetrics ProfileType=3,player,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=3,0,0,32,1,32,5,3,2
+valid,4,CaptureGpuMetrics ProfileType=3,player,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=3,0,0,32,1,32,5,3,2
+valid,8,CaptureGpuMetrics ProfileType=3,player,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=3,0,0,32,1,32,5,3,2
+valid,16,CaptureGpuMetrics ProfileType=3,player,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=3,0,0,32,1,32,5,3,2
+valid,32,CaptureGpuMetrics ProfileType=3,player,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=3,0,0,32,1,32,5,3,2
+valid,255,CaptureGpuMetrics ProfileType=3,player,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=3,0,0,32,1,32,5,3,2
+valid,0,CaptureGpuMetrics ProfileType=4,player,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=4,0,0,32,1,32,5,3,2
+valid,1,CaptureGpuMetrics ProfileType=4,player,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=4,0,0,32,1,32,5,3,2
+valid,4,CaptureGpuMetrics ProfileType=4,player,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=4,0,0,32,1,32,5,3,2
+valid,8,CaptureGpuMetrics ProfileType=4,player,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=4,0,0,32,1,32,5,3,2
+valid,16,CaptureGpuMetrics ProfileType=4,player,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=4,0,0,32,1,32,5,3,2
+valid,32,CaptureGpuMetrics ProfileType=4,player,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=4,0,0,32,1,32,5,3,2
+valid,255,CaptureGpuMetrics ProfileType=4,player,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=4,0,0,32,1,32,5,3,2
+valid,0,CaptureGpuMetrics ProfileType=5,player,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=5,0,0,32,1,32,5,3,2
+valid,1,CaptureGpuMetrics ProfileType=5,player,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=5,0,0,32,1,32,5,3,2
+valid,4,CaptureGpuMetrics ProfileType=5,player,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=5,0,0,32,1,32,5,3,2
+valid,8,CaptureGpuMetrics ProfileType=5,player,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=5,0,0,32,1,32,5,3,2
+valid,16,CaptureGpuMetrics ProfileType=5,player,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=5,0,0,32,1,32,5,3,2
+valid,32,CaptureGpuMetrics ProfileType=5,player,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=5,0,0,32,1,32,5,3,2
+valid,255,CaptureGpuMetrics ProfileType=5,player,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=5,0,0,32,1,32,5,3,2
+valid,0,CaptureGpuMetrics=0 ProfileType=3,player,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics=0 ProfileType=3,0,0,32,1,32,5,3,2
+valid,1,CaptureGpuMetrics=0 ProfileType=3,player,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics=0 ProfileType=3,0,0,32,1,32,5,3,2
+valid,4,CaptureGpuMetrics=0 ProfileType=3,player,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics=0 ProfileType=3,0,0,32,1,32,5,3,2
+valid,8,CaptureGpuMetrics=0 ProfileType=3,player,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics=0 ProfileType=3,0,0,32,1,32,5,3,2
+valid,16,CaptureGpuMetrics=0 ProfileType=3,player,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics=0 ProfileType=3,0,0,32,1,32,5,3,2
+valid,32,CaptureGpuMetrics=0 ProfileType=3,player,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics=0 ProfileType=3,0,0,32,1,32,5,3,2
+valid,255,CaptureGpuMetrics=0 ProfileType=3,player,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics=0 ProfileType=3,0,0,32,1,32,5,3,2
+stale,0,,engine,Openworld.ProfileState 2,OpenWorld.Profile ,0,0,32,1,32,5,3,2
+stale,1,,engine,Openworld.ProfileState 2,OpenWorld.Profile ,0,0,32,1,32,5,3,2
+stale,4,,engine,Openworld.ProfileState 2,OpenWorld.Profile ,0,0,32,1,32,5,3,2
+stale,8,,engine,Openworld.ProfileState 2,OpenWorld.Profile ,0,0,32,1,32,5,3,2
+stale,16,,engine,Openworld.ProfileState 2,OpenWorld.Profile ,0,0,32,1,32,5,3,2
+stale,32,,engine,Openworld.ProfileState 2,OpenWorld.Profile ,0,0,32,1,32,5,3,2
+stale,255,,engine,Openworld.ProfileState 2,OpenWorld.Profile ,0,0,32,1,32,5,3,2
+stale,0,East,engine,Openworld.ProfileState 2,OpenWorld.Profile East,0,0,32,1,32,5,3,2
+stale,1,East,engine,Openworld.ProfileState 2,OpenWorld.Profile East,0,0,32,1,32,5,3,2
+stale,4,East,engine,Openworld.ProfileState 2,OpenWorld.Profile East,0,0,32,1,32,5,3,2
+stale,8,East,engine,Openworld.ProfileState 2,OpenWorld.Profile East,0,0,32,1,32,5,3,2
+stale,16,East,engine,Openworld.ProfileState 2,OpenWorld.Profile East,0,0,32,1,32,5,3,2
+stale,32,East,engine,Openworld.ProfileState 2,OpenWorld.Profile East,0,0,32,1,32,5,3,2
+stale,255,East,engine,Openworld.ProfileState 2,OpenWorld.Profile East,0,0,32,1,32,5,3,2
+stale,0,Area=East,engine,Openworld.ProfileState 2,OpenWorld.Profile Area=East,0,0,32,1,32,5,3,2
+stale,1,Area=East,engine,Openworld.ProfileState 2,OpenWorld.Profile Area=East,0,0,32,1,32,5,3,2
+stale,4,Area=East,engine,Openworld.ProfileState 2,OpenWorld.Profile Area=East,0,0,32,1,32,5,3,2
+stale,8,Area=East,engine,Openworld.ProfileState 2,OpenWorld.Profile Area=East,0,0,32,1,32,5,3,2
+stale,16,Area=East,engine,Openworld.ProfileState 2,OpenWorld.Profile Area=East,0,0,32,1,32,5,3,2
+stale,32,Area=East,engine,Openworld.ProfileState 2,OpenWorld.Profile Area=East,0,0,32,1,32,5,3,2
+stale,255,Area=East,engine,Openworld.ProfileState 2,OpenWorld.Profile Area=East,0,0,32,1,32,5,3,2
+stale,0,Area=East Valley,engine,Openworld.ProfileState 2,OpenWorld.Profile Area=East Valley,0,0,32,1,32,5,3,2
+stale,1,Area=East Valley,engine,Openworld.ProfileState 2,OpenWorld.Profile Area=East Valley,0,0,32,1,32,5,3,2
+stale,4,Area=East Valley,engine,Openworld.ProfileState 2,OpenWorld.Profile Area=East Valley,0,0,32,1,32,5,3,2
+stale,8,Area=East Valley,engine,Openworld.ProfileState 2,OpenWorld.Profile Area=East Valley,0,0,32,1,32,5,3,2
+stale,16,Area=East Valley,engine,Openworld.ProfileState 2,OpenWorld.Profile Area=East Valley,0,0,32,1,32,5,3,2
+stale,32,Area=East Valley,engine,Openworld.ProfileState 2,OpenWorld.Profile Area=East Valley,0,0,32,1,32,5,3,2
+stale,255,Area=East Valley,engine,Openworld.ProfileState 2,OpenWorld.Profile Area=East Valley,0,0,32,1,32,5,3,2
+stale,0,ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile ProfileType=3,0,0,32,1,32,5,3,2
+stale,1,ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile ProfileType=3,0,0,32,1,32,5,3,2
+stale,4,ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile ProfileType=3,0,0,32,1,32,5,3,2
+stale,8,ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile ProfileType=3,0,0,32,1,32,5,3,2
+stale,16,ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile ProfileType=3,0,0,32,1,32,5,3,2
+stale,32,ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile ProfileType=3,0,0,32,1,32,5,3,2
+stale,255,ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile ProfileType=3,0,0,32,1,32,5,3,2
+stale,0,CaptureGpuMetrics,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics,0,0,32,1,32,5,3,2
+stale,1,CaptureGpuMetrics,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics,0,0,32,1,32,5,3,2
+stale,4,CaptureGpuMetrics,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics,0,0,32,1,32,5,3,2
+stale,8,CaptureGpuMetrics,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics,0,0,32,1,32,5,3,2
+stale,16,CaptureGpuMetrics,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics,0,0,32,1,32,5,3,2
+stale,32,CaptureGpuMetrics,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics,0,0,32,1,32,5,3,2
+stale,255,CaptureGpuMetrics,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics,0,0,32,1,32,5,3,2
+stale,0,CaptureGpuMetrics ProfileType=2,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=2,0,0,32,1,32,5,3,2
+stale,1,CaptureGpuMetrics ProfileType=2,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=2,0,0,32,1,32,5,3,2
+stale,4,CaptureGpuMetrics ProfileType=2,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=2,0,0,32,1,32,5,3,2
+stale,8,CaptureGpuMetrics ProfileType=2,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=2,0,0,32,1,32,5,3,2
+stale,16,CaptureGpuMetrics ProfileType=2,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=2,0,0,32,1,32,5,3,2
+stale,32,CaptureGpuMetrics ProfileType=2,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=2,0,0,32,1,32,5,3,2
+stale,255,CaptureGpuMetrics ProfileType=2,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=2,0,0,32,1,32,5,3,2
+stale,0,CaptureGpuMetrics ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=3,0,0,32,1,32,5,3,2
+stale,1,CaptureGpuMetrics ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=3,0,0,32,1,32,5,3,2
+stale,4,CaptureGpuMetrics ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=3,0,0,32,1,32,5,3,2
+stale,8,CaptureGpuMetrics ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=3,0,0,32,1,32,5,3,2
+stale,16,CaptureGpuMetrics ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=3,0,0,32,1,32,5,3,2
+stale,32,CaptureGpuMetrics ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=3,0,0,32,1,32,5,3,2
+stale,255,CaptureGpuMetrics ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=3,0,0,32,1,32,5,3,2
+stale,0,CaptureGpuMetrics ProfileType=4,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=4,0,0,32,1,32,5,3,2
+stale,1,CaptureGpuMetrics ProfileType=4,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=4,0,0,32,1,32,5,3,2
+stale,4,CaptureGpuMetrics ProfileType=4,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=4,0,0,32,1,32,5,3,2
+stale,8,CaptureGpuMetrics ProfileType=4,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=4,0,0,32,1,32,5,3,2
+stale,16,CaptureGpuMetrics ProfileType=4,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=4,0,0,32,1,32,5,3,2
+stale,32,CaptureGpuMetrics ProfileType=4,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=4,0,0,32,1,32,5,3,2
+stale,255,CaptureGpuMetrics ProfileType=4,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=4,0,0,32,1,32,5,3,2
+stale,0,CaptureGpuMetrics ProfileType=5,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=5,0,0,32,1,32,5,3,2
+stale,1,CaptureGpuMetrics ProfileType=5,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=5,0,0,32,1,32,5,3,2
+stale,4,CaptureGpuMetrics ProfileType=5,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=5,0,0,32,1,32,5,3,2
+stale,8,CaptureGpuMetrics ProfileType=5,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=5,0,0,32,1,32,5,3,2
+stale,16,CaptureGpuMetrics ProfileType=5,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=5,0,0,32,1,32,5,3,2
+stale,32,CaptureGpuMetrics ProfileType=5,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=5,0,0,32,1,32,5,3,2
+stale,255,CaptureGpuMetrics ProfileType=5,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=5,0,0,32,1,32,5,3,2
+stale,0,CaptureGpuMetrics=0 ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics=0 ProfileType=3,0,0,32,1,32,5,3,2
+stale,1,CaptureGpuMetrics=0 ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics=0 ProfileType=3,0,0,32,1,32,5,3,2
+stale,4,CaptureGpuMetrics=0 ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics=0 ProfileType=3,0,0,32,1,32,5,3,2
+stale,8,CaptureGpuMetrics=0 ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics=0 ProfileType=3,0,0,32,1,32,5,3,2
+stale,16,CaptureGpuMetrics=0 ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics=0 ProfileType=3,0,0,32,1,32,5,3,2
+stale,32,CaptureGpuMetrics=0 ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics=0 ProfileType=3,0,0,32,1,32,5,3,2
+stale,255,CaptureGpuMetrics=0 ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics=0 ProfileType=3,0,0,32,1,32,5,3,2
+flagged,0,,engine,Openworld.ProfileState 2,OpenWorld.Profile ,0,0,32,1,32,5,3,2
+flagged,1,,engine,Openworld.ProfileState 2,OpenWorld.Profile ,0,0,32,1,32,5,3,2
+flagged,4,,engine,Openworld.ProfileState 2,OpenWorld.Profile ,0,0,32,1,32,5,3,2
+flagged,8,,engine,Openworld.ProfileState 2,OpenWorld.Profile ,0,0,32,1,32,5,3,2
+flagged,16,,engine,Openworld.ProfileState 2,OpenWorld.Profile ,0,0,32,1,32,5,3,2
+flagged,32,,engine,Openworld.ProfileState 2,OpenWorld.Profile ,0,0,32,1,32,5,3,2
+flagged,255,,engine,Openworld.ProfileState 2,OpenWorld.Profile ,0,0,32,1,32,5,3,2
+flagged,0,East,engine,Openworld.ProfileState 2,OpenWorld.Profile East,0,0,32,1,32,5,3,2
+flagged,1,East,engine,Openworld.ProfileState 2,OpenWorld.Profile East,0,0,32,1,32,5,3,2
+flagged,4,East,engine,Openworld.ProfileState 2,OpenWorld.Profile East,0,0,32,1,32,5,3,2
+flagged,8,East,engine,Openworld.ProfileState 2,OpenWorld.Profile East,0,0,32,1,32,5,3,2
+flagged,16,East,engine,Openworld.ProfileState 2,OpenWorld.Profile East,0,0,32,1,32,5,3,2
+flagged,32,East,engine,Openworld.ProfileState 2,OpenWorld.Profile East,0,0,32,1,32,5,3,2
+flagged,255,East,engine,Openworld.ProfileState 2,OpenWorld.Profile East,0,0,32,1,32,5,3,2
+flagged,0,Area=East,engine,Openworld.ProfileState 2,OpenWorld.Profile Area=East,0,0,32,1,32,5,3,2
+flagged,1,Area=East,engine,Openworld.ProfileState 2,OpenWorld.Profile Area=East,0,0,32,1,32,5,3,2
+flagged,4,Area=East,engine,Openworld.ProfileState 2,OpenWorld.Profile Area=East,0,0,32,1,32,5,3,2
+flagged,8,Area=East,engine,Openworld.ProfileState 2,OpenWorld.Profile Area=East,0,0,32,1,32,5,3,2
+flagged,16,Area=East,engine,Openworld.ProfileState 2,OpenWorld.Profile Area=East,0,0,32,1,32,5,3,2
+flagged,32,Area=East,engine,Openworld.ProfileState 2,OpenWorld.Profile Area=East,0,0,32,1,32,5,3,2
+flagged,255,Area=East,engine,Openworld.ProfileState 2,OpenWorld.Profile Area=East,0,0,32,1,32,5,3,2
+flagged,0,Area=East Valley,engine,Openworld.ProfileState 2,OpenWorld.Profile Area=East Valley,0,0,32,1,32,5,3,2
+flagged,1,Area=East Valley,engine,Openworld.ProfileState 2,OpenWorld.Profile Area=East Valley,0,0,32,1,32,5,3,2
+flagged,4,Area=East Valley,engine,Openworld.ProfileState 2,OpenWorld.Profile Area=East Valley,0,0,32,1,32,5,3,2
+flagged,8,Area=East Valley,engine,Openworld.ProfileState 2,OpenWorld.Profile Area=East Valley,0,0,32,1,32,5,3,2
+flagged,16,Area=East Valley,engine,Openworld.ProfileState 2,OpenWorld.Profile Area=East Valley,0,0,32,1,32,5,3,2
+flagged,32,Area=East Valley,engine,Openworld.ProfileState 2,OpenWorld.Profile Area=East Valley,0,0,32,1,32,5,3,2
+flagged,255,Area=East Valley,engine,Openworld.ProfileState 2,OpenWorld.Profile Area=East Valley,0,0,32,1,32,5,3,2
+flagged,0,ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile ProfileType=3,0,0,32,1,32,5,3,2
+flagged,1,ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile ProfileType=3,0,0,32,1,32,5,3,2
+flagged,4,ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile ProfileType=3,0,0,32,1,32,5,3,2
+flagged,8,ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile ProfileType=3,0,0,32,1,32,5,3,2
+flagged,16,ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile ProfileType=3,0,0,32,1,32,5,3,2
+flagged,32,ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile ProfileType=3,0,0,32,1,32,5,3,2
+flagged,255,ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile ProfileType=3,0,0,32,1,32,5,3,2
+flagged,0,CaptureGpuMetrics,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics,0,0,32,1,32,5,3,2
+flagged,1,CaptureGpuMetrics,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics,0,0,32,1,32,5,3,2
+flagged,4,CaptureGpuMetrics,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics,0,0,32,1,32,5,3,2
+flagged,8,CaptureGpuMetrics,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics,0,0,32,1,32,5,3,2
+flagged,16,CaptureGpuMetrics,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics,0,0,32,1,32,5,3,2
+flagged,32,CaptureGpuMetrics,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics,0,0,32,1,32,5,3,2
+flagged,255,CaptureGpuMetrics,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics,0,0,32,1,32,5,3,2
+flagged,0,CaptureGpuMetrics ProfileType=2,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=2,0,0,32,1,32,5,3,2
+flagged,1,CaptureGpuMetrics ProfileType=2,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=2,0,0,32,1,32,5,3,2
+flagged,4,CaptureGpuMetrics ProfileType=2,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=2,0,0,32,1,32,5,3,2
+flagged,8,CaptureGpuMetrics ProfileType=2,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=2,0,0,32,1,32,5,3,2
+flagged,16,CaptureGpuMetrics ProfileType=2,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=2,0,0,32,1,32,5,3,2
+flagged,32,CaptureGpuMetrics ProfileType=2,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=2,0,0,32,1,32,5,3,2
+flagged,255,CaptureGpuMetrics ProfileType=2,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=2,0,0,32,1,32,5,3,2
+flagged,0,CaptureGpuMetrics ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=3,0,0,32,1,32,5,3,2
+flagged,1,CaptureGpuMetrics ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=3,0,0,32,1,32,5,3,2
+flagged,4,CaptureGpuMetrics ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=3,0,0,32,1,32,5,3,2
+flagged,8,CaptureGpuMetrics ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=3,0,0,32,1,32,5,3,2
+flagged,16,CaptureGpuMetrics ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=3,0,0,32,1,32,5,3,2
+flagged,32,CaptureGpuMetrics ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=3,0,0,32,1,32,5,3,2
+flagged,255,CaptureGpuMetrics ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=3,0,0,32,1,32,5,3,2
+flagged,0,CaptureGpuMetrics ProfileType=4,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=4,0,0,32,1,32,5,3,2
+flagged,1,CaptureGpuMetrics ProfileType=4,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=4,0,0,32,1,32,5,3,2
+flagged,4,CaptureGpuMetrics ProfileType=4,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=4,0,0,32,1,32,5,3,2
+flagged,8,CaptureGpuMetrics ProfileType=4,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=4,0,0,32,1,32,5,3,2
+flagged,16,CaptureGpuMetrics ProfileType=4,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=4,0,0,32,1,32,5,3,2
+flagged,32,CaptureGpuMetrics ProfileType=4,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=4,0,0,32,1,32,5,3,2
+flagged,255,CaptureGpuMetrics ProfileType=4,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=4,0,0,32,1,32,5,3,2
+flagged,0,CaptureGpuMetrics ProfileType=5,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=5,0,0,32,1,32,5,3,2
+flagged,1,CaptureGpuMetrics ProfileType=5,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=5,0,0,32,1,32,5,3,2
+flagged,4,CaptureGpuMetrics ProfileType=5,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=5,0,0,32,1,32,5,3,2
+flagged,8,CaptureGpuMetrics ProfileType=5,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=5,0,0,32,1,32,5,3,2
+flagged,16,CaptureGpuMetrics ProfileType=5,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=5,0,0,32,1,32,5,3,2
+flagged,32,CaptureGpuMetrics ProfileType=5,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=5,0,0,32,1,32,5,3,2
+flagged,255,CaptureGpuMetrics ProfileType=5,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=5,0,0,32,1,32,5,3,2
+flagged,0,CaptureGpuMetrics=0 ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics=0 ProfileType=3,0,0,32,1,32,5,3,2
+flagged,1,CaptureGpuMetrics=0 ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics=0 ProfileType=3,0,0,32,1,32,5,3,2
+flagged,4,CaptureGpuMetrics=0 ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics=0 ProfileType=3,0,0,32,1,32,5,3,2
+flagged,8,CaptureGpuMetrics=0 ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics=0 ProfileType=3,0,0,32,1,32,5,3,2
+flagged,16,CaptureGpuMetrics=0 ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics=0 ProfileType=3,0,0,32,1,32,5,3,2
+flagged,32,CaptureGpuMetrics=0 ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics=0 ProfileType=3,0,0,32,1,32,5,3,2
+flagged,255,CaptureGpuMetrics=0 ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics=0 ProfileType=3,0,0,32,1,32,5,3,2
+absent,0,,engine,Openworld.ProfileState 2,OpenWorld.Profile ,0,0,32,1,32,5,3,2
+absent,1,,engine,Openworld.ProfileState 2,OpenWorld.Profile ,0,0,32,1,32,5,3,2
+absent,4,,engine,Openworld.ProfileState 2,OpenWorld.Profile ,0,0,32,1,32,5,3,2
+absent,8,,engine,Openworld.ProfileState 2,OpenWorld.Profile ,0,0,32,1,32,5,3,2
+absent,16,,engine,Openworld.ProfileState 2,OpenWorld.Profile ,0,0,32,1,32,5,3,2
+absent,32,,engine,Openworld.ProfileState 2,OpenWorld.Profile ,0,0,32,1,32,5,3,2
+absent,255,,engine,Openworld.ProfileState 2,OpenWorld.Profile ,0,0,32,1,32,5,3,2
+absent,0,East,engine,Openworld.ProfileState 2,OpenWorld.Profile East,0,0,32,1,32,5,3,2
+absent,1,East,engine,Openworld.ProfileState 2,OpenWorld.Profile East,0,0,32,1,32,5,3,2
+absent,4,East,engine,Openworld.ProfileState 2,OpenWorld.Profile East,0,0,32,1,32,5,3,2
+absent,8,East,engine,Openworld.ProfileState 2,OpenWorld.Profile East,0,0,32,1,32,5,3,2
+absent,16,East,engine,Openworld.ProfileState 2,OpenWorld.Profile East,0,0,32,1,32,5,3,2
+absent,32,East,engine,Openworld.ProfileState 2,OpenWorld.Profile East,0,0,32,1,32,5,3,2
+absent,255,East,engine,Openworld.ProfileState 2,OpenWorld.Profile East,0,0,32,1,32,5,3,2
+absent,0,Area=East,engine,Openworld.ProfileState 2,OpenWorld.Profile Area=East,0,0,32,1,32,5,3,2
+absent,1,Area=East,engine,Openworld.ProfileState 2,OpenWorld.Profile Area=East,0,0,32,1,32,5,3,2
+absent,4,Area=East,engine,Openworld.ProfileState 2,OpenWorld.Profile Area=East,0,0,32,1,32,5,3,2
+absent,8,Area=East,engine,Openworld.ProfileState 2,OpenWorld.Profile Area=East,0,0,32,1,32,5,3,2
+absent,16,Area=East,engine,Openworld.ProfileState 2,OpenWorld.Profile Area=East,0,0,32,1,32,5,3,2
+absent,32,Area=East,engine,Openworld.ProfileState 2,OpenWorld.Profile Area=East,0,0,32,1,32,5,3,2
+absent,255,Area=East,engine,Openworld.ProfileState 2,OpenWorld.Profile Area=East,0,0,32,1,32,5,3,2
+absent,0,Area=East Valley,engine,Openworld.ProfileState 2,OpenWorld.Profile Area=East Valley,0,0,32,1,32,5,3,2
+absent,1,Area=East Valley,engine,Openworld.ProfileState 2,OpenWorld.Profile Area=East Valley,0,0,32,1,32,5,3,2
+absent,4,Area=East Valley,engine,Openworld.ProfileState 2,OpenWorld.Profile Area=East Valley,0,0,32,1,32,5,3,2
+absent,8,Area=East Valley,engine,Openworld.ProfileState 2,OpenWorld.Profile Area=East Valley,0,0,32,1,32,5,3,2
+absent,16,Area=East Valley,engine,Openworld.ProfileState 2,OpenWorld.Profile Area=East Valley,0,0,32,1,32,5,3,2
+absent,32,Area=East Valley,engine,Openworld.ProfileState 2,OpenWorld.Profile Area=East Valley,0,0,32,1,32,5,3,2
+absent,255,Area=East Valley,engine,Openworld.ProfileState 2,OpenWorld.Profile Area=East Valley,0,0,32,1,32,5,3,2
+absent,0,ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile ProfileType=3,0,0,32,1,32,5,3,2
+absent,1,ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile ProfileType=3,0,0,32,1,32,5,3,2
+absent,4,ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile ProfileType=3,0,0,32,1,32,5,3,2
+absent,8,ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile ProfileType=3,0,0,32,1,32,5,3,2
+absent,16,ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile ProfileType=3,0,0,32,1,32,5,3,2
+absent,32,ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile ProfileType=3,0,0,32,1,32,5,3,2
+absent,255,ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile ProfileType=3,0,0,32,1,32,5,3,2
+absent,0,CaptureGpuMetrics,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics,0,0,32,1,32,5,3,2
+absent,1,CaptureGpuMetrics,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics,0,0,32,1,32,5,3,2
+absent,4,CaptureGpuMetrics,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics,0,0,32,1,32,5,3,2
+absent,8,CaptureGpuMetrics,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics,0,0,32,1,32,5,3,2
+absent,16,CaptureGpuMetrics,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics,0,0,32,1,32,5,3,2
+absent,32,CaptureGpuMetrics,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics,0,0,32,1,32,5,3,2
+absent,255,CaptureGpuMetrics,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics,0,0,32,1,32,5,3,2
+absent,0,CaptureGpuMetrics ProfileType=2,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=2,0,0,32,1,32,5,3,2
+absent,1,CaptureGpuMetrics ProfileType=2,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=2,0,0,32,1,32,5,3,2
+absent,4,CaptureGpuMetrics ProfileType=2,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=2,0,0,32,1,32,5,3,2
+absent,8,CaptureGpuMetrics ProfileType=2,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=2,0,0,32,1,32,5,3,2
+absent,16,CaptureGpuMetrics ProfileType=2,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=2,0,0,32,1,32,5,3,2
+absent,32,CaptureGpuMetrics ProfileType=2,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=2,0,0,32,1,32,5,3,2
+absent,255,CaptureGpuMetrics ProfileType=2,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=2,0,0,32,1,32,5,3,2
+absent,0,CaptureGpuMetrics ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=3,0,0,32,1,32,5,3,2
+absent,1,CaptureGpuMetrics ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=3,0,0,32,1,32,5,3,2
+absent,4,CaptureGpuMetrics ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=3,0,0,32,1,32,5,3,2
+absent,8,CaptureGpuMetrics ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=3,0,0,32,1,32,5,3,2
+absent,16,CaptureGpuMetrics ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=3,0,0,32,1,32,5,3,2
+absent,32,CaptureGpuMetrics ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=3,0,0,32,1,32,5,3,2
+absent,255,CaptureGpuMetrics ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=3,0,0,32,1,32,5,3,2
+absent,0,CaptureGpuMetrics ProfileType=4,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=4,0,0,32,1,32,5,3,2
+absent,1,CaptureGpuMetrics ProfileType=4,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=4,0,0,32,1,32,5,3,2
+absent,4,CaptureGpuMetrics ProfileType=4,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=4,0,0,32,1,32,5,3,2
+absent,8,CaptureGpuMetrics ProfileType=4,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=4,0,0,32,1,32,5,3,2
+absent,16,CaptureGpuMetrics ProfileType=4,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=4,0,0,32,1,32,5,3,2
+absent,32,CaptureGpuMetrics ProfileType=4,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=4,0,0,32,1,32,5,3,2
+absent,255,CaptureGpuMetrics ProfileType=4,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=4,0,0,32,1,32,5,3,2
+absent,0,CaptureGpuMetrics ProfileType=5,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=5,0,0,32,1,32,5,3,2
+absent,1,CaptureGpuMetrics ProfileType=5,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=5,0,0,32,1,32,5,3,2
+absent,4,CaptureGpuMetrics ProfileType=5,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=5,0,0,32,1,32,5,3,2
+absent,8,CaptureGpuMetrics ProfileType=5,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=5,0,0,32,1,32,5,3,2
+absent,16,CaptureGpuMetrics ProfileType=5,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=5,0,0,32,1,32,5,3,2
+absent,32,CaptureGpuMetrics ProfileType=5,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=5,0,0,32,1,32,5,3,2
+absent,255,CaptureGpuMetrics ProfileType=5,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics ProfileType=5,0,0,32,1,32,5,3,2
+absent,0,CaptureGpuMetrics=0 ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics=0 ProfileType=3,0,0,32,1,32,5,3,2
+absent,1,CaptureGpuMetrics=0 ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics=0 ProfileType=3,0,0,32,1,32,5,3,2
+absent,4,CaptureGpuMetrics=0 ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics=0 ProfileType=3,0,0,32,1,32,5,3,2
+absent,8,CaptureGpuMetrics=0 ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics=0 ProfileType=3,0,0,32,1,32,5,3,2
+absent,16,CaptureGpuMetrics=0 ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics=0 ProfileType=3,0,0,32,1,32,5,3,2
+absent,32,CaptureGpuMetrics=0 ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics=0 ProfileType=3,0,0,32,1,32,5,3,2
+absent,255,CaptureGpuMetrics=0 ProfileType=3,engine,Openworld.ProfileState 2,OpenWorld.Profile CaptureGpuMetrics=0 ProfileType=3,0,0,32,1,32,5,3,2

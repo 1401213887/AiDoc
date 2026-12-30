@@ -1,0 +1,21 @@
+﻿match,address,start,text
+STATGROUP_,0x3720a96,0x3720a96,STATGROUP_None
+STAT_,0x2ca3e4c,0x2ca3e4c,STAT_FPS
+STAT_,0x2da2e1e,0x2da2e1e,STAT_Detailed
+STAT_,0x2fa55d0,0x2fa55d0,STAT_Levels
+STAT_,0x30a482c,0x30a482c,STAT_NamedEvents
+STAT_,0x30a484e,0x30a484e,STAT_Hitches
+STAT_,0x30a4a7c,0x30a4a7c,STAT_
+STAT_,0x3324db6,0x3324db6,STAT_RES
+STAT_,0x3630182,0x3630182,STAT_Timecode
+STAT_,0x36b0a90,0x36b0a90,STAT_Unit
+STAT_,0x37305cc,0x37305cc,STAT_ColorList
+STAT_,0x37a6fd4,0x37a6fcc,MAX_STAT_FRAMES
+STAT_,0x39aa718,0x39aa718,STAT_Summary
+STAT_,0x39aa732,0x39aa732,STAT_AI
+-nodisplay,0x2d2aa18,0x2d2a9fe,stat physics -nodisplay
+-nodisplay,0x3230980,0x3230968,stat Memory -nodisplay
+-nodisplay,0x332d886,0x332d86c,stat Foliage -nodisplay
+-nodisplay,0x33af574,0x33af556,stat InitViews -nodisplay
+-nodisplay,0x3536bb6,0x3536b8e,stat SceneRendering -nodisplay
+-nodisplay,0x3835816,0x38357fe,stat Engine -nodisplay

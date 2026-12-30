@@ -1,0 +1,132 @@
+{
+  "metric": "HISMInstanceNum",
+  "quality": 2,
+  "palette": "mobile",
+  "references": [
+    21,
+    21,
+    21,
+    21,
+    21
+  ],
+  "inspect": [
+    [
+      208,
+      200
+    ]
+  ],
+  "points": [
+    {
+      "xy": [
+        0,
+        0
+      ],
+      "position": {
+        "raw": {
+          "hism_snapshot": {
+            "platform": "mobile",
+            "objects": []
+          }
+        }
+      }
+    },
+    {
+      "xy": [
+        512,
+        512
+      ],
+      "position": {
+        "raw": {
+          "hism_snapshot": {
+            "platform": "mobile",
+            "objects": []
+          }
+        }
+      }
+    },
+    {
+      "xy": [
+        100,
+        100
+      ],
+      "position": {
+        "raw": {
+          "hism_snapshot": {
+            "platform": "mobile",
+            "objects": [
+              [
+                0,
+                "Leaf",
+                0,
+                0,
+                3,
+                1,
+                0
+              ]
+            ]
+          }
+        }
+      }
+    },
+    {
+      "xy": [
+        104,
+        100
+      ],
+      "position": {
+        "raw": {
+          "hism_snapshot": {
+            "platform": "mobile",
+            "objects": [
+              [
+                0,
+                "Leaf",
+                0,
+                0,
+                3,
+                5,
+                0
+              ],
+              [
+                0,
+                "Rocks",
+                0,
+                0,
+                1,
+                7,
+                0
+              ],
+              [
+                0,
+                null,
+                0,
+                0,
+                1,
+                10,
+                0
+              ],
+              [
+                1,
+                "Leaf",
+                0,
+                0,
+                1,
+                6,
+                2
+              ],
+              [
+                2,
+                "Leaf",
+                0,
+                0,
+                2,
+                90,
+                0
+              ]
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
