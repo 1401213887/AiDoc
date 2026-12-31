@@ -1,0 +1,20 @@
+<svg viewBox="0 0 680 292" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="胶囊右侧与地台左侧相切，绿色线段表示可同时接触的高度。Linux 取上沿，手机取下方 26.66 厘米处。">
+<rect x="1" y="1" width="678" height="290" rx="14" fill="#f4f7fa"/>
+<g font-family="Microsoft YaHei, sans-serif" font-size="14" fill="#20364d">
+<rect x="122.4" y="16.2" width="95.2" height="246.4" rx="47.6" fill="#dbeafb" stroke="#487bab" stroke-width="2"/>
+<path d="M170 63.8V215" stroke="#487bab" stroke-width="1.5" stroke-dasharray="5 3"/>
+<circle cx="170" cy="139.4" r="4" fill="#285283"/>
+<path d="M217.6 137.38H657V277.4H217.6Z" fill="#e1e8ed"/><path d="M657 137.38H217.6V277.4" stroke="#72859a" stroke-width="1.8" fill="none"/>
+<path d="M217.6 137.38V215" stroke="#06826f" stroke-width="5"/>
+<path d="M217.6 137.38L273 80H329 M217.6 174.7L273 195H329" fill="none" stroke="#455e76" stroke-width="1.5"/>
+<circle cx="217.6" cy="137.38" r="6.3" fill="#2056a2" stroke="white" stroke-width="2"/><circle cx="217.6" cy="174.7" r="6.3" fill="#c45721" stroke="white" stroke-width="2"/>
+<text x="23" y="135" font-weight="600">胶囊中心</text><text x="23" y="156">Z = 1401</text><path d="M96 139.4H162" stroke="#487bab" stroke-dasharray="4 3"/>
+<text x="338" y="85" fill="#2056a2" font-size="17" font-weight="600">Linux DS　1402.443</text>
+<text x="338" y="200" fill="#aa4416" font-size="17" font-weight="600">MI 8　1375.786</text>
+<path d="M294 137.38H307M300.5 137.38V174.7M294 174.7H307" stroke="#455e76" stroke-width="1.6"/>
+<text x="316" y="162" font-size="16" font-weight="600">相差 26.66 cm</text>
+<path d="M217.6 215L262 244H286" stroke="#06826f" stroke-width="1.5" fill="none"/>
+<text x="295" y="249" fill="#046952" font-weight="600">接触线下端　1347.000</text>
+<text x="627" y="258" text-anchor="end" fill="#4b6172">地台</text>
+<text x="639" y="32" text-anchor="end" fill="#51667e">侧面剖视　单位 cm</text>
+</g></svg>

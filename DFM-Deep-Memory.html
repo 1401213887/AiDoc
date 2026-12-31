@@ -1,0 +1,1460 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>纹理、网格与大世界怎样分配和回收内存 · DFM</title>
+<style>
+:root{color-scheme:light;--ink:#162b40;--sub:#536675;--teal:#01665a;--line:#d5e1e1;--bg:#f2f6f5}
+*{box-sizing:border-box}
+html{scroll-padding-top:22px}
+body{margin:0;color:var(--ink);background:var(--bg);font:16px/1.94 "Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif;overflow-wrap:anywhere}
+a{color:#006462;text-underline-offset:4px;text-decoration-thickness:1px}
+a:hover{color:#143fa0}
+a:focus-visible,.scroller:focus-visible{outline:3px solid #db9825;outline-offset:2px}
+.top{background:#102e40;color:#fff}
+.top>div{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin:auto;max-width:1410px;padding:17px 34px;font-size:14px}
+.top span{color:#c2dfdb;letter-spacing:.04em}
+.top a{color:#e5f5f2}
+.layout{max-width:1410px;margin:0 auto;display:grid;grid-template-columns:minmax(225px,275px) minmax(0,1fr);gap:28px;padding:30px}
+nav{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto;padding:10px 14px 24px 0;align-self:start;scrollbar-width:thin}
+nav b{display:block;font-size:13px;letter-spacing:.1em;margin:0 10px 14px;color:var(--sub)}
+nav a{display:block;font-size:14px;padding:7px 10px;line-height:1.55;font-weight:600;border-radius:6px;text-decoration:none;color:#213f52}
+nav a.minor{font-size:13px;font-weight:400;padding:4px 10px 5px 23px;color:var(--sub)}
+nav a:hover,nav a.current{background:#daebe7;color:#00594d}
+article{background:white;min-width:0;border:1px solid var(--line);padding:clamp(20px,3.8vw,56px);border-radius:12px;box-shadow:0 2px 6px #0a25340a}
+h1,h2,h3{font-weight:680;line-height:1.48;text-wrap:pretty}
+h1{font-size:clamp(26px,2.5vw,36px);letter-spacing:.015em;margin:0 0 26px}
+h2{font-size:clamp(22px,2vw,28px);margin:56px 0 15px;border-top:2px solid var(--line);padding-top:28px}
+h3{font-size:20px;margin:36px 0 13px;color:#005e54}
+h2:target,h3:target{background:#fff2cc}
+p,ol,ul{margin:13px 0 18px}
+ol,ul{padding-left:1.45em}
+li{margin:10px 0}
+li::marker{color:var(--teal);font-weight:600}
+h1+p{padding:14px 21px;border-left:4px solid var(--teal);background:#ebf6f2;font-size:17px}
+code{font: .9em/1.6 Consolas,"Microsoft YaHei",monospace;color:#244b69;background:#eef3f7;padding:2px 4px;border-radius:4px}
+pre,.scroller{overflow-x:auto;margin:20px 0 22px;max-width:100%;border-radius:8px;border:1px solid var(--line)}
+pre{background:#102e40;padding:15px 18px}
+pre code{background:transparent;color:#e3f8f6;line-height:1.9;padding:0}
+table{width:100%;border-collapse:collapse;font-size:14.5px;line-height:1.74}
+th,td{text-align:left;vertical-align:top;border-bottom:1px solid var(--line);padding:10px 13px;min-width:6.2em;overflow-wrap:anywhere}
+th{background:#e8f1f1;color:#163b45;font-weight:650;min-width:5.5em}
+td:first-child{color:#193f56;font-weight:600}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#f8faf9}
+tbody tr:hover{background:#edf8f3}
+table.wide{min-width:760px}
+td.prose{min-width:17em}
+#top a{font-weight:500}
+.quick{margin:16px 2px;padding:14px 0 0;border-top:1px solid var(--line)}
+.quick a{color:var(--teal)}
+.swipe{display:none}
+.flow{border:1px solid var(--line);padding:16px;border-radius:10px;margin:22px 0 12px;background:#f9fbfc}
+.flow h4{margin:0 0 10px;font-size:14px;color:var(--sub)}
+.track{display:grid;grid-template-columns:1fr auto 1.3fr auto 1.25fr;gap:9px;align-items:center;margin:7px 0;font-size:14px;line-height:1.7}
+.track span{padding:9px 12px;border-radius:6px;border:1px solid var(--line);background:white;align-self:stretch;display:flex;align-items:center}
+.track i{font-style:normal;color:var(--teal)}
+.track span:last-child{background:#e8f6f0;color:#065445;border-color:#bddbcf}
+.track.amber span:last-child{background:#fff3df;color:#724210;border-color:#eed6aa}
+.flow+p{font-size:14px;color:var(--sub)}
+.flow+p em{font-style:normal}
+footer{margin-top:38px;border-top:1px solid var(--line);padding-top:20px;font-size:13px;color:var(--sub)}
+@media(max-width:960px){
+.layout{display:block;padding:14px}
+nav{position:static;max-height:none;padding:5px 0 14px}
+nav b{display:none}
+nav a{display:inline-block;font-size:13px;padding:5px 9px}
+nav a.minor{display:none}
+.quick{border-top:0;margin:3px 0;padding:0}
+.top>div{padding:12px 20px}
+}
+@media(max-width:580px){
+.layout{padding:9px}
+article{padding:18px 15px;font-size:15px}
+h1+p{padding:12px 14px;font-size:15px}
+h2{margin-top:38px;padding-top:18px}
+h3{font-size:18px}
+nav a:not(.jump){display:none}
+.quick{display:flex;flex-wrap:wrap}
+.quick a:last-child{display:none}
+.stack,.stack tbody,.stack tr{display:block}
+.stack thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.stack td,.stack td.prose{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.8fr);gap:12px;min-width:0;text-align:left!important;border:none;padding:6px 12px}
+.stack td::before{content:attr(data-label);color:var(--sub);font-size:13px;font-weight:500;line-height:1.6}
+.stack tr{padding:8px 0;border-bottom:1px solid var(--line)}
+.stack tr:last-child{border:0}
+.swipe{display:block;font-size:13px;color:var(--sub);margin:14px 0 -12px}
+.flow{padding:10px}
+.track{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0;border-bottom:1px dashed #d0dddd;padding-bottom:10px}
+.track span{padding:5px 8px;display:inline}
+.track:last-child{border:0;margin-bottom:0;padding-bottom:0}
+.track i{align-self:center}
+}
+@media print{
+body{font-size:10pt;background:white;color:#000}
+nav,.top{display:none}.layout,article{display:block;padding:0;border:0;box-shadow:none}
+h2,h3{break-after:avoid}tr,.track{break-inside:avoid}
+.scroller,pre{overflow:visible}pre code{white-space:pre-wrap;color:#000}
+table,table.wide{min-width:0;font-size:8pt;table-layout:auto}th,td,td.prose{padding:4px;min-width:0}
+}
+
+#mesh-example{border:1px solid #b7d4ce;border-radius:10px;background:#f7fbfa;padding:22px;margin:22px 0 28px;line-height:1.65;scroll-margin-top:16px}
+#mesh-example h4{font-size:20px;line-height:1.5;margin:0 0 6px;color:#124738}
+#mesh-example p{margin:4px 0 14px;font-size:14px;color:#465b68}
+#mesh-example .choices{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 20px}
+#mesh-example button{border:1px solid #a0bfb9;border-radius:5px;padding:6px 11px;background:white;font:inherit;font-size:13.5px;cursor:pointer;color:#10574d}
+#mesh-example button:hover{border-color:#006658;background:#ecf6f2}
+#mesh-example button[aria-pressed=true]{background:#075f55;color:white;border-color:#075f55}
+#mesh-example :focus-visible{outline:3px solid #c77510;outline-offset:3px}
+#mesh-example .ctl,#mesh-example .readouts{display:grid;grid-template-columns:1fr 1fr;gap:14px 24px}
+#mesh-example .ctl label{font-size:14px;color:#314655;min-width:0;display:grid;grid-template-columns:1fr auto;column-gap:4px;align-items:baseline}
+#mesh-example input[type=range]{width:100%;margin:3px 0 0;grid-column:1/-1;height:25px;cursor:pointer;accent-color:#066b5a}
+#mesh-example input[type=checkbox]{accent-color:#006659;width:17px;height:17px;margin:0 6px 0 0}
+#mesh-example .toggle{display:flex;align-items:center;cursor:pointer;margin:11px 0 17px;font-size:14px}
+#mesh-example output{font-weight:650;color:#0b554b;font-variant-numeric:tabular-nums}
+#mesh-example .readouts{gap:12px}
+#mesh-example .reading{background:white;border:1px solid #d6e3e1;border-top:3px solid #81969f;border-radius:6px;padding:12px 15px;min-width:0}
+#mesh-example .reading[data-pass=true]{border-top-color:#a26008;background:#fff7e8}
+#mesh-example .reading small{display:block;font-size:13px;color:#465769}
+#mesh-example .reading strong{display:block;font-size:clamp(18px,1.5vw,22px);margin:4px 0;font-variant-numeric:tabular-nums}
+#mesh-example .reading span{font-size:14px;display:block;color:#405667}
+#mesh-example .reading[data-pass=true] span{color:#834206}
+#mesh-example p:last-child{margin:13px 0 0;font-size:13px}
+@media(max-width:700px){
+#mesh-example{padding:15px}
+#mesh-example .ctl,#mesh-example .readouts{grid-template-columns:1fr;gap:9px}
+#mesh-example button{padding:8px 9px}
+}
+@media print{#mesh-example{display:none}}
+</style></head>
+<body><header class="top" id="top"><div><strong>DFM　/　移动端内存预算</strong>
+<span>Android ARM64　·　1.201.37119.49</span>
+<a href="DFM-Deep-Memory.md">Markdown 原文</a></div></header>
+<div class="layout"><nav aria-label="章节目录"><b>章节目录</b>
+<div class="quick"><a class="jump" href="#mesh-example">网格超额试算</a><a class="jump" href="#s6-8">BHD 模式</a><a class="jump" href="#s6-9">PSO 与 GC</a>
+<a class="jump" href="#s7-7">UI 保护</a><a class="jump" href="#s9">复算与审计</a><a class="jump" href="#top">回到开头 ↑</a></div><a class="major" href="#evidence">证据范围与读法</a><a class="major" href="#s1">1　总内存定行，画质选列，配置仍可能被截住</a><a class="major" href="#s2">2　从 RHI 初始化到四项重写</a><a class="minor" href="#s2-1">2.1　三处换算不能互换</a><a class="minor" href="#s2-2">2.2　四项、预留与旧值</a><a class="major" href="#s3">3　从组下标到资产尺寸和目标</a><a class="minor" href="#s3-1">3.1　相同的池可以产生不同的目标</a><a class="minor" href="#s3-2">3.2　尺寸表和实际对象分开看</a><a class="minor" href="#s3-3">3.3　可见、隐藏、当前、请求、目标</a><a class="major" href="#s4">4　分账、降级、恢复和排队的先后关系</a><a class="minor" href="#s4-1">4.1　先记需求和已有成本，再输出压力</a><a class="minor" href="#s4-2">4.2　淘汰和回补并非严格镜像</a><a class="minor" href="#s4-3">4.3　已有、在途、新请求和取消</a><a class="minor" href="#s4-4">4.4　请求被取消后，什么时候才算空闲</a><a class="minor" href="#s4-5">4.5　冷却有写点，降级可能没成功</a><a class="major" href="#s5">5　四种压力信号和三种恢复</a><a class="minor" href="#s5-1">5.1　可用量、等级与策略</a><a class="minor" href="#s5-2">5.2　网格和世界都能提前 GC，写入足迹有别</a><a class="minor" href="#s5-3">5.3　广播到哪里、能清什么</a><a class="major" href="#s6">6　世界驻留怎样被控制</a><a class="minor" href="#s6-1">6.1　基础档、植被、场景阶段可分别改变工作量</a><a class="minor" href="#s6-2">6.2　提交、完成、回收各有自己的门</a><a class="minor" href="#s6-3">6.3　同一设备会同时改哪些量</a><a class="minor" href="#s6-4">6.4　帧时限、异步计时与并发数</a><a class="minor" href="#s6-5">6.5　VT 物理页、RT 闲置与后台覆盖</a><a class="minor" href="#s6-6">6.6　把世界待清理量、可用量和图形缓存接回 GC</a><a class="minor" href="#s6-7">6.7　阶段是谁传的</a><a class="minor" href="#s6-8">6.8　BHD 到阶段 4，父控制器已经切换了吗</a><a class="minor" href="#s6-9">6.9　PSO 日志、GC 请求和实际释放怎样区分</a><a class="major" href="#s7">7　已有实测和历史帧能检验什么</a><a class="minor" href="#s7-1">7.1　靶场热切与重启</a><a class="minor" href="#s7-2">7.2　实际绑定到的图像</a><a class="minor" href="#s7-3">7.3　热图查询本身可能改变观测对象</a><a class="minor" href="#s7-4">7.4　关闭网格分池后，超额值仍可能大于零</a><a class="minor" href="#s7-5">7.5　看到 Trim 日志能否认定系统要求降池</a><a class="minor" href="#s7-6">7.6　大厅压力释放保留的是关卡名</a><a class="minor" href="#s7-7">7.7　UI 同时有五类判断，门槛不能相互替代</a><a class="minor" href="#s7-8">7.8　清缓存计的是什么，何时才走 GC</a><a class="major" href="#s8">8　GR 当前实现对照和可证伪验证</a><a class="minor" href="#s8-1">8.1　网格分开记账仍可能影响下一轮纹理</a><a class="minor" href="#s8-2">8.2　在途、世界和实际释放</a><a class="minor" href="#s8-3">8.3　可推翻的验证方案</a><a class="major" href="#s9">9　如何复算和查看余项</a></nav>
+<article><h1>纹理、网格与大世界怎样分配和回收内存</h1>
+<p><strong>结论</strong>　可核实的统一发生在两个环节。纹理 mip 和网格 LOD 共用一轮资源需求计算与临时请求额度，长期需求按条件分成最多四项。普通网格的预算超额还有一条通往自定义 GC 的短路。大世界可以通过场景开关接上这条短路，也会在 PreGC 依据独立的低内存等级收缩物理内存。现有实现中，层距离、关卡进退和帧时间各有自己的判定，未发现将关卡、VT 页、渲染目标和上述四项按同一个字节上限扣账的证据。</p>
+<p>最容易误读的量是 <code>StaticMeshPoolUsed</code>。本版对外给出的数来自降级前<strong>需求超过有效预算的正部</strong>。若网格需求 85 MiB，预算 40 MiB，非流送扣减从 5 增到 6 MiB，接口可从 50 变成 51。仅此一项就可能越过自定义 GC 的严格门槛，系统可用量和当前已驻留级数都可以没变。</p>
+<div aria-label="待判问题 决定性连接 能排除的解释" class="scroller" role="region" tabindex="0"><table class="stack">
+<thead>
+<tr>
+<th scope="col">待判问题</th>
+<th scope="col">决定性连接</th>
+<th scope="col">能排除的解释</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="待判问题"><span>纹理与网格是否抢同一笔钱</span></td>
+<td data-label="决定性连接"><span><code>10BB2D04–3430</code> 按类记需求，<code>10BB4D1C–4E74</code> 用同一临时计数</span></td>
+<td data-label="能排除的解释"><span>正网格池不必挤占 T 的需求额度，但一次网格请求仍能挡住下一次纹理流入</span></td>
+</tr>
+<tr>
+<td data-label="待判问题"><span>世界能否改变回收</span></td>
+<td data-label="决定性连接"><span>Tide 场景项、<code>200E3794 → 109F5750 → Engine+3280</code>，PreGC 再分发</span></td>
+<td data-label="能排除的解释"><span>加速尝试 GC、卸掉一层、物理返回字节是三件事</span></td>
+</tr>
+<tr>
+<td data-label="待判问题"><span>低内存是否自动退整档</span></td>
+<td data-label="决定性连接"><span>物理总量、当前可用量、对象增长和普通网格超额有四个入口</span></td>
+<td data-label="能排除的解释"><span>当前可用量跌破 250 不足以推出 PerfGear 内存行重选</span></td>
+</tr>
+<tr>
+<td data-label="待判问题"><span>低画质是否省进程内存</span></td>
+<td data-label="决定性连接"><span>同机位历史窗口 58→61，结束 PSS 增 20.5 MiB</span></td>
+<td data-label="能排除的解释"><span>静态池值、帧内图像和 PSS 不能互相替代</span></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>阅读路线</strong>　查分档与字节换算读第 1–3 节，查超额、排队和 GC 读第 4–5 节，查世界驻留和 BHD 读第 6 节。第 7 节给出历史样本和 UI 反例，第 8 节对照 GR。复验入口见第 9 节。</p>
+<div aria-label="设置、需求与回收的连接" class="flow" role="group"><div class="track"><span>总物理内存和画质</span><i>→</i><span>PerfGear 分档和覆盖</span><i>→</i><span>池设置、纹理组和网格组</span></div><div class="track"><span>镜头和资产尺寸</span><i>→</i><span>mip / LOD 需求与四项额度</span><i>→</i><span>降级、回补及共享临时额度</span></div><div class="track amber"><span>普通网格超额</span><i>→</i><span>场景开关和严格阈值</span><i>→</i><span>满足条件时提前尝试 GC</span></div><div class="track amber"><span>世界分层与距离</span><i>→</i><span>隐藏、卸载和待清关卡</span><i>→</i><span>改变 GC 时机</span></div><div class="track amber"><span>进入 PreGC</span><i>→</i><span>每个订阅者检查自己的条件</span><i>→</i><span>物理收缩、登记清理、Lua</span></div><div class="track amber"><span>当前可用内存</span><i>→</i><span>压力等级与独立预警条件</span><i>→</i><span>影响物理收缩和 Lua / UI</span></div></div>
+<p><em>图 1　设置、需求与回收的连接。T、G、M、S 分别代表普通纹理、合并纹理、普通网格和骨骼网格。图中每条回收路径都有前置条件，PreGC 在 GC 过程中分发，压力等级只影响部分消费者。图中没有把释放请求折算成已归还字节。</em></p>
+<h2 id="evidence">证据范围与读法</h2>
+<ul>
+<li>接续 <a href="file:///D:/GR_DevTest/docs/DFM-P0-Memory.md">DFM-P0-Memory</a>、<a href="file:///F:/dfm-workspace/reports/Mobile-Streaming-20261226.md">流送基线</a> 及 <code>rendering/texture-streaming</code>、<code>rendering/level-streaming</code> 两张原卡。版本锚为 Android ARM64 <code>1.201.37119.49</code>，<code>libUE4.fix.so</code> Build ID <code>8cbb29a1d7283485daf2afc5f257fefb76e96b13</code>，SHA-256 <code>47acb56537a01bbe21b8f957080c3de11e5521c36a9a45e6a0b2d6675841d49e</code>。下文原生地址均为十六进制 ELF VA，连写范围右端省略同前缀。字段偏移是十进制，位号从 0 起。数据按 PT_LOAD 映射。</li>
+<li><strong>实现</strong>取本地原生指令、重定位、注册、SDK 布局和 Lua。<strong>配置</strong>分别列文件初值、包内 INI、外部表。<strong>推演</strong>用假定的有效输入，未借此确认安装包覆盖顺序。<strong>实绘</strong>来自版本未知的历史帧。<strong>实测</strong>只引用既有 LE2110 窗口。GR 为当前工作区源码对照。全程离线。</li>
+<li>配置短名相对 <a href="file:///F:/dfm-re-kit.tar/dfm-re-kit/artifacts/pak/DeltaForce/Config">项目配置</a>，Android 文件在 Android 子目录。<a href="file:///F:/dfm_perfgear_tools/json/AndroidMemoryFeature.json">外表</a>、<a href="file:///F:/dfm-re-kit.tar/dfm-re-kit/resources/andueprober/dfm-1.201.37119.49/SDK/Packages">SDK</a>、<a href="file:///F:/dfm-re-kit.tar/dfm-re-kit/artifacts/lua/DFM">Lua</a> 和 <a href="file:///D:/GR_DevTest/.planning/2026-12-30-dfm-15/Memory">复算目录</a> 可逐项回查。1 MiB = 2²⁰ B，1 GiB = 2³⁰ B。</li>
+</ul>
+<h2 id="s1">1　总内存定行，画质选列，配置仍可能被截住</h2>
+<p><code>10B4C268–C2A8 → 1130A46C/A5A0</code> 平台查询成功后，设备信息 +104 留原字节，+96 放 <code>N=(bytes+2³⁰−1)&gt;&gt;30</code>。<code>9C2728C → 9C167B0 → 11B10304</code> 读 <code>PerfGear.MemType</code>。文件 −1 自动，0/1/2 强制定类，其他值归 3 未知。自动时 N&lt;5 超低，N=5 或 6 且 <code>EnableAndroidLowMemoryType</code> 允许时低，余为正常。开关文件为 1，关闭不会取消超低。恰好 4 GiB 与多一字节分别取超低、低，6 GiB 与多一字节分别取低、正常。<code>MemoryUtil.lua</code> L7–58 Android 逻辑低用 N≤6，超低用 N&lt;4。N=4 是两条路径分开的例子。应代入系统报告值。</p>
+<p><code>ApmUtil.lua</code> L143、289 调 <code>SetDeviceLevel</code> 与 <code>Apply(false,false,false)</code>。<code>11F9CE68–CF70</code> 按行 +8 匹配，+16 数组以 112 字节步长复制到共享对象 +264，只有已有质量上限为 −1 等条件满足才补入 +12 的上限。<code>11F99394–93C0</code> 还查准备标记、仅 FPS、质量字节是否改变。<code>121153A0</code> 把控制台键转小写，选择字节 0…4 及其余值分别读 +16/+32/+48/+64/+80/+96。<code>11F995F4–96C8</code> 内存值覆盖普通映射同名项，未变项和设备覆盖仍可跳过，<code>11F998D0 → 1110C3E0</code> 才尝试设置。对应 PerfGear.hpp L74–75、273–279、821–849、1301、1441–1451、1649。</p>
+<span class="swipe">可横向滑动查看完整表格</span><div aria-label="AndroidMemoryFeature.json 行 T 普通纹理 G 合并纹理 M 普通网格 S 骨骼 质量上限 VT 倍率 / Bias RT 最小值 X，假设预留 5" class="scroller" role="region" tabindex="0"><table class="wide">
+<thead>
+<tr>
+<th scope="col">AndroidMemoryFeature.json 行</th>
+<th scope="col" style="text-align:right">T 普通纹理</th>
+<th scope="col" style="text-align:right">G 合并纹理</th>
+<th scope="col" style="text-align:right">M 普通网格</th>
+<th scope="col" style="text-align:right">S 骨骼</th>
+<th scope="col" style="text-align:right">质量上限</th>
+<th scope="col">VT 倍率 / Bias</th>
+<th scope="col">RT 最小值</th>
+<th scope="col" style="text-align:right">X，假设预留 5</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>正常 L11 起</td>
+<td style="text-align:right">220</td>
+<td style="text-align:right">50</td>
+<td style="text-align:right">150</td>
+<td style="text-align:right">40</td>
+<td style="text-align:right">−1</td>
+<td>1 / 0</td>
+<td>80 或 120</td>
+<td style="text-align:right">405</td>
+</tr>
+<tr>
+<td>低 L198 起</td>
+<td style="text-align:right">120</td>
+<td style="text-align:right">缺项</td>
+<td style="text-align:right">80</td>
+<td style="text-align:right">30</td>
+<td style="text-align:right">−1</td>
+<td>0.8 / 0</td>
+<td>80 或 120</td>
+<td style="text-align:right">225</td>
+</tr>
+<tr>
+<td>超低 L439 起</td>
+<td style="text-align:right">45</td>
+<td style="text-align:right">缺项</td>
+<td style="text-align:right">40</td>
+<td style="text-align:right">18</td>
+<td style="text-align:right">1</td>
+<td>0.2 / 1</td>
+<td>60</td>
+<td style="text-align:right">98</td>
+</tr>
+</tbody>
+</table></div>
+<p>四项已有池值在各自行内六列相同，单位 MiB。缺项只表示本行没有写它，尤其从正常切走时应查 G 的保留或覆盖。超低上限 1 是 Low。VT 与 RT 两列仅列独立输入。未把它们加到 X。</p>
+<div aria-label="另一个输入层 可复核值与影响" class="scroller" role="region" tabindex="0"><table class="stack">
+<thead>
+<tr>
+<th scope="col">另一个输入层</th>
+<th scope="col">可复核值与影响</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="另一个输入层"><span>引擎 BaseEngine.ini L1067–1079、2640</span></td>
+<td class="prose" data-label="可复核值与影响"><span>TextureStreaming 节 PoolSize=160，MemoryMargin=5，MinTextureResidentMipCount=7。ConsoleVariables 节普通池 1000。<code>129EFA60–FAF0/FB90</code> 预留进管理器 +1144 并左移 20，160 的读出目的为栈 +32，不能直接赋给 T。</span></td>
+</tr>
+<tr>
+<td class="prose" data-label="另一个输入层"><span>DefaultEngine.ini L566、1121–1127，AndroidEngine.ini L53–54、139–145</span></td>
+<td class="prose" data-label="可复核值与影响"><span>前者开纹理和网格，T/M=1000/300，RuntimeSkeletalMeshNeverStream=1。项目 Android 输入 300/100、比例 0、MinTotalBudgetMB=1，经 <code>10DB3B3C–3B7C</code> 夹 16…8192 得 16，触及可见资源前的两种轮数均 0。</span></td>
+</tr>
+<tr>
+<td data-label="另一个输入层"><span>DefaultScalability.ini L336–390</span></td>
+<td class="prose" data-label="可复核值与影响"><span>五档池值行已注释。MipBias=16,1,0,0,0，LimitPoolSizeToVRAM=1,1,1,0,0。</span></td>
+</tr>
+<tr>
+<td data-label="另一个输入层"><span>AndroidDFMPerfGearSettings.json L2200–2310、4508、4588</span></td>
+<td class="prose" data-label="可复核值与影响"><span>FramesForFullUpdate 六列均 5，Lobby/SafeHouse/LobbyDisplay 自定义 1，四种局内项 15。另有 AndroidEngine L344–345 的 RenderAssetTickRate=30 与 OverlapAssetAndLevelTicks=2，不能把冷却数字直接换秒。</span></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s2">2　从 RHI 初始化到四项重写</h2>
+<h3 id="s2-1">2.1　三处换算不能互换</h3>
+<ol>
+<li>Vulkan 构造 <code>134184BC/C4</code> 装表 <code>1E8E3748</code>，<code>13418520–5558</code> 清池并读比例到 <code>201447B4</code>。<code>12161D94–1E18</code> 比例小于 1 且 T 正才将 T 左移 20 写 <code>201447B8</code>。正比例分支 <code>12161EAC–1F2C</code> 合计标志位 0 置位的堆，比例与总量经单精度计算，截成整 MiB 再还原字节。GLES 装表 <code>1EF248E8</code>，<code>1B73665C/67C8/67D8</code> 清同一对全局量，<code>1B739AB0、1B738690–86A8</code> 找普通池并有符号左移 20。该写点没有 Vulkan 同款的正值检查。</li>
+<li><code>10DB2FE4–3138</code> 非固定池时，T≠−1 的路径按左移 20 更新全局槽，含 0。−1 查 RHI，比例和总量均正时按总字节乘比例整数除 100，否则可留旧值。合计 3073 MiB、10% 的合成例，Vulkan 启动得 307 MiB，动态整字节结果 322227404 B，多 314572 B。项目 Android 比例输入为 0，这个反例只检验两处运算。</li>
+<li>统计虚槽 +720 分别到 <code>1957A1D8/1B773B94</code>。输出 +24 是 Vulkan 合计或 −1、GLES −1，+40/+48 从 <code>20144888</code> 的 KiB 转字节，+56 返全局池。<code>10A96640–66E0</code> 先置输出 +32 字节为 1，再把 +24/+32/+40/+56 传到任务 +232/+240/+248/+256。池非正、传入位 0 置位或管理器 +534 FullyLoadUsedTextures 可走极大额度和零预留旁路。普通路径 OverrideVRAMMargin&lt;0 用 +1144，否则以覆盖值左移 20 写任务 +288。<code>10BB3244–3268</code> 任务再取池。</li>
+</ol>
+<h3 id="s2-2">2.2　四项、预留与旧值</h3>
+<p><code>10A97BC8 → 10DB39B4</code> 从管理器 +440 更新设置。+516/+520/+524/+528 对应 T/G/M/S，注册均 −1。T 非正时 <code>10DB4070</code> 先把 M/S 写成 −1。+532 为 LimitPoolSizeToVRAM，+536 为 UsePerTextureBias，按 <code>10DB3CE8</code> 与 <code>10DB3CB8</code> 的实际目的偏移配对。+444/+448 是 MaxTempMemoryAllowed 和取大后的临时上限，注册输入 50/0。下文均先转字节。</p>
+<p><code>10BB32C0–3320</code> 普通路径，T 正则转字节，否则用 RHI 返回池，G/M/S 各自负值归零。R 为任务预留。令 <code>X=T+M+S−R</code>。表中 405/225/98 是比较用的 X。G 不进分母，R 也没有平均从四个分项扣走。</p>
+<ul>
+<li>比例分支 <code>10BB3AF8–3BC8、3E8C–3EC8</code> 要另查总量。总量 P 正、+240 真时，候选按 <code>max(floor(P×百分比/100),P−ClampMiB×2²⁰)+当前尺寸和−(R+任务[248]+其他统计项×1024)</code>。其他统计项为有符号读数 20137088−2013708C（后读）+2013708C（先读）+201448A0，两读一致时中间两项抵消。1074A97C–A9A8 与 1B773898–38C0、3A90–3AB4 按低三位是否为零在 20144888 和 201448A0 两个 KiB 计数间选取并增减。保留 <code>3B28–3B54</code> 的寄存器差与和，未给其杜撰资源名。+240 假走 RHI 池减预留。候选低于 X 且限制开启，或高于 X 且允许扩大，才按 <code>max(候选,最低预算)</code> 和原 T+M+S 的比例单精度缩放三项、分别取整。G 单列。勿对每个池分别保底 16。</li>
+<li><code>10BB332C–3370、3498–3500、3ECC–3EE0</code> 无比例重算时令 <code>d=X−旧(T+G+M+S)</code>。负值直接写，非负时满足任一条件才重写，即 d 严格大于较大临时限额加 R，T 或 G 的增量严格大于 R/2，M 或 S 的增量严格大于 R/4。分项阈值走 float。同一正常输入重复计算 d=−55，仍能重写。旧 (45,0,40,18)，新 (47.5,0,41.25,19.25)，R=5 时 d=0、增量恰等门限，保留旧项。这里用能精确换算为整字节的分数 MiB 演示内部比较。</li>
+<li>场景临时调整另走 <code>15E3EAD8–EBEC</code>。<code>Game.SeamlessEnterIncreasePoolsize</code> 文件初值 0，已查 INI、JSON 和 Lua 无明确正值。正 p 才保存 +1224 并请求 <code>trunc(T×(1+min(p,1)))</code>，目标至少 1。<code>15E1BD94</code> 传真，成功、重置、失败 <code>15E4AC10/15E4B970/15E4C338</code> 传假读保存值。T=45、p=.5 可请求 67 后回 45，若 p 中途归零恢复也能被跳过。重复进入还会改写保存槽。</li>
+</ul>
+<h2 id="s3">3　从组下标到资产尺寸和目标</h2>
+<h3 id="s3-1">3.1　相同的池可以产生不同的目标</h3>
+<span class="swipe">可横向滑动查看完整表格</span><div aria-label="外表行，六列从左到右 TextureGroupQuality MeshGroupQuality MeshGroupMaxQualityInDevice OpenWorld.FoliageQuality" class="scroller" role="region" tabindex="0"><table class="wide">
+<thead>
+<tr>
+<th scope="col">外表行，六列从左到右</th>
+<th scope="col">TextureGroupQuality</th>
+<th scope="col">MeshGroupQuality</th>
+<th scope="col">MeshGroupMaxQualityInDevice</th>
+<th scope="col">OpenWorld.FoliageQuality</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>正常</td>
+<td>4 3 2 1 0 0</td>
+<td>4 3 2 1 0 0</td>
+<td>缺项</td>
+<td>4 3 2 1 0 0</td>
+</tr>
+<tr>
+<td>低</td>
+<td>4 3 2 1 0 0</td>
+<td>4 3 2 2 2 2</td>
+<td>2</td>
+<td>4 3 2 1 0 0</td>
+</tr>
+<tr>
+<td>超低</td>
+<td>6 6 6 6 6 6</td>
+<td>6 6 6 6 6 6</td>
+<td>6</td>
+<td>4 4 4 4 4 4</td>
+</tr>
+</tbody>
+</table></div>
+<p>见外表 L97–123、275–310、525–560。<code>DefaultGame.ini</code> L1347–1382 有 34 条 MeshGroupSettings，L1597–1617 有 18 条普通 TextureGroupSettings。<code>Engine.hpp</code> L16927、21386、29031、41567/41571、63889/63892 对应网格组步长 128、纹理组步长 48、纹理 LODGroup +99、静网格 MinLOD/组 +104/+120、骨骼 +312/+320。<code>10DB42E4–43D4</code> 在纹理组数组按组号取首个匹配写记录 +288，虚槽 +712 的低位进 +200 位 10。<code>10DB4498–44EC、4524–4594</code> 网格按名称匹配写 +272。</p>
+<ul>
+<li>常规移动路径 <code>10DB49D0–4B38</code> 检查有组、索引非负且低于长度才读取数组 +8，对网格还存在组 +120 标志改取末项的分支。设 a 是总级数扣前序偏移后的余量，b 是基础 MinLOD 加本次组项。<code>4A28–4A3C</code> <strong>仅当 0&lt;b&lt;a 才减 b</strong>。a=3，b=2、3、4 的局部结果是 1、3、3，后续上下界仍有效。读不到组项时基础值仍在。</li>
+<li>低内存最后一列，纹理索引 0 而 Rocks、Trees_Small 取网格下标 2，二者组项都是 1。Trees_Small 下标 6 取 2，Rocks 取 1。Weapon_UI 在 4、5、6 取 2、1、2，非单调。空名组长 5，Road 长 9。World 与 Stone 的尾两项分别 1/1、1/2。Project03 在 L1601、1612 同名，前空后有。若合并后顺序原样保留，先命中空项，不会因数组短再找下一行。L1617 的 TextureArrayGroupSettings 单独计。最终组数组仍需实例回读。</li>
+<li><code>10DB4FAC–5350</code> 虚槽 608/624/616 分别填记录 +24/+28/+32，+36 放基础 MinLOD，纹理为 0。+124=总级数−虚槽 632 返回值。上界 +120 还受全局值、总数、下限、+124 约束，+197=2 且当前级数≥+124 时存在旁路，最终纹理最多 15、网格最多 8。+116 的基值为 +28，组允许流送级数 k 正时取 <code>clamp(总数−k,+28,+120)</code>。初建 <code>10DB441C–4440</code> 将 +152/+156/+168/+176 设为 +116。</li>
+</ul>
+<h3 id="s3-2">3.2　尺寸表和实际对象分开看</h3>
+<p>记录步长 296。对于合法级数 n，<code>B(n)=i32[记录+44+4×(n−1)]</code>。纹理填 15 项、网格填 8 项，每次用 <code>min(i+1,总级数)</code> 查询虚槽 +640。表的单项是保留该级数时的<strong>累计尺寸</strong>。</p>
+<div aria-label="类别 生产证据 重要限制" class="scroller" role="region" tabindex="0"><table class="stack">
+<thead>
+<tr>
+<th scope="col">类别</th>
+<th scope="col">生产证据</th>
+<th scope="col">重要限制</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="类别"><span>纹理</span></td>
+<td class="prose" data-label="生产证据"><span><code>10DB54C8 → 10DB54CC</code> 及 TextureMemorySize 路径含缓存与 Vulkan 查询</span></td>
+<td data-label="重要限制"><span>估算需考虑格式、后端和 UI 特例，不能用宽高乘四替代</span></td>
+</tr>
+<tr>
+<td data-label="类别"><span>静网格</span></td>
+<td class="prose" data-label="生产证据"><span>槽地址 <code>1EBE46E0 → 1B14C454–C494</code>，从 +80 指向的表尾倒取 n 个条目，累加各 +548</span></td>
+<td data-label="重要限制"><span>假设表顺序为 9、4、1 MiB，B(1/2/3) 为 1、5、14，减一级只省相邻差</span></td>
+</tr>
+<tr>
+<td data-label="类别"><span>运行时骨骼</span></td>
+<td class="prose" data-label="生产证据"><span>表基 <code>1EBE4018</code> 的槽 <code>1EBE4298 → 1B07D828–D86C</code>，从对象 +88 经指针取数组、+224 取总数，按尾 n 个条目 +920 累加</span></td>
+<td class="prose" data-label="重要限制"><span>同表 +672→<code>1B07D8A4</code> 还会按更新对象 +888 及其状态选择已请求级数或退回资产 +60。具备尺寸方法不等于进入流送</span></td>
+</tr>
+</tbody>
+</table></div>
+<p><code>135C7ACC–7B48、10DA6C58–6C8C</code> 读取最少驻留 7、至少 1，再与数据下限及实际总数比较。<code>10ED49A0–49C8</code> 合并纹理对象 +384 位 0 真时首级为 <code>max(总数−参数,0)</code>，11 级从 4 开始，1 级仍从 0 开始。<code>10DADC7C/10DADF1C–DFA0、10DAE2F4</code> 对 UI 组 16 有独立处理。AndroidEngine L189 的 <code>r.EnableMobileClampUITextureMipsInMempry</code> 为 1，AndroidScalability L1686、1700、1729 在 @3 重复写 Bias=1。有效且至少两级时 <code>FirstMip'=min(FirstMip+Bias,NumMips−1)</code>。DefaultDeviceProfiles L1–19 公共 UI 组 MipsToCook=2、ScaleRatio=.5。两级从 0 到 1 的例子足以说明“所有纹理至少七级”不能成立。</p>
+<p><strong>旁路也会清理数据。</strong> <code>1B007DA8 → 1F5B334C</code> 和 DefaultEngine L1121–1127 的 RuntimeSkeletalMeshNeverStream=1，<code>1122425C–42E8</code> 在运行时骨骼构造链把低位写资产 +62 位 1。对照 Engine.hpp L64033–64049，范围限此类。静网格 <code>11042360–2458</code> 按基础与组偏移计算，NeverStream 或剩余级数不足 2 时清 +62 位 3，否则还查首项 +428 位 7。<code>1104247C–2494、26F8–278C、2AB4</code> 在 AndroidEngine L190 的 <code>r.UnloadUnuseStaticMeshLodMemory=1</code>、NeverStream、条目正时用<strong>原始</strong> MinLOD 夹到 0…n−1，处理更早且 +124 非零的条目，调用 <code>11E57388/11545BB8</code>，后者清含 +112…127 在内的字段，并可把 +200 起始级向上推。<code>10C79670–96F4、7AB00、79FA4–9FF4</code> 另按 MeshGroupMaxQualityInDevice 加基础值，与 +199 所限余量比较再用同一对清理函数。不能把两处都归为流送预算降级，也未从字段清零推断 GPU 已返还相同字节。</p>
+<h3 id="s3-3">3.3　可见、隐藏、当前、请求、目标</h3>
+<p>以下 V/H 为两路需求的说明性记号。依据 <code>10DB4880–4B38</code>、<code>Engine.hpp</code> L28991–29006，+108 是资产 +60 的已驻 C，+112 是虚槽 +672 的已请求 Q，+128 来自 +744，+728、+752 分别映射位 5、3。</p>
+<ol>
+<li><code>10BB24EC–2608</code> 普通纹理给定屏幕输入 x，按单精度 <code>ceil(logf(max(1,x))×1.442695…+1)</code> 夹到 +116…+120，写资产 +61 后再考虑 +184 保底。<code>FE4C6D4 → 1BAACE80 → 1EFEA748</code> 重定位为 logf。V 在 +152，H 在 +156，隐藏路径另用 +492 HiddenPrimitiveScale，默认 .5，掩码 0x282 有例外。临界点宜按原浮点顺序算。</li>
+<li><code>10BB27E0–28A4</code> 网格常规值按输入除以 s12，在合法范围从低向高取首个 <code>f32[+72+4i]≥比值</code>，找不到取上界。+164 存归一化比较量，<code>10DB5270</code> 静网格阈值还有半尺度换算。不能把纹理对数公式套给 LOD。</li>
+<li><code>10BB2D60–2D94</code> 先取 <code>D=max(V,H)</code> 入 +168。位 10 与保守开关成立时 <code>10BB2F44–300C</code> 可改回 C。按文件参数，流出 C≤7 或差≤3 保持，流入 D≤7 且差≤3 保持，D&gt;7 且差≤1 又低于上界时保持。8→5 留 8，8→4 得 4，11→12 且上界 12 可到 12。随后预算、分段还会改目标。</li>
+</ol>
+<h2 id="s4">4　分账、降级、恢复和排队的先后关系</h2>
+<h3 id="s4-1">4.1　先记需求和已有成本，再输出压力</h3>
+<p><code>10BB2EBC–3040、3398–3430、3BCC–3BFC</code> 取 B(D) 计需求，类型 +196=0 默认 T，其中位 10 且 G 正分给 G。类型 1 归 M，其余非零归另一网格项。M 非正时两类网格需求均并入 T，即使 S 正也如此。M 正而 S 非正则合到 M。需求 (T,G,M,S)=(4,3,2,1) 对应的三种配置 (45,0,0,18)、(45,1,40,0)、(45,1,40,18) 分别产生 (10,0,0,0)、(4,3,3,0)、(4,3,2,1)。</p>
+<p><code>r.MeshStreaming.CheckNonStreaming</code> 文件 1。<code>1B170C20/0CC4、1B170D68/0E1C</code> 用虚槽 +368 的五项和及 StreamingIndex −2/−1 维护非流送统计。任务 +312/+320 临时减管理器 +1192/+1200，<code>10BB4A80–4A94</code> 加回。+1200 的写是 64 位，读用 ldrsw 取有符号低 32 位，复算保留这个边界。若 M=40、扣 42，有效量可为 −2 MiB。</p>
+<p><code>10BB33D4–3430</code> 在降级前把 <code>f32(max(需求−有效额度,0)/2²⁰)</code> 写到 <code>200E3790/94/98</code>，分别 T/M/S，此组三个输出没有 G。<code>10CEF35C–F45C</code> 以 TexturePoolUsed、StaticMeshPoolUsed、SkeletalMeshPoolUsed 名称报告正值。GameCore.hpp L3083–3087 的 <code>GPPerfManager.GetStreamingPoolUsed</code> 经 <code>88161E0 → 87B0E44</code> 对 0/1/2 也返这三路。需求未超时输出 0，仍可有大量驻留。</p>
+<h3 id="s4-2">4.2　淘汰和回补并非严格镜像</h3>
+<ul>
+<li><strong>资格和顺序</strong>　<code>10BB4108–4154</code> 过滤纹理组 29 HierarchicalLOD、记录位 1、掩码 0x90 同时满足、资产 +62 起半字位 8 强留等情况，并要求 D&gt;max(+116,+184)。<code>10BB0DD0、10BB10C4–1114</code> 小列表至多 8 项的比较按 (+160,+164,索引) 降序，减载从尾、回补从头。<code>10BB2DB0–2EA8、2FD4</code> 的 +160 高位从 30 到 26 依次考虑网格优先开关 +561、掩码 0x82 或非巨大且位 9、V&gt;H 或 V=H&gt;下限或年龄在 [0,.5)、非巨大、尺寸≤204800 B。巨大门限文件 8 MiB 且排除组 17/22。再加 +199 左移 8，位 28 未置时加 <code>clamp(255−trunc(age),1,255)</code>。不同保护条件会使尺寸更大的资产先留。</li>
+<li><strong>先偏移再逐级</strong>　<code>10BB4230–434C</code> 查 +536、视图增益与偏移。<code>10DB3BA0–3C24/4044</code> 三类 Bias 去负取整，UseAllMips 可清。<code>10BB0B88 → FE63430/3C → 1B17242C/22C8</code> 可按 <code>min(上界−下限−1,请求)</code> 缩 +120、累 +180，D 超新上界时钳 D/V/H。不足时还可在下限之上只减 D 一级。<code>10BB09BC/0794</code> 按 BudgetScaleWhenDropMip（夹 0…1）与预算比较，每次减一级扣相邻累计尺寸差。早期轮号小于 +472/+476 才有跳过位 28 的检查，Android 输入 0。<code>10BB0B30–0B64</code> 低于原预算继续降还看 +163 掩码 52（0x34） 及 +128≥+468。MipBias=16 无法推出每张都少 16 级。</li>
+<li><strong>偏移复位</strong>　<code>10BB3270–32B4、3478</code> 用任务 +328 旧标记减四路需求和。差为负或严格大于临时基额加 R 才更新标记，后一条件置 w25，非负 d 触发预算改写也置 w25。<code>3434–3474、3778、3EE4–4004</code> 未中止且 UsePerTextureBias 开、+180 正时，有标志直接清，否则要求 <code>max(V,记录[148]+H)&lt;记录[120]</code>，相等仍留。清偏移只解除一重限制。</li>
+<li><strong>回补</strong>　<code>10BB3F48–4050、4464–4554、4B28–4B70</code> 的列表重建中，非网格在 G 正时一律先看 G 余量，否则看 T，进 +448。该循环未见向 +432 入列，后续仍有该列处理。网格分池时先看 M，再按类型及 S 分列。T 余 8 而 G 余 0，或 S 余 8 而 M 余 0，想补 2 都可先被挡下。<code>461C–46D4、4B74</code> 还受 min(C,+120) 限制，UnloadUnuseLOD=1 另看是否低于 V，越界且原值已达下限时回退。</li>
+<li><strong>冷却</strong>　<code>10DAF1D4–F204、1B171618–1648</code> 流出时保存 +256 截止计数、+260 目标。AndroidEngine L31–32 纹理 30、网格 100。<code>10BB260C–2640</code> 无符号当前计数小于截止且保存值非负，V/H 均受压，等号放开。<code>1F5A8204</code> 在 <code>1049F49C/1A3797C8</code> 有加一、<code>1A8249F8</code> 有减一，不能保证每帧恰好前进一步。无符号回绕也可能提前放开。</li>
+</ul>
+<h3 id="s4-3">4.3　已有、在途、新请求和取消</h3>
+<p><code>10BB2EBC–3040</code> 以 B(C) 计当前尺寸和。位 5 真且 Q≠C 再以 <strong>B(Q) 全量</strong>计临时在途 U，经 <code>3244 → 4D1C</code> 进入本轮准入。当前尺寸、超额、在途和最终新请求属于四种口径。</p>
+<ol>
+<li><code>10BB4C1C–4C60、53E0</code> 若 C&lt;V&lt;D，D≥+540（MinMipForSplitRequest 注册 10）且位 1 清，+176 的阶段目标 F 取 V，否则取 D。C=4、V=6，D=9/10 时分别请求 9/6。位 2 真、对象在且 F≠Q 才计候选。</li>
+<li><code>10BB4C60–4CCC、522C–5260</code> 请求小列表按 (+172,索引) 降序。位 30 看 C&lt;V，29 看 0x82，28 看 F−C 严格大于位 9 所选的 1 或 2，低部用 +198 左移 8，C≥V 时再带年龄。不能用 +160 替代。</li>
+<li><code>10BB537C–53D4</code> 在途候选 Q≠C 时，超出闭区间 <code>[min(C,F),max(C,F+1)]</code> 才进入 +192/+200 取消队列。C=5、F=7 时 Q=8 保留、9 取消。反向 C=9、F=5 时 Q=6 保留、10 取消。</li>
+<li><code>10BB4D60–4E74、53D8</code> 令 A 为临时基额，Htemp 为两限额较大者。流入 U≥Htemp 拒绝，U+B(F)&gt;A 仅整个队列首项可例外。首个流出另有例外，以后还查 Htemp、A 和 +284 的 MaxUnloadTexturesPerTick（默认 9999，至少 1）。A=Htemp=50，U=0，先入 60 再出 7 可接两项计 67，换序只接出 7。U 已为 50 仍可能接受首出 5。这里是估计准入，不能当作 50 MiB 硬峰值。</li>
+<li><code>10DAE970/EB60/EBB0</code> 先取消虚槽 +680，再按 +176 到 <code>10DAF060</code>。+688 早退、+664 刷新、+124 截断，升降走 +720/+704，+728 更新位 5，回填 C/Q。<code>10BB14A0–14C0</code> 清计数，<code>10DAF0F4/1AC</code> 分别 gt/ge，按 AndroidEngine L29–30 的 30/100 从零计，局部可过 31/100。准入计数在虚调前递增，返回值不影响这次递增，详见第 4.5 节。该条件与 30/100 冷却独立。</li>
+<li><code>10BB4E78–4F34、5450</code> 另列 +208/+216，<code>10DAE9E0–EA94</code> 写记录位 6 和资产 +62 位 4 bHasStreamingUpdatePending。常规有视图时看 D≠C，+1220 真可清。Pending、请求未完成、GPU 已可回收三者不能互推。</li>
+</ol>
+<h3 id="s4-4">4.4　请求被取消后，什么时候才算空闲</h3>
+<p>把当前驻留 C、已请求 Q、更新对象 P 分开看。<code>10DB48A8–48F4</code> 先以参数 0 调 +728，用返回值低位刷新记录位 5。随后把资产 +60（Engine.hpp L28996 CachedNumResidentLODs）写入记录 +108，记录位 2 真再调 +672 写 +112。派发入口 <code>10DAF080–F088</code> 先问 +688，有指针就能早退。另见 <code>10DAF124–F174、10DAFB98–FC7C</code>。</p>
+<span class="swipe">可横向滑动查看完整表格</span><div aria-label="同版虚表基址 更新指针 读 Q 的 +672 看指针的 +688 泵送更新的 +728" class="scroller" role="region" tabindex="0"><table class="wide">
+<thead>
+<tr>
+<th scope="col">同版虚表基址</th>
+<th scope="col" style="text-align:right">更新指针</th>
+<th scope="col">读 Q 的 +672</th>
+<th scope="col">看指针的 +688</th>
+<th scope="col">泵送更新的 +728</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>纹理样本 <code>1EBE9B40</code></td>
+<td style="text-align:right">+392</td>
+<td><code>10DAF240</code></td>
+<td><code>1AC05128</code></td>
+<td><code>10DB0C94</code></td>
+</tr>
+<tr>
+<td>静网格 <code>1EBE4460</code></td>
+<td style="text-align:right">+352</td>
+<td><code>10DAF040</code></td>
+<td><code>1B14C520</code></td>
+<td><code>10DB0A14</code></td>
+</tr>
+<tr>
+<td>运行时骨骼 <code>1EBE4018</code></td>
+<td style="text-align:right">+888</td>
+<td><code>1B07D8A4</code></td>
+<td><code>1B07D904</code></td>
+<td><code>10DB208C</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>这三张表的 Q 在 P 非空且 P+84 为零时取 P+12，否则退回资产 +60。反例表槽 <code>1EB5A3C0</code> 同样以 <code>10DB54C8</code> 报尺寸，+672 所在 <code>1EB5A3E0 → 1ACB80A8</code> 却直接读 +60，下一槽读 +440。只靠尺寸函数不能判定取消行为。</p>
+<ol>
+<li><code>10DAF310–F43C</code> 以 +624 和 +616 返回的下限和总数处理目标。非正、与 +664 当前值相同或资产 +62 位 3 清时置 P+84。有效时 P+8 保存总数减目标的首索引，P+12 保存目标级数。网格 P+256 是旧首索引，与流送记录 +256 的冷却期限属于不同对象。</li>
+<li>+680 可调 P 的 +40。纹理流出 <code>10DAF604–F614</code> 装表，<code>1EBF7040 → 1B173B6C</code> 置 P+84。静网格还查资产 +360，流入样表 <code>1EBE2A80/2E50 → 1B16CE74–CEA4</code> 要求 P+84 清且 P+88 非零。<code>10DB0D6C–0D9C、10DB0A94–0AB4、10DB2104–2124</code> 在 <code>10DB0EF0</code> 返回后，P+88 非零可报忙，归零才清指针、减 +92 引用，析构另看 +80。</li>
+<li>合成例中，C=4、Q=7、位 5 真，临时量加 B(7)。取消置 P+84 后若 P+88 仍非零，下一次刷新可得 C=Q=4，位 5 仍真，临时量已不加这一笔。此时 +688 仍能挡下一请求。等 P 被清才解除这一道门，GPU 延迟释放还在另一层。</li>
+</ol>
+<p><strong>在哪里提交。</strong> 以下是满足各自前置条件时的路径，未认定某个实测实例走到这里。</p>
+<div aria-label="资源 提交或回滚的定位 可复算的分界" class="scroller" role="region" tabindex="0"><table class="stack">
+<thead>
+<tr>
+<th scope="col">资源</th>
+<th scope="col">提交或回滚的定位</th>
+<th scope="col">可复算的分界</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="资源"><span>纹理</span></td>
+<td class="prose" data-label="提交或回滚的定位"><span><code>1B175BA8 → 13AD4DC4 → 10DA9DE4、9E18 → 10DA9F58</code>。P+256 暂存资源。<code>10DAA074–A09C</code> 另夹 +152，资产 +60 按 W24−W20 写</span></td>
+<td data-label="可复算的分界"><span>P+84 清、对象有效等条件成立时 W20 取首索引。取消可走 <code>10DA9E38</code> 清临时指针</span></td>
+</tr>
+<tr>
+<td data-label="资源"><span>静网格流出</span></td>
+<td class="prose" data-label="提交或回滚的定位"><span><code>1B14C5B8 → 1B16C524 → 1B16BE80 → 13AD4D0C</code>。<code>1B16C56C → 1B179DEC → 1B16C61C</code> 检查取消、对象与 +260 状态，<code>1B16C6E8–C710</code> 校验旧索引并写表 +200 和资产 +60</span></td>
+<td data-label="可复算的分界"><span>总数 8、旧 3、新 5，提交后剩 3 级。若表已变为 4，旧值失配，拒绝该次写入。新旧相等也拒绝</span></td>
+</tr>
+<tr>
+<td data-label="资源"><span>静网格流入</span></td>
+<td class="prose" data-label="提交或回滚的定位"><span><code>1B16C4E4 → 13AD4998 → 113EF2F8</code>，<code>113EF380、F44C–F450</code> 反向检查，<code>113EF404–F418、F504–F520</code> 有两处提交</span></td>
+<td data-label="可复算的分界"><span>要求新索引更小。旧 3、新 1 可得 7 级</span></td>
+</tr>
+<tr>
+<td data-label="资源"><span>骨骼</span></td>
+<td class="prose" data-label="提交或回滚的定位"><span><code>1B16B14C、1B16B3FC → 13AD4D14 → 113721FC、1137261C–2634</code> 有写 +20/+19 再写资产 +60 的路径。流出路径分两步，见下文</span></td>
+<td class="prose" data-label="可复算的分界"><span>提交用表 +8 减新首索引。<code>1B07D890</code> 的 +664 查询用资产 +224 减表 +19，需要实例同时核两个总数</span></td>
+</tr>
+</tbody>
+</table></div>
+<p>运行时骨骼流出 <code>1156BDF8、BE58 → 1156BF24 → 1156BEB4</code>，从资产 +88 的表把旧 +19 存到 P+256。<code>1156BF68–BF90 → 1B179364 → 13AD4E10 → 1156C0F4</code> 在 <code>1156C140</code> 先改候选 +20，还可在 <code>1156C2AC–C2EC</code> 调整枚举对象 +2136。<code>1156C1CC–C220</code> 分别给 P+112、+192 安装后续动作。该更新表 <code>1EBF67D8 → 1B16B4EC</code> 置取消标记，<code>1EBF67E8 → 10DB74A8</code> 先取普通动作，P+84 非零或资产缺失时 <code>10DB786C–787C</code> 改选另一项，还要过调度条件才到 <code>10DB7650–7680</code>。成功 <code>1B179424 → 13524340–4370</code> 写表 +19、资产 +60，随后 <code>13524384</code> 才比较旧索引和新索引。回滚 <code>1B179470–9480</code> 在表仍在时把 P+256 写回 +20。假设两个总数均为 8，旧 3、新 5，三元组（候选，当前，驻留数）可先到 (5,3,5)，再提交成 (5,5,3) 或回滚成 (3,3,5)。这条路径还受第 3.2 节 NeverStream 条件约束。</p>
+<h3 id="s4-5">4.5　冷却有写点，降级可能没成功</h3>
+<ul>
+<li><code>10DAF0E0–F0FC</code> 流入把尝试计数 +4056 加一，比较的是另一项 +4064 的旧值，旧值大于 30 拒绝，通过才加 +4064。<code>10DAF19C–F1BC</code> 流出比较 +4060 的旧值，达到 100 拒绝，尝试仍已加一，通过另加 +4068。地址均相对 <code>20457000</code>。从零连续走到门前，能通过的旧值区间分别为 0…30、0…99。</li>
+<li><code>10DAF1CC–F204、1B171610–1648</code> 在 +704 返回后直接写级数与截止。纹理 <code>10DAF448 → 10DAF550</code> 可以返回 0。保存冷却不能证明提交。<code>1F5A8204</code> 文件初值 1。<code>1049F488–F4A8</code> 对 +320 的目标做比较，<code>1A3797C8</code> 可直接内联加一，其他走 <code>1049FA98–FA9C</code> 虚调再跳回，不能重复算两次。<code>1E9AA748 → 1A3797C8</code> 加一，<code>1EA5CC48 → 1A8248C4</code> 内 <code>1A8249F8–4A04</code> 可减一。限定 ADRP 后 32 条指令的候选搜索给出 11253 项，复核出三处常规 32 位直接存储。间接别名与实际频率不在这个计数内。</li>
+<li><code>10BB261C–2628</code> 用无符号比较。若当前为 2³²−1 且加 30，截断后截止为 29，当下不夹，回零后到 28 又可能夹，等于 29 放开。不能从 30 或 100 推出多少秒。</li>
+</ul>
+<h2 id="s5">5　四种压力信号和三种恢复</h2>
+<h3 id="s5-1">5.1　可用量、等级与策略</h3>
+<p><code>87B11A8/109F49BC</code> 绑定 <code>87C84CC</code> 的性能采样，读 /proc/meminfo。<code>87B10A4</code> 等将 kB 左移 10，MemAvailable 进 +264，SwapFree 进 +272。可用量为零可回退到 min(+200,MemFree+Cached)。+328 任务进行中可留旧样本。此处与 <code>12468B48</code> 的通用统计入口分开。<code>109F4ED4–4FC0</code> 检查累计计时严格大于 TimeBetweenCheckLowMemory 后采样、写 Engine+3284。<code>109F4B04/87B1718</code> 比较可用 MiB，按 AndroidEngine L326–329 有下列边界。</p>
+<span class="swipe">可横向滑动查看完整表格</span><div aria-label="可用 MiB &lt;250 [250,300) [300,350) [350,400) ≥400" class="scroller" role="region" tabindex="0"><table class="wide">
+<thead>
+<tr>
+<th scope="col">可用 MiB</th>
+<th scope="col" style="text-align:right">&lt;250</th>
+<th scope="col" style="text-align:right">[250,300)</th>
+<th scope="col" style="text-align:right">[300,350)</th>
+<th scope="col" style="text-align:right">[350,400)</th>
+<th scope="col" style="text-align:right">≥400</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>等级</td>
+<td style="text-align:right">4 Critical</td>
+<td style="text-align:right">3 Serious</td>
+<td style="text-align:right">2 Moderate</td>
+<td style="text-align:right">1 Light</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td>物理收缩等级取 4 时是否满足这一项</td>
+<td style="text-align:right">是</td>
+<td style="text-align:right">否</td>
+<td style="text-align:right">否</td>
+<td style="text-align:right">否</td>
+<td style="text-align:right">否</td>
+</tr>
+</tbody>
+</table></div>
+<p>这是输入被采用的情形。文件初值四门槛分别 50、100、150、200。DefaultDeviceProfiles 的 43 个 <code>gc.LowMemory.MemoryUsedThresholdMB</code> 所在节均为 iOS 系，不能移给 Android。<code>109F5338</code> 还可经另一份统计的 +64 右移 20 检查正阈值。把所有 Memory 字段合成同一信号会丢掉这个区别。</p>
+<p><code>AndroidEngine.ini</code> L313–329 开 ApplyExistMemoryGear，CustomGCStrategy=2、检查间隔 1、Warning=800、MemoryChangeTimeBetweenGC=300。<code>1187A270–A7AC</code> 启用时按 N 在已有平台节中找第一个不小于它的节，超界选最大。包内 INI 只找到以下五节，来自 AndroidScalability L1686–1813。列值为配置参数。</p>
+<span class="swipe">可横向滑动查看完整表格</span><div aria-label="PlatformMemoryLevel@ 常态 purge 间隔 Warning 低态门槛 h 最低可接受量 m" class="scroller" role="region" tabindex="0"><table class="wide">
+<thead>
+<tr>
+<th scope="col">PlatformMemoryLevel@</th>
+<th scope="col" style="text-align:right">常态 purge 间隔</th>
+<th scope="col" style="text-align:right">Warning</th>
+<th scope="col" style="text-align:right">低态门槛 h</th>
+<th scope="col" style="text-align:right">最低可接受量 m</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>3、4</td>
+<td style="text-align:right">60</td>
+<td style="text-align:right">500</td>
+<td style="text-align:right">300</td>
+<td style="text-align:right">200</td>
+</tr>
+<tr>
+<td>6</td>
+<td style="text-align:right">120</td>
+<td style="text-align:right">1800</td>
+<td style="text-align:right">400</td>
+<td style="text-align:right">200</td>
+</tr>
+<tr>
+<td>8</td>
+<td style="text-align:right">120</td>
+<td style="text-align:right">2000</td>
+<td style="text-align:right">400</td>
+<td style="text-align:right">200</td>
+</tr>
+<tr>
+<td>10</td>
+<td style="text-align:right">120</td>
+<td style="text-align:right">2200</td>
+<td style="text-align:right">400</td>
+<td style="text-align:right">200</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>策略 2</strong>　<code>109F6D48–7150</code> 维护峰 P=最大可用量（+172），A&lt;h 置低态 +176，尝试切到 gc.TimeBetweenGCInLowMem（文件 30）。A&gt;h+50 才清，区间内沿用旧态。h=300，初始正常，依次 300、299、300、350、351 得正常、低、低、低、正常。恢复 <code>109F6F24–7030</code> 以精确 <code>@clamp(N,2,6)</code> 查 purge，结果至少 60。N=5 启动上取 @6 得 120，恢复查 @5，缺节且输出保留初始 0 时回 60。该差异不能当作自动调回原档。</li>
+<li><strong>请求条件</strong>　<code>109F7044–7150</code> 还要求 A&lt;Warning、排除 P&lt;m 且已处低态，并且 <code>P−A&gt;(P−m)×ratio</code>，比例文件 .5。P=600、m=200、Warning=500 时 A=399 满足，400 不满足。低态、请求、实际收集有各自的门。</li>
+<li><strong>策略 1</strong>　EntranceFlow.lua L401–406 在 Android N&gt;7 请求策略 1。<code>109F6BE4–6CCC</code> 按对象数达到截断后的容量乘比例调整状态，设基线并维护最小值，增长差严格超过阈值才满足。外表低/超低给 .327 和 7000/5000。以 100000 为基线、阈值 5000，105000 不过，105001 才过。N&gt;7 自动通常取正常行，不能默认同时套用超低阈值。</li>
+<li><strong>HD 面板是另一路</strong>　VideoSettingLogicHD.lua L764–810 要可用且非首次应用才显式 SetLowMemoryMode 并批量执行。PerfGear.hpp L801–819、1782–1830 对照 <code>9C28808–8880 → 9C180D4–8118</code>，首建比较通用统计首项总物理字节严格小于 <code>1F05CCC8&lt;&lt;20</code>，写 +216。文件值 8704，<code>9C17F38/40</code> 两个 getter 都读 +216。<code>9C20B58–BC0</code> 中 Perf.LowMemoryModeHDThresholdMB 与 Perf.IsOpenLowMemoryModeHD 注册时传同一数据地址，<code>9C17F48–80B8</code> 尝试按后者设值与保存，不能假定始终是 8704 或开关立即改 +216。<code>124A0764–07A0 → 12B99390–9448</code> 本类构造把 WindowsLowMemoryFeature 表路径给 +40。<code>9C1812C–82FC</code> 尝试加载并建 +136 映射，<code>9C18774–89D4</code> 低/常态按 88 字节条目的 +40/+56 分流到 <code>1110C3E0</code>。可读外表目录、项目 INI、Lua 未给出该表各行，DefaultUserSystemSettingHD L170 为 False。没有依据将 HD 操作等同于 Android 自动降池。</li>
+</ul>
+<h3 id="s5-2">5.2　网格和世界都能提前 GC，写入足迹有别</h3>
+<p><strong>网格来源。</strong> 非 HD Tide 的 DefaultOpenWorldSettings.ini L523、556 请求 <code>gc.EnableStreamingPoolGC,1,1</code>。<code>9252C44–2CF4、9252E50–2EA8、9253840</code> 解析场景项，第三段 1 走逻辑 OR，<code>9253A74–3C58、9239214、9253514–35D0</code> 可保存原值、移除后重算和恢复。该项在地图场景设置中，与名为 MemoryDangerArea 的四条覆盖相邻。不能从相邻关系推出后者是开关生效条件。</p>
+<p>外表仅超低行 L462–469 提供 <code>gc.LowMeshStreamingThreashold</code>（沿用原拼写）六列 50，文件初值 −1。<code>109F5664–5778</code> 和 <code>87B13E0–1448</code> 可交叉验证。策略&gt;0、状态 +180 为 0、+184 到检查间隔时清计时，开关真、阈值正且 <code>200E3794</code> 严格大于门槛会把 Engine+3280 写成 gc.MinTimeBetweenGC+1，返回真，跳过下方策略判定和 +180=1 的写点。T/S/G 没有进入这个比较。以 Android 输入 10 得 11，DefaultEngine L1280 另有 0，LuaMemoryManager L73–83 逻辑低设备回前端还可请求 −1，代入后则为 0。<code>109F5160–517C</code> 本身允许累计值严格超门槛或门槛低于 1 的情况继续。</p>
+<p><strong>世界来源。</strong> OpenWorldStreaming.hpp L377–384、1705 和 <code>9381460 → 924D460</code>，低四位依次 Load=1、Unload=2、Block=4、Purge=8。<code>924D524–D534、924DFA4–DFD4、924E2D8–E36C</code> 先要加载或卸载。3/7 合并处理，8 独用无效，9 只加载，10/11/14/15 在其他前置通过时卸载后还查 Purge。<code>924E304–E34C、924F44C–F4A0</code> 可同时置 +3264、写 +3248 为调整后的间隔加 1、写 +3280 为最短间隔加 1。11/15 再走加载。由此仅凭 +3280 或一次 GC 无法倒推网格超额。亦有其他调用者，三个字段用于区分这两个局部路径，不能当作全程序唯一签名。</p>
+<p><strong>真正进入。</strong> <code>109F5094/50FC/5160–51EC</code> 还有状态、时机与间接检查，<code>10C2A56C → 10C2A620 → 10C2A7B0</code> 受初载、异步工作等限制。成功路径清 +3248 和 +3280。<code>10C2A904–A908</code> 广播 PreGC <code>2011DFC0</code>，<code>10C2B4FC–B500</code> 广播后处理 <code>2011DFE0</code>。<code>87AFF84–FFB8</code> 绑定 +3056/+3048，两张表 <code>1BB04EE8、1D4FB9C0</code> 的 +672/+680 分别到 <code>11EA6558/11EA6428</code>。后处理 <code>11EA64A4–64F4</code> 刷新可用峰 +172、对象基线 +164，清状态 +180 与检查计时 +184。此处偏移属于 GC 策略对象，与资源记录 +180 无关。</p>
+<div aria-label="假设 M=40、无扣减、阈值 50、开关及检查都有效 可用量 网格捷径 若已进入 PreGC，满足物理等级 4" class="scroller" role="region" tabindex="0"><table class="stack">
+<thead>
+<tr>
+<th scope="col">假设 M=40、无扣减、阈值 50、开关及检查都有效</th>
+<th scope="col" style="text-align:right">可用量</th>
+<th scope="col">网格捷径</th>
+<th scope="col">若已进入 PreGC，满足物理等级 4</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="假设 M=40、无扣减、阈值 50、开关及检查都有效"><span>需求 91 MiB</span></td>
+<td data-label="可用量" style="text-align:right"><span>400</span></td>
+<td data-label="网格捷径"><span>是</span></td>
+<td data-label="若已进入 PreGC，满足物理等级 4"><span>否</span></td>
+</tr>
+<tr>
+<td data-label="假设 M=40、无扣减、阈值 50、开关及检查都有效"><span>需求 90 MiB</span></td>
+<td data-label="可用量" style="text-align:right"><span>249</span></td>
+<td data-label="网格捷径"><span>否</span></td>
+<td data-label="若已进入 PreGC，满足物理等级 4"><span>是</span></td>
+</tr>
+<tr>
+<td data-label="假设 M=40、无扣减、阈值 50、开关及检查都有效"><span>需求 91 MiB</span></td>
+<td data-label="可用量" style="text-align:right"><span>249</span></td>
+<td data-label="网格捷径"><span>是</span></td>
+<td data-label="若已进入 PreGC，满足物理等级 4"><span>是</span></td>
+</tr>
+<tr>
+<td data-label="假设 M=40、无扣减、阈值 50、开关及检查都有效"><span>需求 90 MiB</span></td>
+<td data-label="可用量" style="text-align:right"><span>250</span></td>
+<td data-label="网格捷径"><span>否</span></td>
+<td data-label="若已进入 PreGC，满足物理等级 4"><span>否</span></td>
+</tr>
+</tbody>
+</table></div>
+<p>50 MiB 附近单精度步距 4 B，需求 90 MiB 再加 1 或 2 B 转换后仍可为 50，加 3 B 才过。首节 85 MiB 的例子则只改变非流送扣减。表里没有假定 GC 一定发生。离线 HTML 版在这里提供可调算例，预算固定为 40 MiB，可以单独改变需求、扣减、可用量或关闭网格检查。</p><section aria-labelledby="mesh-label" hidden="" id="mesh-example">
+<h4 id="mesh-label">网格超额与物理收缩条件</h4>
+<p>假设普通网格预算为 40 MiB，已开启非流送扣减。切换下列算例或拖动滑块，比较两条路径。</p>
+<div aria-label="预设输入" class="choices" role="group">
+<button data-params="85,0,5,400" type="button">恰好 50 MiB</button>
+<button data-params="85,0,6,400" type="button">多扣 1 MiB</button>
+<button data-params="90,0,0,249" type="button">仅可用量低</button>
+<button data-params="91,0,0,249" type="button">两项都通过</button>
+<button data-params="90,2,0,250" type="button">多 2 B</button>
+<button data-params="90,3,0,250" type="button">多 3 B</button>
+</div>
+<div class="ctl">
+<label for="m-demand">降级前网格需求<output for="m-demand" id="m-demand-value"></output><input id="m-demand" max="125" min="0" step="1" type="range" value="85"/></label>
+<label for="m-extra">额外需求（看舍入）<output for="m-extra" id="m-extra-value"></output><input id="m-extra" max="8" min="0" step="1" type="range" value="0"/></label>
+<label for="m-cost">非流送扣减<output for="m-cost" id="m-cost-value"></output><input id="m-cost" max="60" min="0" step="1" type="range" value="5"/></label>
+<label for="m-avail">系统可用量<output for="m-avail" id="m-avail-value"></output><input id="m-avail" max="450" min="150" step="1" type="range" value="400"/></label>
+</div>
+<label class="toggle"><input checked="" id="m-enable" type="checkbox"/>启用网格超额提前检查 GC</label>
+<div aria-atomic="true" aria-live="polite" class="readouts">
+<div class="reading" id="m-left"><small id="m-budget"></small><strong id="m-over"></strong><span id="m-mesh"></span></div>
+<div class="reading" id="m-right"><small>若已进入 PreGC，要求等级 4</small><strong id="m-level"></strong><span id="m-phys"></span></div>
+</div>
+<p>超额取「需求 − 有效预算」与 0 的较大值，再换算为单精度 MiB。网格阈值取 50 MiB，其余时序与策略检查假设通过。物理收缩只核对 Android 等级条件。两项都不能证明实际执行了 GC 或归还了多少内存。</p>
+</section>
+<h3 id="s5-3">5.3　广播到哪里、能清什么</h3>
+<div aria-label="上游与消费者 真实约束与动作" class="scroller" role="region" tabindex="0"><table class="stack">
+<thead>
+<tr>
+<th scope="col">上游与消费者</th>
+<th scope="col">真实约束与动作</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="上游与消费者"><span>流送管理器 <code>129EFD08 → 10A958B8</code></span></td>
+<td class="prose" data-label="真实约束与动作"><span>+2088 同步范围内遍历集合，<code>10A95990–59B0</code> 看对象表 +11 位 5，<code>5A38–5AFC</code> 对 +808 数组查对象 +200 位 0、对象表位和 +24 掩码 0x18000 等，交换移除并减 +816，<code>5C88–5C98</code> 整理后解锁。已看到登记清理，不能按一次回调计作释放整个 T 或卸完所有层。</span></td>
+</tr>
+<tr>
+<td data-label="上游与消费者"><span>物理 <code>11F194C0 → 1193BD94 → 92B8940</code></span></td>
+<td class="prose" data-label="真实约束与动作"><span>OpenWorld.ShrinkPhysXLowMemoryLevel 非负且低 8 位≤Engine+3284，文件值 4。<code>92B8C14/8C40</code> 请求 p.ShrinkSceneMemory 和 p.ShrinkGlobalMemory。世界销毁 <code>92B8D98</code> 另可走全局。<code>1AF11FB8/120B4</code> 用 +3176/+3200 句柄防重复安排，表 <code>1EBCF4B0、1EBCF590</code> 的 +80/+88 到执行包装，<code>1AF084E0/086C0</code> 全局调 +328，场景逐项 +880/+968/+888，累计返回量后右移 10 打印 KB。日志格式无法给出此次实际返回量。</span></td>
+</tr>
+<tr>
+<td data-label="上游与消费者"><span>PreGC 直达 Lua</span></td>
+<td class="prose" data-label="真实约束与动作"><span><code>135DEB5C → 1154FD64 → 1154FEE0</code> 触发 +544。LuaMemoryManager.lua L29–30、147–154 先发事件，逻辑低设备才选 PreUEGC。LuaMemoryPolicy L39–50 与 LuaMemoryReleaser L22–101 处理前端 ObjectPool 与 UI，GCType=None。</span></td>
+</tr>
+<tr>
+<td data-label="上游与消费者"><span>低内存另发 Lua</span></td>
+<td class="prose" data-label="真实约束与动作"><span><code>11EA6608/6990</code> 还要求 TimeBetweenCheckLowMemory 大于最小正规正 float 且等级非零，才有 <code>200E0538</code> 这条广播。DefaultEngine L1340 为 −1，可使采样计时易通过却关闭这条广播。<code>135DEBBC → 15EB5290–5308</code> 要等级≥r.LowMemoryWarningLevelLuaCall 才触发 +368，DFMLuaSupport.hpp L1096、1107。该阈值地址不在可读文件数据段，不假定其最终值。</span></td>
+</tr>
+<tr>
+<td data-label="上游与消费者"><span>MemoryWarning 消费</span></td>
+<td class="prose" data-label="真实约束与动作"><span>LuaMemoryManager L141–145 发事件并选组。前端 Level 调 UnLoadAllLevelExceptMainAndCurrent(Range)，另有 RTIRT、CDNIcon、UIImageCache、UI，传 CheckFullGC。IrisSafeHouseEventLogic.lua L55–110 还要求低设备、主 SOL 或 Lobby、无角色占用、非待进局、控制器与 pawn 有效等，才移除武器、换 pawn、销毁角色。</span></td>
+</tr>
+<tr>
+<td data-label="上游与消费者"><span>前后台切换</span></td>
+<td class="prose" data-label="真实约束与动作"><span>LuaMemoryManager L73–104 在 Android 进前端请求 s.AntiExternalMapRef 与 s.SkipExternalRefMapPackages 为 1，回游戏设 0。反向函数内未同步恢复最短 GC 间隔。<code>197CF434 → 10620AF0/1117DAD8</code> 与 <code>1B231E60 → 11835F54</code> 各有独立消费者，后者改变准备卸载包的路径。<code>11835FB8/36214、36608</code> 另有 OptStreamOutLevelForGC 和 skipped/called 两种日志。</span></td>
+</tr>
+<tr>
+<td data-label="上游与消费者"><span>Lua 动态 GC</span></td>
+<td class="prose" data-label="真实约束与动作"><span>AndroidScalability L1695/1739 的 @3/@4 开 r.LuaLowMemoryEnable，<code>15EFFA20 → 1208ECBC/ED28</code> 对应 DFMLuaSupport.hpp L1333–1337。LuaDynamicGC.lua L5–39 前端开动态 GC，计数限制通常 32、低内存开关下 48，步时限 .001，tick 1/60。DFLF_PreloadLuaResourcesWrapper.lua L56 转加载时用 1000/.005 并可暂停执行，LuaMemoryManager L127–132 进局后开关关则禁动态 GC，开则 24/.001。此为 Lua 参数，非引擎 purge 间隔。</span></td>
+</tr>
+<tr>
+<td data-label="上游与消费者"><span>OnTrimMemory</span></td>
+<td class="prose" data-label="真实约束与动作"><span><code>87B0450–0504</code> 读取 +172 记日志。引擎 GC 也可触发，见第 7.5 节。没有据此推出直接改池或必走 Lua 释放。</span></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s6">6　世界驻留怎样被控制</h2>
+<h3 id="s6-1">6.1　基础档、植被、场景阶段可分别改变工作量</h3>
+<ul>
+<li><code>9238954 → 9239068/9070 → 92942E8</code> 写 context +384 及脏状态。DefaultOpenWorldSettings L29–34 的 0…2 禁用 Batch_LQ_BigMeshGroup，3…5 禁用 Batch_HQ_BigMeshGroup，LevelStreamingParallelNum 分别 5、3。<code>9294440–4470</code> 正距离因子 f 的位移门槛为 f²d²，非正回 d²。默认 d=1600、f=1，恰好移动 1600 不能单靠位移触发。OpenWorld 的层档与 <code>r.MeshGroupQuality</code> 是不同输入，不能拿 N 当数组下标。</li>
+<li><code>928FA78 → 1F6A7FC8 → 112B185C–1970</code> 用 OpenWorld.FoliageQuality 检查 FoliageCutDownConfig（OpenWorldStreaming.hpp L2693，+136）。命中且阈值≤当前档时 +216 路径返回真，另有未命中处理。12 行逐条解析见 results.json。L17 默认 145 项含 1 个空键，非空 144 项，档 0…5 比较为真的数量为 0/1/17/33/41/144。Tide L568 两个非空键均阈值 3。超低行的 4 对默认行匹配 41，对 Tide 匹配 2。数量没有转换成实例或 MiB。DisableSimulation 在超低为 1，<code>923C548</code> 还查地图 +496 bCanDisableSimulation（Tide 真）和虚调结果后才写 p.DisableSimulation。</li>
+<li>Tide L550–553 的 <code>MemoryDangerArea</code> 分别列 Tree 距离 102400/89600/76800/51200/51200/0，Grass 为 0，Bushes 为 25600 五次和 0 且 bClient=False。Batch_LQ_BigMeshGroup 的 LoadDistances 四项都是 12800，阶段 LOD0=25600、Zoom=38400，L538 常态另列 LOD1=256000。阶段未列 LOD1，不能直接断定运行时删掉这一档。</li>
+<li><code>93812B4 → 9291130 → 929136C</code> 进命名阶段，+192 去重、+2208 按 FName 查，+1896 StagedLayers 留旧描述，<code>929164C/1658</code> 应用。<code>9381364 → 9291D44 → 9291F20 → 9292058</code> 退出并恢复，<code>92926FC–2728</code> 重放仍活动项。索引 9 个直调点覆盖包装、AsyncLoadSpeedUp/Warfare 变体、BionicBird/Spy/WATCH_FIGHT 等。另查 RangeLogic.lua L300/310、ConsolePackageModule.lua L201 和对应原生常量区 ASCII/UTF-16。仅凭表名不能把这个 FName 连到内存等级、网格阈值或自动回升。还缺实际发起者传名或该地图事件绑定。</li>
+</ul>
+<h3 id="s6-2">6.2　提交、完成、回收各有自己的门</h3>
+<p><a href="file:///F:/dfm-workspace/reports/DFM-Six-06-Visibility-20261230-R2.md">世界可见性复核</a> L423、480、578、628、662、755–768 与本次原件交叉。非 HD Tide 的 PVS 块 3200/3000 与 HQ 大件 12800/12800 作用对象不同。<code>92BCF48、92BD0D0–D0DC</code> 关闭客户端或禁用层可提隐藏和取消加载。冻结时 <code>92F4FE4、92BD210</code> 仍可能提隐藏。<code>92BD680</code> 各距离独立限索引，层 LOD 替代包也不能当作一个网格对象的流送级数。</p>
+<p><code>9249A60–9AA4、92BAD78/ADF0</code> 普通调用可传延迟 0，另一支取非负覆盖或 context 延迟，要求 now−t&gt;D。t=10、D=.5 时 10.5 仍等，10.625 才过，期间恢复可抵消。<code>92BA708</code> 尚查状态和包名。<code>929B468–B4B4</code> Pending 在宿主检查后还看 +344/+348 进度相等且非 (−1,−1)，(0,0) 可过，(5,4) 等待。<code>929B4C8 → 92B9D50</code> 完成回调后可能摘除 FailedToLoad 状态 2。完成不保证加载成功，更无法给出 GPU 释放时点。</p>
+<p><code>107A255C–2AC8、107A3AE4/3B1C</code> 的 r.Budget.StreamingUseGlobalBudget 查 FFrameBudgetManager 的 AddToWorld 和 RemoveFromWorld，双键满足才写 +2048/+2056/+2064。DefaultGame L292–298 七条 FpsToBudgetModules 两项权重 4，L300–306 另有 FpsToFrameBudgetModules。AndroidScalability L1889–1895 FastLoad 关、Normal 开。AndroidEngine L441 的 s.LevelStreamingActorsUpdateTimeLimit=3.5，与 AndroidDFMPerfGearSettings L1180 起六列 1000、四项切换默认 OFF，DefaultOffSwitchValue 为空，CustomValue 三个局内为 5、OutGame 为 1000 需区分。这一组控制处理进度。时间预算变化能延长新旧对象重叠期是待测推断，不能折成 T/M 的字节扣减。</p>
+<h3 id="s6-3">6.3　同一设备会同时改哪些量</h3>
+<p><a href="file:///F:/dfm_perfgear_tools/json/AndroidGPMLevelFeature.json">AndroidGPMLevelFeature</a> L45/54、199/208、344/353、516/525、778/787、1103/1112 给出设备等级行。与 DefaultGame L1306–1311、PerfGear.hpp L74–79、842–847 和 <a href="file:///F:/dfm-workspace/reports/Android-PerfGear-Matrix-20261228.md">矩阵</a> L7–12 逐列核对。画质枚举 VeryLow=0，外表首列名是 UltraLowValue。</p>
+<span class="swipe">可横向滑动查看完整表格</span><div aria-label="DeviceLevel 默认画质 对象比率 增长数 世界当前索引六列 默认列取值 Min" class="scroller" role="region" tabindex="0"><table class="wide">
+<thead>
+<tr>
+<th scope="col">DeviceLevel</th>
+<th scope="col">默认画质</th>
+<th scope="col" style="text-align:right">对象比率</th>
+<th scope="col" style="text-align:right">增长数</th>
+<th scope="col">世界当前索引六列</th>
+<th scope="col" style="text-align:right">默认列取值</th>
+<th scope="col">Min</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>5</td>
+<td>High</td>
+<td style="text-align:right">.41</td>
+<td style="text-align:right">25000</td>
+<td>3 3 2 1 0 0</td>
+<td style="text-align:right">1</td>
+<td>未列</td>
+</tr>
+<tr>
+<td>4</td>
+<td>High</td>
+<td style="text-align:right">.35</td>
+<td style="text-align:right">18000</td>
+<td>同上</td>
+<td style="text-align:right">1</td>
+<td>未列</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Medium</td>
+<td style="text-align:right">.35</td>
+<td style="text-align:right">15000</td>
+<td>同上</td>
+<td style="text-align:right">2</td>
+<td>未列</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Low</td>
+<td style="text-align:right">.327</td>
+<td style="text-align:right">12000</td>
+<td>同上</td>
+<td style="text-align:right">3</td>
+<td>未列</td>
+</tr>
+<tr>
+<td>1</td>
+<td>VeryLow</td>
+<td style="text-align:right">.327</td>
+<td style="text-align:right">10000</td>
+<td>同上</td>
+<td style="text-align:right">3</td>
+<td>3</td>
+</tr>
+<tr>
+<td>0</td>
+<td>VeryLow</td>
+<td style="text-align:right">.327</td>
+<td style="text-align:right">10000</td>
+<td>5 3 3 3 3 3</td>
+<td style="text-align:right">5</td>
+<td>3</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>同键覆盖。</strong> 比率和增长数在各自行六列不变。内存低、超低两行 L383/392、813/822 给 .327 与 7000/5000，正常行缺这两项。按 <code>11F995F4–96C8</code> 的普通映射覆盖条件推演，设备等级 5 原有 25000，内存低项若被合入可变 7000，正常行缺键时不能据此填成 10000。GPM L1229 的 0 档网格组六列 4 也要过这一步。实际还取决于设备特例及是否跳过未变项。</li>
+<li><strong>一条特例能同时改变三类输入。</strong> <a href="file:///F:/dfm_perfgear_tools/json/AndroidDeviceFeature.json">AndroidDeviceFeature</a> 共 255 行，LowMemoryDeviceType 均为 −1。按 0 起算第 110…146 行共 37 行（L4036–5590，PerfGear.hpp L553–555）同一 DeviceConsoleList 请求 <code>r.SetMeshGroupCompatibilityName=Road</code>、<code>r.cdlod.usevt=0</code>、<code>r.Mobile.VirtualTextures=0</code>、<code>r.vt.RenderVTDetailLayerInMainPass=1</code>、<code>m.MinStreamingLevelIndex=0</code>。GPM 1、0 行 L706–757、1031–1082 也给 Road 与关闭双 VT，Min 却为 3。<code>1B1A14C0</code> 注册移动 VT 给 0，DefaultEngine L504 为 True。<code>1A6312A4 → 1F5ADAEC → 103E3DD8、11AAACC0、1A67540C</code> 可见 CDLOD 相关条件读。联动的证据到配置请求为止，缺少设备最终生效值及对应实绘。</li>
+<li><strong>Road 会怎样影响 LOD。</strong> <code>1AE27F84–8040</code> 注册默认字符串 0，<code>7FB0</code> 相对寻址到 <code>1AE2BB00</code>，<code>7FC4</code> 存回调。<code>1AE2BB2C–BC18</code> 跳过 0，按逗号拆名，遍历配置对象 +56/+64 下每项 128 B 的组，同名写 +120=1。Engine.hpp L16927–16942 把这个字节列为填充。经 <code>20438010 → 10DB4498–44EC</code> 匹配后，<code>10DB4AF4–4AF8 → 4C3C–4C4C</code> 改用最后一项。DefaultGame L1376 的 Road 有八个 0 加一个 1。常规下标 0…6 会从 0 改取 1，仍受第 3 节的严格上界限制。若剩余 1、基础 0，则加后等于剩余值，不能据此再减到 0。当前回调未见对所有旧组清位，设回字符串 0 也不能保证撤销。</li>
+<li><strong>最小档会改变后续选择。</strong> GPM L72、226、371、543、796、814、1121、1175。<code>928E040/928E0E4</code> 将 Min/当前绑定至 <code>1F01CD68/1F01CE04</code>，文件均 −1。表 <code>1BD55858</code> 的两槽 <code>1BD558A8/B0 → 92A73E0/92A7670</code>。<code>92A7450–7464</code> 将有符号 max(当前,Min) 写回当前。<code>92A74E4–7554</code> 筛对象 +298=1，负值退 Settings+136，调用 +696。<code>923DE5C–DE78</code> 创建可直接读当时的当前值。<code>124824E0/124827F4</code> 装表，<code>1BD7A630 → 9238894 → 9238954 → 9238F94</code> 及 <code>1BD838E8 → 9238F94</code> 汇合，<code>923901C–9070</code> 不同才写 context +384、置 +369 并重算。Settings 的 DefaultStreamingLevel 在 DefaultOpenWorldSettings L28 为 0，L372、383、494 各为 3。</li>
+</ul>
+<p>举例只看上述写回。当前请求 0、Min 改 3、Min 改回 0、再发当前 0，轨迹为 <strong>0 → 3 → 3 → 0</strong>。Min 放松后第三步仍能禁用 HQ 组。这个例子刻意选取 GPM 1 档末列以隔离夹值，未假定该设备实际能选末列。<code>110F0134/0324/0350/0424</code> 的默认、UHD 和覆盖数组仍有合并，<code>92943C8–43EC、4700–4738</code> 还会夹本地索引及校验目录，失败时局部可降低。<code>9294454、47E8、4814、48EC</code> 用记录 +8 和 +16 产出距离平方与禁用列表。后续距离表仍可独立夹 context 档。</p>
+<h3 id="s6-4">6.4　帧时限、异步计时与并发数</h3>
+<ul>
+<li><code>10E2898C–89B0</code> 读 +2048，真取 +2056 减 +2072 作为本轮剩余时限，假经 <code>10E29020–902C</code> 读 <code>1F5B2E04</code>，<code>1ABF7D44</code> 注册，文件 5。<code>10E28B10、8C5C、8D84、8DE0、8E1C</code> 覆盖移动 actor、组件、初始化及排序等步骤。由此可解释改变局部时限而实际按帧预算走时没有预期收益。</li>
+<li>OpenWorldStreaming.hpp L1392、3375–3380 给 LevelStreamingParallelNum 位于每项 +4。AndroidDFMPerfGearSettings L945 的 <code>Openworld.StreamingParallelNum</code> 六列 5。已核组装函数、上述消费函数、SDK、INI、表和镜像两种编码的相同及近似名字，能核到反射的 LevelStreamingParallelNum。仅凭近似名无法将六列 5 与 +4 连成同一有效开关，更无法得出每帧最多显示 5 个关卡。<code>92EFCC0、9395C20、93A395C</code> 一带的 65536、MaxPendingUnloadLevelNum 0、PendingUnloadTimeLimit 0 属专用性能命令组合。后两项可见带 0 的命令串，缺少常规注册到待卸队列的同键证据。</li>
+<li><strong>资产排队。</strong> AndroidEngine L256–257 的 <code>m.MaxAsyncLoadingCount=20</code>、<code>m.MaxAsyncLoadingReqTimePerFrame=0.005</code>。AndroidDFMPerfGearSettings L1045–1117 计数基础六列 0，四项默认 OFF，OutGame 自定义 0，三个局内 1。<code>87C8F04/8F58</code> 绑定 <code>1F628B90/1F0057DC</code>，后者文件约 .003，前者没有可读文件初值。<code>10342D4C–2DE4</code> 的正数入口取时钟、看 +280 队列数，<code>103446F8–4708</code> 扣一个，<code>10344834–48B4</code> 从秒加纳秒除以 <code>1599300</code> 处的 10⁹，减起点，严格超过 float 转 double 的限时才因时间退出，否则有余项可回到 <code>10342DE4</code>。非正走 <code>103455A0–5624</code>，仍有逐项减一和回边。<code>876A264–A4D8</code> 对 +336 同样分流。两处正性测试没有在循环中直接把 20 与队列深度比较。<code>876B0C0</code> 对应 DumpAssetManagerDetail 日志，<code>15F811E4/81B98/82518</code> 一带设 0 伴随 PSO 自动化路径。</li>
+<li><strong>边界。</strong> 假定解析为 float，.005 实存约 .00499999988824 秒。经过值恰等于这个 float 提升值不退，理想 5,000,000 ns 已稍大，4,999,999 ns 尚小。实际双精度时间戳作差还受起点大小影响。限时在处理后判断，单项可以跨界。上述路径没有给出 IO 完成或关卡可见的硬上限。</li>
+</ul>
+<h3 id="s6-5">6.5　VT 物理页、RT 闲置与后台覆盖</h3>
+<p><strong>VT。</strong> DefaultEngine L1997–2010 设默认 64 MiB 并清表重列。Engine.hpp L21855–21861、67650–67652，<code>1B21BC78–BCAC</code> 注册 r.VT.PoolSizeScale 为 1。<code>1168DB48–DC00、E0D8、DE30–DEC0</code> 逆序以 32 B 步长查瓦片闭区间、层数和每层格式。匹配后大小 +24 只在 +28 允许时乘倍率并截断。未命中走 <code>1168DD14–DDBC</code> 取默认 +40，允许缩放。</p>
+<div aria-label="配置格式 原 MiB 乘 1 / .8 / .2 后的整数 MiB" class="scroller" role="region" tabindex="0"><table class="stack">
+<thead>
+<tr>
+<th scope="col">配置格式</th>
+<th scope="col" style="text-align:right">原 MiB</th>
+<th scope="col">乘 1 / .8 / .2 后的整数 MiB</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="配置格式"><span>PF_DXT5 两层</span></td>
+<td data-label="原 MiB" style="text-align:right"><span>64</span></td>
+<td data-label="乘 1 / .8 / .2 后的整数 MiB"><span>64 / 51 / 12</span></td>
+</tr>
+<tr>
+<td data-label="配置格式"><span>PF_B8G8R8A8、PF_BC4 各单层</span></td>
+<td data-label="原 MiB" style="text-align:right"><span>8</span></td>
+<td data-label="乘 1 / .8 / .2 后的整数 MiB"><span>各档均 8</span></td>
+</tr>
+<tr>
+<td data-label="配置格式"><span>PF_BC5、PF_BC7 各单层</span></td>
+<td data-label="原 MiB" style="text-align:right"><span>64、256</span></td>
+<td data-label="乘 1 / .8 / .2 后的整数 MiB"><span>各自不变</span></td>
+</tr>
+<tr>
+<td data-label="配置格式"><span>PF_DXT5、PF_DXT1 各单层</span></td>
+<td data-label="原 MiB" style="text-align:right"><span>32</span></td>
+<td data-label="乘 1 / .8 / .2 后的整数 MiB"><span>各档均 32</span></td>
+</tr>
+</tbody>
+</table></div>
+<ol>
+<li><code>1168E144–E298</code> 在瓦片、预算和格式数均正时取边长上限 <code>L=min(181, floor(最大纹理维度/瓦片边长))</code>，常规块整除格式每页成本 b 是各层块开销之和（<code>FE689BC → 19AA91A0</code>）。再限到 <code>(b×L²)&gt;&gt;20</code>。无效输入的日志含 Returning 0，实际 <code>1168E2D8 → E18C</code> 返回 +24。默认项无格式也可跳过此处。日志文字不能代替返回值。</li>
+<li><code>1168E438–E530、E9F0–EA10、EAAC、EB34</code> 把 MiB 左移 20，单层还乘按格式倍率、r.SVT.PoolSizeScale 和另一常量因子（<code>1B20D804、1B21C070 → 1B20D8A4</code>）。按真实格式求 <code>max(1, bytes//b)</code>，转单精度开平方向下取整，限维度及 181，再平方得网格页数。合成双层 DXT5、边长 256、最大维度 4096，每页 131072 B，L=16，先夹到 32/32/12 MiB，得 <strong>256/256/81 页</strong>。换 .8 仍是 256 页。倍率 .01 可截至零，若继续走同一正格式构造分支，最小 1 页仍可能成立。以上没有测应用创建了几个池。</li>
+<li><code>1B21BAA4/BB64</code> 注册 r.VT.MaxUploadsPerFrame 和 .Streaming 为 2、0，另有 MaxTilesProducedPerFrame。<code>1316E47C–E4E4、1A5DB174–B1F0</code> 读取到 +1276 及 +24/+28/+32，第二路有无符号 min(INT_MAX)，−1 可变 2147483647。AndroidDFMPerfGearSettings L1493 为 1/1/2/2/2/4，L907 的 RVT.TileCountBias 为 −3/−3/−2/−1/−1/0，DefaultOpenWorldSettings L807–808 的 PLANE、JET 另请求 −8。这些值不能当作实传页数、真实缺页率或普通纹理 mip 流入额度。</li>
+</ol>
+<p><strong>RT。</strong> <code>195B654C</code> 注册 r.RenderTargetPoolMin 为 400，DefaultScalability L177/198/231/266/303 给 300/350/400/400/1000。AndroidMemoryFeature L16/203/444 正常与低前三列 80、后三列 120，超低全 60。<code>1049F8C0 → 12565498</code>，<code>12565910、551C–5538</code> 夹到 0…2000 再左移 10 得 KiB。<code>125655C0–55E8</code> 对 +176=1 且 +264=0 条目，+180 加一、+268 加传入步长。<code>12565600–569C</code> 的移除条件为</p>
+<p><code>(累计 &gt; 时限 且 +260 为零) 或 ((池+137 或强制开关) 且计数 ≥3)</code>。</p>
+<p>时限仅在条目 +272 严格大于 1 时用它，否则用 <code>19AB3B5C → 1F5AA680</code> 的全局值，文件 30，强制项见 <code>19AB3CAC</code>。全局 30、局部 1，累计等于 30 不过。即使 +260 置位，强制且计数从 2 到 3 仍可走另一边。按虚槽 +40 返回字节加 1023 右移 10 扣池 +120，1025 B 扣 2 KiB，随后还有引用与释放分支。<code>12565778–57D0</code> 在此循环后才以 +120≤换算下限、+136 等决定是否记录 resolved。此比较未保护循环中的每个条目，也未给出延迟销毁完成时刻。</p>
+<p><strong>BHD。</strong> AndroidDFMPerfGearSettings L2405–2503 的 RT 全局时限基础 5，Lobby/SafeHouse 自定 5，四局内 30，默认 OFF、关闭值空。DefaultBHD L14–27 列 RT 时限 0、VT 倍率 .01、UsePerTextureBias 0、MipBias 10、UI 组和 bDisableGC。DFMGameLaunch.hpp L121–147，<code>12A1EDB8 → 131839C8 → 131839D4</code> 装 <code>1D1C8460</code> 表，+140/+176 初始置 1，数组在 +144/+160。+608、+624、+648 各到 <code>F7BBDF0、F7BC1DC、F7BC078</code>，最后一个直接返回。<code>F7BBE8C–BFBC</code> 的进入状态分支可能调用 <code>F7BBF60 → 1349F07C</code>，对 +3264 或入 1，+3248 置间隔加一。参数 0 路径 <code>F7BBE20–E68</code> 可报 memreport 并清状态。VideoSettingLogicHD.lua L2339、2374 对应交换链事件。已查状态路径未直接取两数组依次执行或撤销，不能把 INI 作为实发命令，也不能认定全程禁 GC。RT 时限即使真为 0，累计 0 仍不过严格比较。</p>
+<h3 id="s6-6">6.6　把世界待清理量、可用量和图形缓存接回 GC</h3>
+<p><strong>另一处可用量已经定位。</strong> <code>12468B68–8BD4、8C30–8DF8、9140–9160</code> 在通用统计 +64 存 MemAvailable 的 kB 左移 10，零时可取 min(总物理,MemFree+Cached)。SwapFree 单列 +72。它与第 5 节性能回调的来源字段相近，调用时刻可不同。<code>1B1D89AC</code> 将 <code>gc.LowMemory.MemoryThresholdMB</code> 绑定到 <code>2045B8D8</code>，与 43 节中的 MemoryUsedThresholdMB 拼法有别。INI、Android 表、Lua 及镜像交叉未给出该机最终有效正值。</p>
+<ul>
+<li><code>109F509C–50B0、5338–53C0</code> 要门槛 H&gt;0 且 <code>floor(可用字节/2²⁰)≤H</code>。满足时取常规间隔与低内存对象间隔的较小者，若待清关卡计数 n&gt;0，再与低内存关卡间隔取小。<code>1B1D8664、8914、8960</code> 三项槽 <code>1F5B36F0/370C/3710</code> 的文件初值为 60/30/15。<code>924E304–E34C、924F44C–F4A0</code> 的世界卸载加 Purge 以及 <code>1349F0F8–F178</code> 也用此缩短逻辑。设 H=128 的纯假设例中，可用 129 MiB 仍用 60，128 MiB 加 1 B 且 n=0 得 30，n=1 得 15。世界路径给 +3248 写 61/31/16，另写 +3280。<code>109F50E8–5100</code> 对常规正间隔要求累计严格大于，另有策略返回值能合流。<code>1B1D7F9C</code> 的 gc.LowMemoryGCInterval 另绑 <code>1F5B36C8</code>，文件 10，不能把这个数套到已定位的三个读点。</li>
+<li><strong>n 的生产和撤销。</strong> <code>10333904–3958 → 10E2791C</code>，<code>10E27AE0 → 10E2770C</code>、<code>10E27CA0/CD0/D18/DC0</code> 等可交 <code>1079421C</code>。<code>107942A0–4308</code> 遍历 <code>2045FEC0</code> 的 8 B 项，经 <code>10794170</code> 比较后决定是否增加 +8 计数，<code>10793C80 → 10793F10–4074</code> 可撤项。<code>11835F30、11836104、118362DC、11836424 → 11835E90</code> 读表、准备再清计数。<code>FE51244 → 1B21E2A4</code> 恰取 <code>2045FEC8</code>。这不是整个世界的常驻层数。</li>
+<li><strong>增长与存量。</strong> <code>1ABF7F58 → 20418F7C</code> 的 s.ForceGCAfterLevelStreamedOut 非零时，<code>10333924、39B0–39D0、3B34–3B40</code> 只在本轮 n 增加后调 <code>1349F07C(…,1)</code>。<code>1B21F960–F978、F9E4</code> 还可用正存量走另一返回分支。<code>1ABF803C → 20418F5C</code> 的 s.ContinuouslyIncrementalGCWhileLevelsPendingPurge 开且 n&gt;0，<code>10E27730–7778、78A8–7918</code> 可先把 +3248 置为调整间隔加一。2→2 与 0→1 都有存量，只有后一对满足严格增长。还要看每次检查在增减或清表的哪一侧。</li>
+<li><strong>预警清图形引用。</strong> <code>11EA6804–682C</code> 遍历 <code>200E0538</code> 委托。FX 由 <code>C5B18EC → 1315B91C–B960</code> 存 <code>C5B1AF8</code>，HUD 由 <code>9BCD984–DA28</code> 存 <code>9BCF470</code>。<code>C5B1B74–1C88、9BCF4EC–F510</code> 分别读 Engine+3284 并与 r.LowMemoryWarningLevel.FXComponentManager、.HudManager 比，达到才继续。两阈值见 <code>C5B82F0、9BE1BC4</code>，无该机有效值。FX 先调 CleanupAcquiredPoolUnused，<code>C5B2AA4–2C18 → FE5A6A8 → 1AA4710C</code> 按子类型交对象池，<code>C5B9114</code> 对应时间文件约 .001。<code>C5B9160</code> 的清 FXSPCache 开关文件 1，还须对象有效，<code>C5DED2C → C5DEE08 → 118798A8</code> 清 +64 的粒子系统映射（GPResource.hpp L1493–1498）。它还有 <code>C5B25DC、C5DECC4</code> 两个调用点。HUD 反射入口 <code>9BF289C</code>，线程条件和实体有效时 <code>9BCF61C–F6F8</code> 按 +344/+352 的 12 B 项取名交 +304 的 HudEntity.ReleasePanel，<code>9BD2828</code> 清列表（HudFramework.hpp L626、672–676）。这些引用释放不等价于同帧 GPU 返还。<code>B6F0990–099C、145F7C34–7C3C</code> 另有武器与交互各自分级比较，不能把所有消费者都设成 Lua 的门槛。</li>
+<li><strong>Lua 的另一只计时器。</strong> GameCore.hpp L3053–3057，<code>8816380 → 87B1984–1A64</code> 在 OnEnterGame(true) 把 gc.CustomGCMode 放 +192，AndroidEngine L321 为 1。false 清 +192 并以参数 1 调 <code>87B17F4</code>。<code>87B08AC、09AC–09C4</code> 将同一步长以两个 float 同加到 +184/+188，<code>14A085A0 → FE6E9C4</code> 也到这里。<code>11EA6758–6784</code> 在模式 1 且 +188 严格大于 gc.MinTimeBetweenLuaGC（<code>87CC46C → 1F005888</code>，文件 10）时，以参数 1 调同一函数。<code>87B1888–18B8、1948–1960</code> 对 slua.DisableDynamicGC 的参数 1 选字符串 0，参数 0 选 1。<code>87B0014–0030</code> 把 <code>11EA6280</code> 直接绑定到 <code>1F638DB8</code>。<code>8919F48–9F6C、891A028–A120</code> 在当前状态 7 且前态非 7 时走 Lua GC 结束广播。<code>11EA62F8–6314</code> 模式 1 请求 1，随后清 +188。引擎后处理 <code>11EA64EC</code> 清 +180/+184，未清 +188。即使 +184 的 GC 检查刚复位，+188 也可能已过 10。阶段调用点见下，具体局次与写入接受情况仍需时序回读。</li>
+</ul>
+<h3 id="s6-7">6.7　阶段是谁传的</h3>
+<p>DFMGameplay.hpp L100823–100827 的 DFMPerfManager.OnGameFlowStageChanged 由 <code>12226DC8、12226E2C → 12226E6C</code> 进入。<code>12226F38–6F3C</code> 写 +472。到达 <code>12226F80–6FA0</code> 时阶段等于 10 才置 w1=1，经 <code>FE6B808 → 87B1984</code> 进入上一节的 OnEnterGame。GPGameFlow.hpp L37–40 的 9、10、11 分别是 LobbyBHDToGame、Game、GameToLobby。因此切入前和回厅中的阶段不满足这里的真值条件。这个布尔量表达流程状态，不能从低内存等级直接推导。</p>
+<p>另有 <code>8816328</code> 的 +656，槽 <code>1BB05178/1D4FBC50 → 87B14EC</code>。<code>87B1564–1590</code> 先看开关字节，再把通用统计 +64 右移 20，若整 MiB ≤ gc.LowAvailableMemoryHDMB（<code>87CC33C → 1F00587C</code>，文件 150）可返回真。<code>88162E8</code> 走的是 +648。AndroidEngine L322–323 的 gc.TimeBetweenPerfCheckCustomGC=1 和 gc.TimeBetweenCheckCustomGC=−1 分别对应 <code>87CBF60 → 109F5690–569C</code> 和 <code>1B1D85CC → 109F4FCC–4FD8</code>。字段相近，控制的检查点有别。</p>
+<h3 id="s6-8">6.8　BHD 到阶段 4，父控制器已经切换了吗</h3>
+<p><strong>只看到阶段 4，仍不能确认切换成功。</strong> 要先确认现场是否走了 BHD，再看内存子对象和父控制器是否都写回当前模式。下面的判断只针对这份 Android ARM64 原件。</p>
+<p><strong>第一步，核对两个 HD 值。</strong> <a href="file:///F:/dfm-re-kit.tar/dfm-re-kit/artifacts/pak/Engine/Config/BaseEngine.ini#L2616">BaseEngine.ini</a> L2616–2620 中 <code>bIsHD=True</code>、<code>bIsUsingHDInput=False</code>。<a href="file:///F:/dfm-re-kit.tar/dfm-re-kit/artifacts/pak/DeltaForce/Config/DefaultEngine.ini#L298">DefaultEngine.ini</a> L298–306 将前者设为 False。<code>12202A68–AF4、12203198–31D4、12202B90–2C0C</code> 分别读取两个键，<code>107F6554–65C4</code> 成功才写目标。文件内 <code>1F5A8214</code> 为 1，命令行 <code>ISHD</code> 也能将它置 1。因此必须注明采用的是哪一层输入。</p>
+<div aria-label="GIsHD GIsUsingHDInput 注册到 Lua 的 DFHD_LUA 经过 Helper 创建控制器的第一道检查" class="scroller" role="region" tabindex="0"><table class="stack">
+<thead>
+<tr>
+<th scope="col" style="text-align:right">GIsHD</th>
+<th scope="col" style="text-align:right">GIsUsingHDInput</th>
+<th scope="col" style="text-align:right">注册到 Lua 的 DFHD_LUA</th>
+<th scope="col">经过 Helper 创建控制器的第一道检查</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="GIsHD" style="text-align:right"><span>0</span></td>
+<td data-label="GIsUsingHDInput" style="text-align:right"><span>0</span></td>
+<td data-label="注册到 Lua 的 DFHD_LUA" style="text-align:right"><span>0</span></td>
+<td data-label="经过 Helper 创建控制器的第一道检查"><span>否。项目覆盖生效、基础输入开关不变且无后续覆盖时走这一行</span></td>
+</tr>
+<tr>
+<td data-label="GIsHD" style="text-align:right"><span>0</span></td>
+<td data-label="GIsUsingHDInput" style="text-align:right"><span>1</span></td>
+<td data-label="注册到 Lua 的 DFHD_LUA" style="text-align:right"><span>1</span></td>
+<td data-label="经过 Helper 创建控制器的第一道检查"><span>否。单独打开 HD 输入即可使两条路径分开</span></td>
+</tr>
+<tr>
+<td data-label="GIsHD" style="text-align:right"><span>1</span></td>
+<td data-label="GIsUsingHDInput" style="text-align:right"><span>0</span></td>
+<td data-label="注册到 Lua 的 DFHD_LUA" style="text-align:right"><span>1</span></td>
+<td data-label="经过 Helper 创建控制器的第一道检查"><span>是。仍需其余条件通过</span></td>
+</tr>
+<tr>
+<td data-label="GIsHD" style="text-align:right"><span>1</span></td>
+<td data-label="GIsUsingHDInput" style="text-align:right"><span>1</span></td>
+<td data-label="注册到 Lua 的 DFHD_LUA" style="text-align:right"><span>1</span></td>
+<td data-label="经过 Helper 创建控制器的第一道检查"><span>是。仍需其余条件通过</span></td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>Lua 发出模式请求。</strong> <code>10EFBCD4–BD48</code> 分别注册编辑器、Android 和 HD 标志，第三个取 <code>1F5A8214</code> 与 <code>200EB8D1</code> 两字节按位或后是否非零。<a href="file:///F:/dfm-re-kit.tar/dfm-re-kit/artifacts/lua/DFM/YxFramework/Managers/GameFlow/GameFlowManager.lua#L32">GameFlowManager.lua</a> L32–34 在 <code>DFHD_LUA == 1</code> 时取控制器。<a href="file:///F:/dfm-re-kit.tar/dfm-re-kit/artifacts/lua/DFM/YxFramework/Managers/GameFlow/InGameControl/BHDGameController.lua#L130">BHDGameController.lua</a> L130–158、560–581 对等待启动等状态传 false，创建成功后可定时传 true，连接建立也可传 true。与上次布尔值相同则不重复调用。</li>
+<li><strong>原生接收请求。</strong> <code>114F4C28–4C30、4DA4–4DC0</code> 先查 GIsHD，另有 <code>109AA7F8</code> 条件。成功才经 <code>F7BCC8C → 124B2F9C</code> 创建控制器，保存在 Helper+80。<a href="file:///F:/dfm-re-kit.tar/dfm-re-kit/resources/andueprober/dfm-1.201.37119.49/SDK/Packages/DFMGameLaunch.hpp#L239">DFMGameLaunch.hpp</a> L239–249、269–299 与 <code>F7D02E8 → F7BE758–7B4、E874–88C、E99C–9A0</code> 对应。Helper 自身也先比较并写入 +48 的 bEnterSleep，再查 +80。即使 bEnterSleep 已变，控制器仍可能为空。</li>
+<li><strong>父对象建立两个子对象。</strong> <code>F7BB210–2D4</code> 要 +121 的 bEnabled。初始化先后经 <code>F7BB424 → 12A1ED68</code> 和 <code>F7BB480 → 1269C71C</code> 取内存与 CPU 类。两者的 +608 接收模式。CPU 在 <code>F7BC204–24C</code> 同时写目标与当前，内存在模式 1 下返回未完成。父对象 <code>F7BB7EC–830</code> 先存目标，再合并两个返回值。模式 0 时内存子对象可直接清当前模式，按 +204 另选 memreport。</li>
+</ul>
+<p><strong>第二步，分清谁写了哪个字段。</strong> 方法表和字段表可从 <code>1D1CAFA0–AFC0</code> 回查。<code>1D1CAB30/48</code> 给出子对象 CurMode、TarMode 的偏移 40、41。<code>1D1CAEF8、1D1CAF10、1D1CAF28</code> 给出 EcoPhase、LastPhaseFrame、FramesToWait 的偏移 64、72、80。父对象同名模式位在 64、65（<code>1D1CB898/B8B0</code>）。因此子对象的 +64 与父对象的 +64 含义不同。</p>
+<div aria-label="进入 UpdateEcoState 的直接分支 此次调用能否在阶段 4 写回" class="scroller" role="region" tabindex="0"><table class="stack">
+<thead>
+<tr>
+<th scope="col">进入 UpdateEcoState 的直接分支</th>
+<th scope="col">此次调用能否在阶段 4 写回</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="进入 UpdateEcoState 的直接分支"><span><code>F7BBE80</code>，内存 ChangeMode(1)</span></td>
+<td data-label="此次调用能否在阶段 4 写回"><span>先把阶段置 0，再推进到 1</span></td>
+</tr>
+<tr>
+<td data-label="进入 UpdateEcoState 的直接分支"><span><code>F7BC1FC</code>，内存 Update</span></td>
+<td data-label="此次调用能否在阶段 4 写回"><span>当前与目标不同且阶段不等于 4 才跳转。由 3 进 4 后本次直接返回</span></td>
+</tr>
+<tr>
+<td data-label="进入 UpdateEcoState 的直接分支"><span><code>F7C8E68</code>，具名方法 UpdateEcoState</span></td>
+<td data-label="此次调用能否在阶段 4 写回"><span>此跳转没有上述过滤。若被调用且已到 4，等待条件满足就能把 +41 写回 +40</span></td>
+</tr>
+</tbody>
+</table></div>
+<p>三处来自对该版代码段指向 <code>F7BBE8C</code> 的立即数 B/BL 扫描。具名项 <code>1D1CAE08/10/18</code> 分别对应名称、跳转和调用包装。可经 <code>F7C924C–9258</code> 找到所属表，未在所查 Lua 文件中找到这次具名调用。相邻的 ReleaseRenderResources 和 SetGCDisabled 包装在 <code>F7C8E5C/60</code> 直接返回。不能仅凭配置名推导实际执行，更不能由未找到直接调用推出所有间接入口都不可达。</p>
+<p><strong>第三步，按更新次数回放。</strong> 以下为合成输入。初始两对象模式均为 0，目标为 1，控制器已启用。两次更新允许读取同一个计数值。计数差以无符号值比较，当前小于记录起点也可放行，不能把等待 2 和 4 换成秒。</p>
+<div aria-label="计数 内存子对象动作 子当前 / 目标 父当前 / 目标" class="scroller" role="region" tabindex="0"><table class="stack">
+<thead>
+<tr>
+<th scope="col" style="text-align:right">计数</th>
+<th scope="col">内存子对象动作</th>
+<th scope="col">子当前 / 目标</th>
+<th scope="col">父当前 / 目标</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="计数" style="text-align:right"><span>100</span></td>
+<td data-label="内存子对象动作"><span>ChangeMode 使阶段 0 进 1，等 2</span></td>
+<td data-label="子当前 / 目标"><span>0 / 1</span></td>
+<td data-label="父当前 / 目标"><span>0 / 1</span></td>
+</tr>
+<tr>
+<td data-label="计数" style="text-align:right"><span>101</span></td>
+<td data-label="内存子对象动作"><span>未到期</span></td>
+<td data-label="子当前 / 目标"><span>0 / 1</span></td>
+<td data-label="父当前 / 目标"><span>0 / 1</span></td>
+</tr>
+<tr>
+<td data-label="计数" style="text-align:right"><span>102，第一次</span></td>
+<td data-label="内存子对象动作"><span>按 +130 选择是否派发 PSO 工作，进 2，等待 0</span></td>
+<td data-label="子当前 / 目标"><span>0 / 1</span></td>
+<td data-label="父当前 / 目标"><span>0 / 1</span></td>
+</tr>
+<tr>
+<td data-label="计数" style="text-align:right"><span>102，第二次</span></td>
+<td data-label="内存子对象动作"><span>引擎有效时请求 GC，进 3，等 4</span></td>
+<td data-label="子当前 / 目标"><span>0 / 1</span></td>
+<td data-label="父当前 / 目标"><span>0 / 1</span></td>
+</tr>
+<tr>
+<td data-label="计数" style="text-align:right"><span>105</span></td>
+<td data-label="内存子对象动作"><span>未到期</span></td>
+<td data-label="子当前 / 目标"><span>0 / 1</span></td>
+<td data-label="父当前 / 目标"><span>0 / 1</span></td>
+</tr>
+<tr>
+<td data-label="计数" style="text-align:right"><span>106</span></td>
+<td data-label="内存子对象动作"><span>进 4，等待 0，本次结束</span></td>
+<td data-label="子当前 / 目标"><span>0 / 1</span></td>
+<td data-label="父当前 / 目标"><span>0 / 1</span></td>
+</tr>
+<tr>
+<td data-label="计数" style="text-align:right"><span>107、108，只走 Tick</span></td>
+<td data-label="内存子对象动作"><span>Update 在阶段 4 早退</span></td>
+<td data-label="子当前 / 目标"><span>0 / 1</span></td>
+<td data-label="父当前 / 目标"><span>0 / 1</span></td>
+</tr>
+<tr>
+<td data-label="计数" style="text-align:right"><span>107，改为额外调用具名方法</span></td>
+<td data-label="内存子对象动作"><span>条件推演，<code>F7BBEDC–EE0</code> 写回子模式</span></td>
+<td data-label="子当前 / 目标"><span>1 / 1</span></td>
+<td data-label="父当前 / 目标"><span>0 / 1</span></td>
+</tr>
+<tr>
+<td data-label="计数" style="text-align:right"><span>108，接上行再轮询</span></td>
+<td data-label="内存子对象动作"><span>CPU 也已同意，父对象通过检查</span></td>
+<td data-label="子当前 / 目标"><span>1 / 1</span></td>
+<td data-label="父当前 / 目标"><span>1 / 1</span></td>
+</tr>
+</tbody>
+</table></div>
+<p>表末两行是另一条分支。父 Tick 的 <code>F7BBD04–D28</code> 与 <code>F7BBD64–D88</code> 都先调 +648，再进入 <code>F7BBB50</code>。内存 Tick <code>F7BC078</code> 直接返回。父对象在 <code>F7BBB8C–BFC</code> 调子对象 +624，再按 +616 检查当前模式。常规轮询不能自行完成上例的最后写回，是否有额外调用仍缺现场记录。不能据此断定现场永久停滞。</p>
+<h3 id="s6-9">6.9　PSO 日志、GC 请求和实际释放怎样区分</h3>
+<p><strong>这三者需要分别取证。</strong> 构造 <code>13183A04–1C</code> 用 <code>159B928</code> 初始化 +128…135，SDK L129–145 的 bHandlePSO（+130）初值为 1。<code>F7BBF14–24、F7BBFD4–FE0</code> 走完分支即可进阶段 2。<code>F7BC020–2C → 105AD6B8</code> 传工作对象，<code>105AD738–760</code> 可转移其中的回调。所查派发点没有等待缓存清理完成的判断。</p>
+<ol>
+<li><strong>日志只能定位到命令调用之后。</strong> <code>F7C5754–57DC</code> 经引擎虚槽 +672 传 <code>pso.clean 1</code>，随后按日志等级是否至少为 6 选择输出 <code>PSO Cleaned</code>。这里没有按命令返回值或释放字节决定是否输出。<a href="file:///F:/dfm-re-kit.tar/dfm-re-kit/artifacts/lua/DFM/Business/Module/ParamAdjustModule/ParamAdjustModule.lua#L113">ParamAdjustModule.lua</a> L113–118 在 HD 非编辑器回安全屋也会发相同命令。</li>
+<li><strong>回调可以不调用处理函数。</strong> 注册点 <code>15F92FC4–2FFC</code> 对应 <code>pso.clean</code>，旁边的 <code>15F92EC4</code> 属于另一个键 <code>pso.CleanLeastUsed</code>。沿 <code>15F92F90 → 15F909BC → 15F90A08 → 15F90A2C</code>，公共字节 <code>1FEE8C50</code> 为 0 时可跳过两次调用。公共字节为真、偏移 145 和 146 都为 0 时也可跳过。偏移 145 非零时先以 145 调 <code>15FA02E0</code>，返回后重读为 2 就跳过 146。上述地址不在文件有效数据段内，无法从文件给出现场值。</li>
+<li><strong>请求 GC 只表明改了计时和标记。</strong> <code>F7BBF48–78</code> 在引擎指针有效时调 <code>1349F07C(引擎,1)</code>。按第 6.6 节条件选取间隔后，<code>1349F0B4–D0</code> 置 +3264 低位并把间隔加一写入 +3248。没有引擎指针也可以进阶段 3。比较实际释放，至少要对齐同一实例的回调、GC 执行、缓存条目、RHI 待删队列和释放后的内存读数。</li>
+</ol>
+<p>复算见 <a href="file:///D:/GR_DevTest/.planning/2026-12-30-dfm-15/Memory/bhd.json">bhd.json</a>。其中 18 组回调输入假定两个检查点之间的门值稳定，记录的是辅助函数调用序号。实机上即使两次都调用，也不能从次数推出清理量。</p>
+<h2 id="s7">7　已有实测和历史帧能检验什么</h2>
+<h3 id="s7-1">7.1　靶场热切与重启</h3>
+<p><a href="file:///F:/dfm-workspace/reports/LE2110-Stages-20261228.md">既有采集</a> L7、11、62–68、74 与 <a href="file:///F:/dfm-workspace/derived/phone-1.201.37119.49-LE2110-20261228/stages-2234">原始目录</a> 对照。2026 年 12 月 28 日 LE2110，App <code>1.201.37119.49</code>、Res <code>1.201.37119.39</code>、Lgc <code>1.201.37119.49.26</code>。四个进程先后运行。以下为同一武器和初始机位，全部单位 MiB。PSS、RSS 在窗口结束后读，GPU 列取窗口内已观测的最大值。这五窗各仅一个 GPU 内存样本。</p>
+<span class="swipe">可横向滑动查看完整表格</span><div aria-label="窗口 操作 PSS RSS GPU" class="scroller" role="region" tabindex="0"><table class="wide">
+<thead>
+<tr>
+<th scope="col">窗口</th>
+<th scope="col">操作</th>
+<th scope="col" style="text-align:right">PSS</th>
+<th scope="col" style="text-align:right">RSS</th>
+<th scope="col" style="text-align:right">GPU</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>58</td>
+<td>高清重启</td>
+<td style="text-align:right">2158.0</td>
+<td style="text-align:right">2330.7</td>
+<td style="text-align:right">520.91</td>
+</tr>
+<tr>
+<td>61</td>
+<td>同进程热切流畅</td>
+<td style="text-align:right">2178.5</td>
+<td style="text-align:right">2353.3</td>
+<td style="text-align:right">521.10</td>
+</tr>
+<tr>
+<td>70</td>
+<td>流畅重启第一段</td>
+<td style="text-align:right">2262.6</td>
+<td style="text-align:right">2434.2</td>
+<td style="text-align:right">566.54</td>
+</tr>
+<tr>
+<td>71</td>
+<td>流畅重启第二段</td>
+<td style="text-align:right">2259.8</td>
+<td style="text-align:right">2430.5</td>
+<td style="text-align:right">566.55</td>
+</tr>
+<tr>
+<td>82</td>
+<td>恢复高清重启</td>
+<td style="text-align:right">2165.3</td>
+<td style="text-align:right">2335.7</td>
+<td style="text-align:right">555.62</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>能排除的绝对命题</strong>是“切流畅必定立刻降低这些读数”。58→61 的差为 +20.5、+22.6、+0.19。重启后 70、71 也均比 82 高。只比各进程从大厅到初始机位，55→58、67→70、79→82 的 PSS 增量为 171.3、261.7、198.1。对象重叠、顺序、缓存、后台活动与实际生效质量项未控制，不能据此反推流畅更耗内存或某类池涨了多少。PSS、RSS 和 GPU 读数不能相加。</p>
+<p><code>samples.py</code> 对 19 个有效窗口逐一查 summary、gpumem 原始字节、索引表、trace 与 presentation 的 SHA-256。15 窗仅一个 GPU 内存样本，GPU 频率或忙碌度样本量不能移作内存样本量。另有 <code>02_selector</code> 的 4 秒试采，缺相同口径结果，不入 19 窗。采集配置给出帧时间线、进程和 GPU 统计，正式窗还含 GPU 频率和总内存事件，没有资源级 LOD、池计数与关卡引用的联合序列。三组主缓存与对应掩码各自哈希相同，只能说明这些文件的内容。旧场景的文件句柄留存也不能证明相应层在渲染。没有用此靶场代替 Tide 或正式烽火地图。</p>
+<h3 id="s7-2">7.2　实际绑定到的图像</h3>
+<p><a href="file:///F:/dfm-workspace/reports/Frame-Samples-20261228.md">历史帧</a> 的版本未知。逐帧核原 RDC、清单、frames.db 的 SHA-256，再用既有解析事件、描述符和图像表重建绑定，同索引逐项比对。没有在本轮重新回放或在线采集。<code>J3H@1324</code> 是定位例，pass 275，实例 78。15 帧共 3489 次 draw，18590 项 SAMPLED_IMAGE 或 COMBINED_IMAGE_SAMPLER 绑定，其视图 base_mip 均为 0 且级数覆盖所建图像。它能约束该帧图像视图范围，无法给出像素实际访问级、原始 Cook 全链或 GPU 完成时间。</p>
+<p>按帧内 image ID 去重再合计数量，得 2640 个图像出现项，2119 个有多级，2276 个为 ASTC。对于深度为 1、块为 x×y 的 ASTC，按各级 <code>ceil(max(1,w&gt;&gt;i)/x) × ceil(max(1,h&gt;&gt;i)/y) × 16 × layers</code> 累加。只计纹理块，未计布局、对齐、页表、驱动、其他格式和未绑定对象。不能跨帧把这些字节加成显存。</p>
+<div aria-label="配对 H 帧块量 MiB L 帧块量 MiB H−L 字节" class="scroller" role="region" tabindex="0"><table class="stack">
+<thead>
+<tr>
+<th scope="col">配对</th>
+<th scope="col" style="text-align:right">H 帧块量 MiB</th>
+<th scope="col" style="text-align:right">L 帧块量 MiB</th>
+<th scope="col" style="text-align:right">H−L 字节</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="配对"><span>J1</span></td>
+<td data-label="H 帧块量 MiB" style="text-align:right"><span>114.519</span></td>
+<td data-label="L 帧块量 MiB" style="text-align:right"><span>114.516</span></td>
+<td data-label="H−L 字节" style="text-align:right"><span>2704</span></td>
+</tr>
+<tr>
+<td data-label="配对"><span>J2</span></td>
+<td data-label="H 帧块量 MiB" style="text-align:right"><span>108.360</span></td>
+<td data-label="L 帧块量 MiB" style="text-align:right"><span>108.806</span></td>
+<td data-label="H−L 字节" style="text-align:right"><span>−467856</span></td>
+</tr>
+<tr>
+<td data-label="配对"><span>J4</span></td>
+<td data-label="H 帧块量 MiB" style="text-align:right"><span>110.565</span></td>
+<td data-label="L 帧块量 MiB" style="text-align:right"><span>106.945</span></td>
+<td data-label="H−L 字节" style="text-align:right"><span>3796400</span></td>
+</tr>
+<tr>
+<td data-label="配对"><span>P1</span></td>
+<td data-label="H 帧块量 MiB" style="text-align:right"><span>101.243</span></td>
+<td data-label="L 帧块量 MiB" style="text-align:right"><span>99.353</span></td>
+<td data-label="H−L 字节" style="text-align:right"><span>1981280</span></td>
+</tr>
+<tr>
+<td data-label="配对"><span>P2</span></td>
+<td data-label="H 帧块量 MiB" style="text-align:right"><span>148.813</span></td>
+<td data-label="L 帧块量 MiB" style="text-align:right"><span>146.912</span></td>
+<td data-label="H−L 字节" style="text-align:right"><span>1992640</span></td>
+</tr>
+<tr>
+<td data-label="配对"><span>P3</span></td>
+<td data-label="H 帧块量 MiB" style="text-align:right"><span>170.716</span></td>
+<td data-label="L 帧块量 MiB" style="text-align:right"><span>170.716</span></td>
+<td data-label="H−L 字节" style="text-align:right"><span>0</span></td>
+</tr>
+<tr>
+<td data-label="配对"><span>P4</span></td>
+<td data-label="H 帧块量 MiB" style="text-align:right"><span>107.474</span></td>
+<td data-label="L 帧块量 MiB" style="text-align:right"><span>106.571</span></td>
+<td data-label="H−L 字节" style="text-align:right"><span>946784</span></td>
+</tr>
+</tbody>
+</table></div>
+<p>七对中五正、一负、一平。J1 全量只差 2704 B，多级首层差却为零。J3H 单列，380 次 draw、2120 项绑定、238 个图像、209 个 ASTC，块量 190383024 B（181.563 MiB）。其中多级 ASTC 首层合计 77878928 B。把首层都去掉只是算术上限例，资产组下限、强留、非流送和其他引用都会改变可释放量。不能将 H/L 文件名直接映射到本版 AndroidMemoryFeature 的行、列。</p>
+<h3 id="s7-3">7.3　热图查询本身可能改变观测对象</h3>
+<p>对照 <a href="file:///F:/dfm-workspace/reports/Perf-Heatmap-Route-20261229.md">热图采集路径</a> L41–49、<a href="file:///F:/dfm-workspace/reports/Perf-Heatmap-Build-20261229.md">组件统计</a> L42–53、77–89，重查本版虚槽和调用。比较时先固定同一份记录，再区分采样前后。</p>
+<ul>
+<li><strong>读之前还做了什么。</strong> <code>92DDC14–DC38</code> 先问管理器 +160，<code>1036C19C</code> 只判 +48 指针。子对象表 <code>1EBF6C20</code> 的 +344 进 <code>1B172214</code>。取得 +2088 锁后传 1 调 <code>1B1704D8</code>。管理器 +1128 非零时 <code>1B1704F8–050C → 13AD4D60 → 10A977C4</code> 可用零步长循环推进，<code>10A97D50/7F24</code> 可清该字段。<code>1B170510–0590 → 13AD4D64 → 10DB2FBC</code> 还可走第 2.1 节的池更新，<code>10DB301C–3038</code> 处理记录、刷新设置。<code>10DB41BC–41F4 → 10DB42C4</code> 可把待加入资产变为正式记录，<code>10DB441C–4440</code> 初值取下限。即使查询参数本身没有改变画质，也不能假定它只复制上一时刻的数据。</li>
+<li><strong>查什么。</strong> <code>1B172240–22B8</code> 对非空记录取 k=max(V,H)，无符号 k−1 ≤15 时把有符号 B(k) 累加到 +196 指定的 64 位和，按 0/1/2 三种有效类型。读取上界宽于正常填表范围。<code>92DDC3C–DC68、DCFC</code> 以视角结构起点 sp+128 计，+120/+124/+128 留低 32 位。<code>925444C、4498、57E0–57EC、5734</code> 的 RequiredTexturePool 和 RequiredStaticMeshPool 按无符号数转 float，<code>92EF2A4–F2B4</code> 还可按大值聚合。单次贡献 2²⁴+1 B 转为 2²⁴，合计 4 GiB 留低位为 0，4 GiB−1 转 float 可舍入为 2³²。不得根据显示值反推精确原始总字节。下一槽 +352 在该表为 <code>1B1722BC ret</code>，清零缓冲再复制的 Resident 等字段不提供实际驻留证据。</li>
+<li><strong>和预算在哪分开。</strong> 假设同一批有效记录的普通、合并、静态、骨骼尺寸依次为 4、3、2、1 MiB，未受保守保持或上下限影响。热图三个和换算为 7、2、1。G/M/S 均分开时预算四项为 4、3、2、1，M 归并且 G 正时， T=4+2+1=7，G=3，M=S=0。<code>1B172338</code> 仅减 D 时热图可保持不变，<code>1B172384–238C</code> 同时限 V/H 时则可能变小。位置上的 <code>MeshMemorySize</code> 另经场景筛选与去重，<code>92E3B70/74/9C</code> 的 TotleMemorySize 和 MeshMemorySize 分别右移 20 和 10 位。不能用位置值、视角值或降级前超额互相替换。</li>
+</ul>
+<h3 id="s7-4">7.4　关闭网格分池后，超额值仍可能大于零</h3>
+<p><strong>先确认扣减来自哪里。</strong> <code>110425E8–25F8、1156E37C–E38C</code> 两个示例先走撤销，再看资产 +62 位 3 决定是否进入登记。<code>11042254–229C、107C7FE4–802C</code> 有父链与管理器检查，子对象表 +232/+240 对应 <code>1B170D68/0E1C</code>。StreamingIndex 为 −2 才重查资产虚槽 +368 的五段费用、扣 +1192 或 +1200、重置 −1。若两次调用间五段和从 9 变 8，单看这对加减会留 1。缺少同一对象的中间更新序列，不能把这个算例称为泄漏。</p>
+<p><code>10AA4494–453C、1156E57C–E634</code> 检查自身到父链 +24 掩码 0x30、管理器、<code>10AA42C0–4458</code> 的资产 +62 与 10 按位与等于 8，且总级数严格大于 +624 下限。通过时 +200/+208 走 <code>110A2D6C/2D64</code>，传类型 1/2。<code>110A2DB8–2E04</code> 常规路径把指针和类型分存 +824、+840，+52 先为待加入下标，<code>10DB41BC</code> 再改正式下标。未通过且回退时管理器可用，+216/+224 调 <code>1B170C20/0CC4</code> 加上五段和并写 −2。若外层位 3 为零，连这次登记也能跳过。不能把所有 NeverStream 资产都计到 +1192。加减入口与 <code>1B170ED0/0EEC</code> 受开关控制的两个 getter 分开。</p>
+<p><strong>再看归并是否连同扣减清零。</strong> <code>10BB3388–33D0</code> 先按 CheckNonStreaming 扣项，再按配置 M/S 分支。<code>10BB3BDC–3BFC</code> 清 x7 和 x4 这两个需求，<code>3480–3494</code> 在仅 S 合并时清 x4。随后的 <code>33F8–3404、3420</code> 仍取 x7 减 x9，而 x9 已经扣过 +1192。设配置 M=0、S=0、T 正，进入常规结算，并且引擎策略、阈值、时序条件都通过。</p>
+<span class="swipe">可横向滑动查看完整表格</span><div aria-label="任务内 M 槽 MiB +1192 MiB 扣减开 归并后 M 需求 有效 M StaticMeshPoolUsed 严格大于 50" class="scroller" role="region" tabindex="0"><table class="wide">
+<thead>
+<tr>
+<th scope="col" style="text-align:right">任务内 M 槽 MiB</th>
+<th scope="col" style="text-align:right">+1192 MiB</th>
+<th scope="col">扣减开</th>
+<th scope="col" style="text-align:right">归并后 M 需求</th>
+<th scope="col" style="text-align:right">有效 M</th>
+<th scope="col" style="text-align:right">StaticMeshPoolUsed</th>
+<th scope="col">严格大于 50</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:right">0</td>
+<td style="text-align:right">51</td>
+<td>是</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">−51</td>
+<td style="text-align:right">51</td>
+<td>是</td>
+</tr>
+<tr>
+<td style="text-align:right">0</td>
+<td style="text-align:right">50</td>
+<td>是</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">−50</td>
+<td style="text-align:right">50</td>
+<td>否</td>
+</tr>
+<tr>
+<td style="text-align:right">40</td>
+<td style="text-align:right">51</td>
+<td>是</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">−11</td>
+<td style="text-align:right">11</td>
+<td>否</td>
+</tr>
+<tr>
+<td style="text-align:right">0</td>
+<td style="text-align:right">51</td>
+<td>否</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0</td>
+<td>否</td>
+</tr>
+</tbody>
+</table></div>
+<p>表中第三行只用于隔离槽值的作用。由旧 (45,0,40,0) 改到新 (45,0,0,0)，R=5 时 d=−45，正常重写会清 M。即使把 T 一次增到 90 使 d=0，T 增量 45 仍超过半预留。不能把这两种操作当成旧槽保留的证据。实际 Android 项目和三行内存表的 M 都为正。这里给的是条件边界，未在实机上观察到零池触发。</p>
+<p>还可以一般化。限第 2.2 节的常规正池、无比例重算，旧 G 非负且三项比较能精确表示。如果保留旧槽，则</p>
+<p><code>ΔT+ΔM+ΔS ≥ R+旧G</code>，同时 <code>ΔT ≤ R/2、ΔM ≤ R/4、ΔS ≤ R/4</code>。</p>
+<p>三上限之和只有 R。因此旧 G 须为零，且三项都恰达上限，另需通过 G 和总量条件。新 M 从 40 降到 0 时，即使另两项刚好顶格，R=5 仍差 41.25 MiB 加旧 G。单精度舍入无法在本例弥补这个差距。<code>finalchecks.py</code> 以四分之一 MiB 为步长枚举 17×12×12=2448 组，只有 (2.5,1.25,1.25) 留旧。量级很大或差一字节时仍按实际单精度比较，不把精确等式当成所有输入的充要条件。</p>
+<h3 id="s7-5">7.5　看到 Trim 日志能否认定系统要求降池</h3>
+<p>不能。<code>87B0044–0064</code> 以 <code>200E0558</code> 为委托，<code>adr x2,#1024</code> 指向 <code>87B0450</code>，句柄存 +80，<code>87B0688、06A8–06B0</code> 可移除。<code>87B04D8–0500</code> 读策略对象 +172，字面 <code>3125DB2</code> 为 <code>OnTrimMemory, LastAvailableMemory=%.2fMB</code>。这个量来自策略对象，不能当成同刻新采样。</p>
+<ul>
+<li><strong>反向定位广播者。</strong> <code>10C2A7B0</code> 的第二参数落栈 +28，<code>10C2B42C</code> 读回。走到 <code>B494–B4A0</code> 时，若 <code>gc.SkipTrimWhenMark</code> 为零或参数位 0 置位，<code>B56C–B574</code> 调 <code>10C2BB74(1)</code> 再回主线，随后仍可到 <code>B4FC–B500</code>。<code>197E48EC–48F4</code> 把该开关绑到 <code>1F5AA144</code>，文件初值 1。另一段 <code>10C2ADE4–ADFC</code> 在该开关零或参数位清时可调用同函数。三个直接调用点还包括 <code>107D1C9C</code>。<code>1215C0D4</code> 调 GC 后也有 <code>1215C1B0–C1C8 → 10C06BEC</code> 对同表的广播入口。</li>
+<li><strong>检查消费者。</strong> Memory_Trim 的 <code>10C2BC88–BCC0、BCFC–BD40</code> 以 16 字节步长遍历，非空有效项调虚槽 +88，之后另有全局对象 +64。<code>122029E0 → 1193B33C</code> 也是订阅者。<code>1193B3A4–B3C0</code> 的表 <code>1E8EE810</code>，槽 <code>1E8EE868 → 19640CA8</code>，经掩码和指针检查可到 <code>19640D40、D4C → 13AC75D4 → 102D2BD8</code>。这只支持有条件清指针，无法指定资源种类和归还字节。低内存预警 <code>200E0538</code>、PreGC <code>2011DFC0</code> 与这里的表地址不同。</li>
+</ul>
+<p>因而一次引擎主动 GC 足以作为来源反例。要识别系统起因，至少需把外部事件、调用栈、GC 入参、委托执行和四项写入时间对齐。</p>
+<h3 id="s7-6">7.6　大厅压力释放保留的是关卡名</h3>
+<p><code>LuaMemoryPolicy.lua</code> L39–62 与 <code>LuaMemoryReleaser.lua</code> L50–59 先选策略。MemoryWarning、ForceBackConfirm 的 Level 项要求前端分支，通过时传 Range。SOLMatchSuccess 的 LevelNoMatch 项传 HallMatch。<code>LevelLoadManager.lua</code> L689–724 执行以下处理。</p>
+<ol>
+<li>取当前子场景、MainFlowLobby、HallHero 和传入忽略项的第一返回数组，按关卡名求并集。枚举时再跳过正在加载、当前、主大厅和忽略项。HallHero 的名字已经受保护。枚举其他场景时将未受保护的名字逐个插入候选数组，缺失数组在此直接用空表。</li>
+<li>正在加载只使该场景免于本次枚举。设加载中的场景和另两个可删场景都引用 f，f 未进入保护集，则另两个场景仍各可提交一个 f。真实的同名入口是 <code>LuaGlobalConst.lua</code> L147、161 的 HallMall=7 与 HallWeaponShow=21，均查 <code>WeaponShow</code>。这证明可能重复，不能推出现场一定重复或底层执行两次。</li>
+<li>L589–598、648–653 先对有效世界设隐藏，再请求异步卸载。L414–425 未加载可直接触发回调，已加载向内部传 true。L285–315 新任务可等 Hidden，已完成任务可直接返回，超时或在办任务可复用监听。L342–354 成功才清已加载编号。L497–520 有以整组回调清加载标记的路径，L596–598 的空列表加整组回调只报丢回调日志。此处压力调用没有传整组回调。隐藏、任务完成、包不可达和显存返回必须分别计时。</li>
+</ol>
+<p><strong>从名字追到主备数组。</strong> <code>Business/Misc/DFMGlobalConst.lua</code> L1269–1298、1376–1395 把 HallHero、HallMatch、Range 分别映到 <code>Operator24、MatchNew、ShootingArea</code>。MainFlowLobby 和 MPModeSelector 走特殊入口。<code>HallLobbyHelperTool.lua</code> L65–100、165–177 结合模式、主流程和活动选择 arena、saeed、anais、blasting、activity_sol、activity_mp、sol、mp 等键，空缺可回到 default。枚举见 <code>LevelGlobalConst.lua</code> L81–92。</p>
+<div aria-label="普通入口 主大厅入口 共同判定" class="scroller" role="region" tabindex="0"><table class="stack">
+<thead>
+<tr>
+<th scope="col">普通入口</th>
+<th scope="col">主大厅入口</th>
+<th scope="col">共同判定</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="prose" data-label="普通入口"><span><code>119E4528 → 119E45F8 → 15BAB630</code> 查 MiniWorldSceneSubLevels</span></td>
+<td class="prose" data-label="主大厅入口"><span><code>1175B93C → 1175BA0C → 11F2C4BC</code> 查 LobbyMiniWorldSceneSubLevels</span></td>
+<td class="prose" data-label="共同判定"><span>未命中走空结果分支。命中均调 <code>15BAB00C</code>。Hall.hpp L4413–4447，DFMGlobalDefines.hpp L19884–19909</span></td>
+</tr>
+<tr>
+<td class="prose" data-label="普通入口"><span>SubLevels 为行 +24，FallBackSubLevels 为 +40，PriorityLevel 为 +56</span></td>
+<td data-label="主大厅入口"><span>大厅行继承上述字段，+64 起另有 DisplayType</span></td>
+<td class="prose" data-label="共同判定"><span><code>15BAB050–B124、B1B8–B23C、B248–B2C0</code> 以 24 字节步长按主数组个数迭代。<code>1252A848、A8A8</code> 普通优先级读 +56</span></td>
+</tr>
+</tbody>
+</table></div>
+<p>存在性检查在 Lua 初始开启。<code>15BAB2F8 IsExistResource</code> 检查主项，失败且回退数组有同一索引才检查替代项。两者失败则把<strong>原主项</strong>记进缺失列表。关闭检查则直接遍历主项。合成例中主 ABC、备 XY、可用 AY，开检查得到 AY 和缺失 C，关得到 ABC 和空缺失。<code>Objects.txt</code> L114637、116292 有普通表包和 DataTable，L186984、187124、187197 有三个 WeaponShow 世界对象。它们没有给出表行。<code>pak_files</code> 6017 条、<code>pak_data</code> 4932 条、<code>packs.loose</code> 1067 条、<code>extra.asset</code> 6657 条、可读配置、外表、Lua、资源引用 TSV 和对象清单均未补出可按键还原的两表行值。最小缺件是选中行的主备数组和当时包可用性。</p>
+<p><strong>正常容量策略另算。</strong> <code>DFMGlobalConst.lua</code> L1269–1272 常驻名单为 MainFlowLobby 和 WeaponAssemble。后者并未因此直接并入压力保护。<code>LevelSubStageStrategy.lua</code> L35–129 与 <code>LevelGlobalConst.lua</code> L14–27 给 1…5 档上限 5/8/10/15/20，异常回 Low，HD 路径取 VeryHigh。外层对非加载请求早退。永久子场景分支 L82 附近少传一个实参，内部第四参有默认 true，不能一概照普通场景的检查参数推算。</p>
+<p>默认新策略 L130–212 要常驻加普通严格超限且普通非空。普通项按卸载优先级、场景优先级、进入时间升序，跳过本次场景。首轮可只把候选写到 <code>_pendingPross</code>。已有候选且本轮选出项时，从旧 pending 建按名表，L169–170 循环遍历其他项却传本次形参 subStage。L179 把 <code>#needRemoveLevels</code> 与另计的 removeCount 比较。纯字符串键普通表的序列长度为 0，不能当键数。整组分支 L187 传本轮候选，逐项分支 L192–193 在回调时再读 pending。L204 写候选属于 else。缺少实际栈与回调交错记录，不能从代码形状认定现场漏卸或错卸。</p>
+<h3 id="s7-7">7.7　UI 同时有五类判断，门槛不能相互替代</h3>
+<p>低状态见 <code>UIManager_LayerLogic.lua</code> L43–72、806–821 与 <code>MemoryUtil.lua</code> L7–46。<code>r.GUILowMemoryEnable==1</code> 或逻辑低设备即可。AndroidMemoryFeature L723–729 超低行六列均请求 1。<code>1130A29C → 1130A34C → 1130A5A0/A5A4</code> 与 <code>1130A2EC、9C15A1C</code> 分别确认逻辑设备读整 GiB 的 +96 和原字节 +104。<code>_OnLowMemoryWarning</code> 在本文件是空函数。下面五条均可从其他入口进入。</p>
+<div aria-label="路径 读取与门槛 后果及反例" class="scroller" role="region" tabindex="0"><table class="stack">
+<thead>
+<tr>
+<th scope="col">路径</th>
+<th scope="col">读取与门槛</th>
+<th scope="col">后果及反例</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="路径"><span>定时处理最老项</span></td>
+<td class="prose" data-label="读取与门槛"><span>LayerLogic L65–72、631–746。低状态且无句柄时传 10/20/30/60/60 和次数参数 0。要 bRePoolEnable。移动端管理器有效才会因等级 &lt;3 退出，<code>88161D4</code> 读 Engine+3284</span></td>
+<td class="prose" data-label="后果及反例"><span>栈与主 Bundle 各目标 1。已销毁项、队首是 BaseUIView 或空 Bundle 会影响进展。Sub 另要求主映射非空，目标 floor(0.382×长度)，长度 2/3/5/6 得 0/1/1/2。无效管理器没有等级早退</span></td>
+</tr>
+<tr>
+<td data-label="路径"><span>阻止新条目回池</span></td>
+<td class="prose" data-label="读取与门槛"><span>LayerLogic L827–883、InsLogic L503–532。要求低状态及 <code>LUA_CHECK_MEMORY_USAGE</code>，后者在 UIGlobalConst L639 初始为 false，UIReleaseUtil L462–469 可改。未保护或强制刷新时才重采，A&lt;100 MiB 进入</span></td>
+<td class="prose" data-label="后果及反例"><span>五行保护额度均 0，<code>0≤#deUIList</code> 连空列表都可拒收。非 Sub 导航可主动查，旧保护位也会被读。已保护时普通查询可保持，定时参数 60 强制查，A=100 退出。若仍低，检查内可重排，外层 L883 又清句柄字段，不能保证句柄始终代表下一次任务</span></td>
+</tr>
+<tr>
+<td data-label="路径"><span>返回大厅确认</span></td>
+<td class="prose" data-label="读取与门槛"><span>TopBar L285–292 在关闭后查。CommonBarInputLogic L35–72 要窗口开、低状态、剩余栈 &gt;1、上次回调为 0 或相隔至少 30 秒，A 严格低于默认 50，非零强制值可替代</span></td>
+<td class="prose" data-label="后果及反例"><span>确认回调才 PopAllUI、走 MemoryTool L30–31 的 ForceBackConfirm 并更新时间。A=50 不弹，开着 100 保护时仍可拒收入池。该入口未检查上述 LUA_CHECK_MEMORY_USAGE</span></td>
+</tr>
+<tr>
+<td data-label="路径"><span>武器图标</span></td>
+<td class="prose" data-label="读取与门槛"><span>RuntimeIconTool L172–173、193–239。非编辑器且满足非 HD 或主机，直接看 GUILowMemoryEnable=1</span></td>
+<td class="prose" data-label="后果及反例"><span>请求大厅上限 3、边长 1024，局内 4、512，总创建数 4。非主机设备等级 ≤3 还请求关阴影，等级 0 可请求低网格。之后 HandleRTICompress 先设合并 512、大厅 3。局外非 HD 非编辑器若 r.RTICompress=1，再改 256、2。AndroidScalability L1719、1757、1789 给出该条件。图标上限没有给出纹理实占</span></td>
+</tr>
+<tr>
+<td data-label="路径"><span>路径缓存</span></td>
+<td class="prose" data-label="读取与门槛"><span>InsLogic L16–100，UIGlobalConst L826–889。<code>GetDeviceLevelByQcc("level6")</code> 选行，运行时 UI 上限 3/5/10/15/20，图片 10/15/20/30/40 MiB。两项缺配置按无穷，定时参数低态 1200、普通 1800</span></td>
+<td class="prose" data-label="后果及反例"><span>非 Game 分别以估算值 ≥ 上限清各自引用，Game 跳到重排。<code>1130AAC0 → 1130AC98 → 1130AE64–AE9C</code> 有 Android Java 查询，LUA 的五行不能当作物理分档表。Timer.lua L12–24、49–92 初始新实现传 SetRate 和 SetNum，实际回调次数和时间待查</span></td>
+</tr>
+</tbody>
+</table></div>
+<p>这里 A 来自 <code>MemoryUtil.GetCurrentAvailableMemory</code>。无效管理器返回 0，有效时 GameCore.hpp L3089–3111，<code>8816140 → 87B0A48、87B0AD0–0AEC → FE4DC6C → 12468B48</code> 从统计 +64 取字节，先无符号转单精度除 1024，再乘 1/1024。和第 6.6 节先截整 MiB 的判断不同。假定启用上述全部判断、管理器有效、低态、使用默认等级门槛、栈与时间均满足，重新检查可得下表。</p>
+<div aria-label="A（MiB） 通过定时清老项的等级门 保护拒收 低于返回门槛" class="scroller" role="region" tabindex="0"><table class="stack">
+<thead>
+<tr>
+<th scope="col" style="text-align:right">A（MiB）</th>
+<th scope="col">通过定时清老项的等级门</th>
+<th scope="col">保护拒收</th>
+<th scope="col">低于返回门槛</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="A（MiB）" style="text-align:right"><span>300</span></td>
+<td data-label="通过定时清老项的等级门"><span>否</span></td>
+<td data-label="保护拒收"><span>否</span></td>
+<td data-label="低于返回门槛"><span>否</span></td>
+</tr>
+<tr>
+<td data-label="A（MiB）" style="text-align:right"><span>299</span></td>
+<td data-label="通过定时清老项的等级门"><span>是</span></td>
+<td data-label="保护拒收"><span>否</span></td>
+<td data-label="低于返回门槛"><span>否</span></td>
+</tr>
+<tr>
+<td data-label="A（MiB）" style="text-align:right"><span>100</span></td>
+<td data-label="通过定时清老项的等级门"><span>是</span></td>
+<td data-label="保护拒收"><span>否</span></td>
+<td data-label="低于返回门槛"><span>否</span></td>
+</tr>
+<tr>
+<td data-label="A（MiB）" style="text-align:right"><span>50</span></td>
+<td data-label="通过定时清老项的等级门"><span>是</span></td>
+<td data-label="保护拒收"><span>是</span></td>
+<td data-label="低于返回门槛"><span>否</span></td>
+</tr>
+<tr>
+<td data-label="A（MiB）" style="text-align:right"><span>49</span></td>
+<td data-label="通过定时清老项的等级门"><span>是</span></td>
+<td data-label="保护拒收"><span>是</span></td>
+<td data-label="低于返回门槛"><span>是</span></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>次数为 0 的定时器仍会触发。</strong> 低状态且没有旧句柄时，UI 通过 <code>DelayCallSomeTimes</code> 登记清理最老项的回调。周期取五档中的 10、20、30、60、60，缺配置时回退到 180。次数 0 让计时器跳过按次数停止的判断。回调后状态仍为 3 才会重新入队。即便每次都触发，若移动端管理器有效且等级低于 3，清理函数仍会提前返回。</p>
+<p>默认 C++ 实现先处理活动队列，再接纳新登记的计时器。对已经激活的一项，<strong>剩余量严格小于本次步长</strong>才触发。以下用恰好能表示的输入演算，单位沿用计时器参数。</p>
+<ul>
+<li>周期和剩余量都为 10，步长也为 10。本次不调用，结束时余量为 0。下次步长若为 0.25，调用一次，重新入队后余量为 9.75。</li>
+<li>从相同初值一步走 35，本次只调用一次，跨过的周期不逐次补调。未取消且次数为 0 时，下一次还差 5。若次数为 1，或回调内取消了当前句柄，则不会重新入队。</li>
+</ul>
+<p>备用 Lua 实现用累计量大于等于周期判断，恰好相等就调用，也只对正次数计数。<code>Timer.lua</code> L125 的 <code>setdefault(targetCount, 1)</code> 只在参数为 nil 时才用 1，传入的 0 会原样保留。见 <code>Core/Library/LuaFunctions.lua</code> L7–13。<code>TimerManager.lua</code> L6–8、52–70 在构造时检查是否需要注册 Lua 更新。以上比较假设该实现已在更新且计时器未暂停。</p>
+<p>进入非加载流程时，UI 会取消旧句柄、置空并重新检查低内存状态。Reset 和 Destroy 也会取消。另两处 <code>InitGuardExitCheckTimer</code> 和 <code>InitStubCheckTimer</code> 用的是单次 <code>DelayCall</code>，后续检查要靠再次登记（LayerLogic L870–883、InsLogic L65–100）。复查现场要同时记录计时器实现、实际步长、流程变化与清理前后队列长度，才能区分未到期、已取消、检查未过和实际淘汰。</p>
+<p>依据见 <code>Timer/Timer.lua</code> L12–24、49–98、277–292，<code>UIManager_InsLogic.lua</code> L14、35、58，<code>UIGlobalConst.lua</code> L832、845、858、871、884 和 <code>UIManager.lua</code> L327–361、387–401、494–509。<code>10EF90B8–90EC</code> 取 <code>1BB767C0</code> 的注册表。<code>SetRate</code> 写记录 +56，<code>SetNum</code> 写 +60，<code>ClearTimer</code> 将 +68 置 5。更新中对当前项加偏移 48，故读 +108 检查次数，读 +116 检查状态。见 <code>10872354–25B8、106A3508–3524、10C5B21C–24C、10C5B348–39C、10C5B420–43C、10C5B640–69C、10C5B78C–7A4、10C5B99C</code>。</p>
+<h3 id="s7-8">7.8　清缓存计的是什么，何时才走 GC</h3>
+<p><strong>图片路径和持有引用有不同的表。</strong> <code>UIManager_ResLogic.lua</code> L5–19 建运行时 UI 共享组，<code>stubUIImageRes</code> 未传组名。<code>ResImageUtil.lua</code> L17–40 先查路径缓存，未中走 <code>ResourceManager.lua</code> L4、39–49 的默认快载。<code>117366A4–6728</code> 对第二个 Lua 实参的表分支保存批次 +32。<code>117372CC</code> 和 DFMLuaSupport.hpp L977–981 对应的 <code>15F23C08</code> 都调 <code>11CA2C58</code>。<code>11CA2D40、2EBC、2F74–2FE0</code> 在有效状态取 <code>_mapPath2ResRefs</code>（<code>2864324</code>）及表索引。<code>306C–31E0</code> 每项步长 24，成功路径压入路径和对象，+32 非空时可复制两个 16 字节值，<code>31C0</code> 按保存索引写表，<code>31CC</code> 再按 −3 写返回表。<code>1086A448–A44C、A5AC–A5F8、A6AC–A6B0</code> 可核键值位置和出栈。<code>32A4</code> 以后再处理回调。这里有表和状态有效性的前置条件。</p>
+<ul>
+<li>慢路径 <code>ResourceManager</code> L81–95 显式 AddResRef。快路径运行时 UI 完成回调 <code>UIManager_ResLogic</code> L367–381 也有 MergeResRefs。<code>ResStub</code> L125–167、210–248 区分路径表与 <code>_mapPath2AcquiredRef</code>。同路径可替换，未取得才登记。图片所查回调只转交结果。未由快载的那一次写表推导出两张表必然相等。</li>
+<li><code>ResStub</code> L367–376 以路径表求和。ResourceManager L14、201–209 无效对象给 0，默认 EstimatedTotal=1。DFMLuaSupport.hpp L983–987、<code>11B4DCD4 → 11B4DDC0、DE10–DE54</code> 以模式非零置 1，调用对象虚槽 +368，合计五个 64 位量，转单精度字节。<code>ResScalingUtil</code> L3–10 在累加后除 2²⁰。两条路径若各指同一估算 5 MiB 的对象，可计 10 MiB，唯一对象数仍是 1。单对象 10 MiB 减 1 B 转换后仍不足 10，30 MiB 减 1 B 已可舍入至 30。</li>
+<li>清图片入口 <code>UIManager_ResLogic</code> L289–290 调 <code>ResStub</code> L298–317，复制旧表、重置引用及所有者表，只对原 acquired 真项调用 <code>_FreePathRef</code>。L64–95、158–167 共享项还需走持有计数，非共享且有效才直接 RemoveRef。清除强表也可能改变可达性。以上不能指定释放字节。</li>
+</ul>
+<p><strong>清池到回收之间还有三道门。</strong> <code>LuaMemoryPolicy</code> L23–62、<code>LuaMemoryReleaser</code> L89–106 给出检查位 1、立即调用位 2、立即 UE 位 4。下表假定常规未覆盖路径、有效子系统和实例、使用文件初值。</p>
+<div aria-label="入口 位值 进入 UI 清理之后能走到哪一步" class="scroller" role="region" tabindex="0"><table class="stack">
+<thead>
+<tr>
+<th scope="col">入口</th>
+<th scope="col" style="text-align:right">位值</th>
+<th scope="col">进入 UI 清理之后能走到哪一步</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="入口"><span>PreUEGC</span></td>
+<td data-label="位值" style="text-align:right"><span>0</span></td>
+<td data-label="进入 UI 清理之后能走到哪一步"><span>不再调用 CheckFullGC</span></td>
+</tr>
+<tr>
+<td data-label="入口"><span>MemoryWarning、ForceBackConfirm</span></td>
+<td data-label="位值" style="text-align:right"><span>1</span></td>
+<td data-label="进入 UI 清理之后能走到哪一步"><span>距上次检查通过未满 30 秒可返回，等于 30 才可过。默认调 Lua 一次，UE 延迟 −1 使本入口返回</span></td>
+</tr>
+<tr>
+<td data-label="入口"><span>UObjectWarning</span></td>
+<td data-label="位值" style="text-align:right"><span>5</span></td>
+<td data-label="进入 UI 清理之后能走到哪一步"><span>仍有 30 秒门，过后才可调 Lua 及强制 UE 入口</span></td>
+</tr>
+<tr>
+<td data-label="入口"><span>SOLMatchSuccess、SOLHeroReady</span></td>
+<td data-label="位值" style="text-align:right"><span>6</span></td>
+<td data-label="进入 UI 清理之后能走到哪一步"><span>直接分支，可调 Lua 及强制 UE 入口，不经过上述普通时间比较</span></td>
+</tr>
+</tbody>
+</table></div>
+<ol>
+<li><code>UIManager_AliveCountLogic</code> L614–656 关闭复用，执行 <code>_InternalClearPool</code>，取消旧完成计时器。LayerLogic L576–609 可逐项 FinalCloseUI、重置队列和释放 Bundle。<code>LUA_PENDING_KILL_ENABLE=true</code> 直接到 Finish。若为 false，立即位也先给延时 0.2，普通路径读 <code>15F24990 → 15EBA0FC–A150</code>，文件初值 3，下限约 0.01。Finish 只有检查或立即调用位才调 CheckFullGC，随后恢复复用。复用恢复不等待驱动返回内存。</li>
+<li><code>15F24178 → 15EB3FB0</code> 对照 DFMLuaSupport.hpp L1453–1457。<code>15EB405C–4078、4234–4240 → FE6F7F0 → 89633AC</code> 立即路径传 (1,1,UE位)。普通路径还要子系统和类型有效，<code>15EB4118–415C</code> 以秒加纳秒除 10⁹，减 +672，严格小于 <code>r.ObjectWarningFullGCInterval</code> 才退出。过门后 <code>419C</code> 写 +672，<code>41EC → FE6F7EC → 89636C0</code>。<code>15EFFA74–FAD4、89AEE34–EE88</code> 四个数据槽的初值依次是 30、3、−1、1。</li>
+<li><code>896377C–37C0</code> 普通 Lua 次数为正才执行，上限 2。强制 UE 走 <code>8963578(1)</code>，否则调 <code>89637F0</code>。负延时直接退，0 到约 10⁻⁴ 可直接走 <code>8963578(0)</code>，更大还要世界等条件才安排延迟。<code>8963644–3658 → 1349F07C(引擎,0)</code> 把 +3248 写为调整后间隔加一，保留既有 +3264。强制时另经 <code>1B1C0940–0954</code> 将 +3280 写为最短间隔加一。没有把这些请求计为一次完成的 UE GC。</li>
+</ol>
+<h2 id="s8">8　GR 当前实现对照和可证伪验证</h2>
+<p>只比 <a href="file:///D:/GR_DevTest/UE5EA/Engine/Build/Build.version">当前 GR 工作区</a> 的 5.5.4、<code>++GR+DevTest</code>、CL 1374017，以下行号相对 <code>UE5EA/Engine/Source/Runtime</code> 或显式写出的游戏目录。行号和文件指纹见 <code>extra.json、comparison.json、finalchecks.json</code>。版本文件用于标识工作区，未用来认定所有文件没有本地差异。没有启动游戏或改变配置。</p>
+<h3 id="s8-1">8.1　网格分开记账仍可能影响下一轮纹理</h3>
+<ul>
+<li><code>VulkanRHI/Private/VulkanRHI.cpp</code> L576–596 优先走正百分比，按设备内存乘比，截整 MiB 再存字节。另一路取正池值。<code>Engine/Private/Streaming/AsyncTextureStreaming.cpp</code> L849–880 以 <code>AllocatedMemory−MemoryUsed+MemoryUsedByNonTextures</code> 估非流送项，普通可用量为池减此项再减预留。图形内存与比例为正另计算 VRAM 限制。可用下降立即调整且下限 0，上升须差值严格大于临时预算加预留。旧 100、临时 50、预留 5 时，可用 155 不升，156 才升。</li>
+<li>同文件 L882–891 把 MeshPoolSize 乘 2²⁰，非负独立，负值才合并。<strong>零值语义相反</strong>，DFM 在第 4.1 节的路径已把两类网格需求并入 T。GR L832 在合并前已保存两类需求之和。L1061–1068 距离自适应开且普通有效预算正时，以这个和除普通有效预算，保存到 PrevPoolBudgetRatio。L1194–1199 下次构建视角时消费。分账并未隔离这个反馈。</li>
+<li>L180–212 要距离自适应和池反馈均开且比值正。令目标比 t 夹在 [0.1,1]，<code>q=clamp((ratio−t)/t,−1,2)</code>。若 q&lt;0，近阈、远阈、惩罚分别乘 <code>1−q、1−q/2、1+q</code>。其余情况令 <code>x=q/2，c=min(1,x²+0.3x)</code>，远阈乘 <code>1−0.7c</code>，惩罚 p 加 <code>c(1−p)</code>。远阈至少近阈加 1。</li>
+<li>L237–245 的视角使用条件包含 <code>0&lt;BoostFactor&lt;1</code>。<code>TextureInstanceView.cpp</code> L428–444 的远端因子是 <code>1−p(1−Boost)×saturate((Distance−Far)/Range)</code>。L532–536 可让静态和骨骼网格读未作距离自适应的值。该选择没有删除 L832 的网格需求。</li>
+</ul>
+<p>固定 t=1，普通有效池 100，纹理需求 50，起始近阈 10、远阈 100、惩罚 0.2。以下为合成值，只算目标函数。最后一列还假定 Boost=0.5 且远端插值已饱和。</p>
+<span class="swipe">可横向滑动查看完整表格</span><div aria-label="网格需求 ratio 新近阈 新远阈 新惩罚 远端因子" class="scroller" role="region" tabindex="0"><table class="wide">
+<thead>
+<tr>
+<th scope="col" style="text-align:right">网格需求</th>
+<th scope="col" style="text-align:right">ratio</th>
+<th scope="col" style="text-align:right">新近阈</th>
+<th scope="col" style="text-align:right">新远阈</th>
+<th scope="col" style="text-align:right">新惩罚</th>
+<th scope="col" style="text-align:right">远端因子</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0.5</td>
+<td style="text-align:right">15</td>
+<td style="text-align:right">125</td>
+<td style="text-align:right">0.1</td>
+<td style="text-align:right">0.95</td>
+</tr>
+<tr>
+<td style="text-align:right">50</td>
+<td style="text-align:right">1</td>
+<td style="text-align:right">10</td>
+<td style="text-align:right">100</td>
+<td style="text-align:right">0.2</td>
+<td style="text-align:right">0.90</td>
+</tr>
+<tr>
+<td style="text-align:right">150</td>
+<td style="text-align:right">2</td>
+<td style="text-align:right">10</td>
+<td style="text-align:right">72</td>
+<td style="text-align:right">0.52</td>
+<td style="text-align:right">0.74</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="s8-2">8.2　在途、世界和实际释放</h3>
+<div aria-label="GR 定位 直接效果 可区分的输入" class="scroller" role="region" tabindex="0"><table class="stack">
+<thead>
+<tr>
+<th scope="col">GR 定位</th>
+<th scope="col">直接效果</th>
+<th scope="col">可区分的输入</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="GR 定位"><span>AsyncTextureStreaming L1081–1123、1142–1159</span></td>
+<td data-label="直接效果"><span>临时预算给出入各一份。在途流出只扣出，在途流入同时扣出入。新项各扣本方向，两个方向各有首项例外，拼队先出后入</span></td>
+<td class="prose" data-label="可区分的输入"><span>临时 50，已有流出 30，余出 20、入 50。已有流入 30 则各余 20。没有在途，先出 7 再入 60，GR 两项均过，DFM 第 4.3 节只过出。反过来 DFM 也可两项都过</span></td>
+</tr>
+<tr>
+<td class="prose" data-label="GR 定位"><span>同文件 L1102–1105，Engine/Private/StreamableRenderAsset.cpp L242–251</span></td>
+<td data-label="直接效果"><span>严重缺级状态可把上边界从目标加一收紧到目标，下边界也可提高。提交成功才改变驻留，未成功可回退请求</span></td>
+<td data-label="可区分的输入"><span>当前 4、目标 7，普通上界 8，原先已严重缺级时为 7。应记录新旧缺级位和取消完成时间</span></td>
+</tr>
+<tr>
+<td data-label="GR 定位"><span>VulkanRHI/Private/VulkanMemory.cpp L5031–5034</span></td>
+<td data-label="直接效果"><span>立即删可绕过等待。普通路径要求当前删除帧严格越过入队帧加等待量，且无命令缓冲或 fence 计数已推进</span></td>
+<td data-label="可区分的输入"><span>帧恰等或有缓冲且 fence 相等都可能留在队列。逻辑降级与显存释放可跨帧</span></td>
+</tr>
+<tr>
+<td class="prose" data-label="GR 定位"><span>Engine/Private/WorldPartition/WorldPartitionSubsystem.cpp L195、1348–1360，同目录 WorldPartitionStreamingPolicy.cpp L710、1076</span></td>
+<td data-label="直接效果"><span>非服务端、非阻塞且上限正时，从并发上限扣加载中与待加载项。默认上限 200。卸载另有 CanUnload</span></td>
+<td data-label="可区分的输入"><span>199 个符合项时至多再准入 1。改变纹理额度不会直接改变这条计数式</span></td>
+</tr>
+<tr>
+<td class="prose" data-label="GR 定位"><span>S1Game/Source/S1FrontEnd/Private/SubSystem/PreloadSceneSubsystem.cpp L160、292、323、369、422–448，Engine/Private/LevelStreamingGCHelper.cpp L280</span></td>
+<td class="prose" data-label="直接效果"><span>预载可设 bLoadCacheFlag，关卡 GC 帮助函数有按标志跳过的条件。ReleaseCache 有清标志及处理包对象的路径</span></td>
+<td data-label="可区分的输入"><span>关卡不可见后仍应检查预载包、其余引用与待删队列</span></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="s8-3">8.3　可推翻的验证方案</h3>
+<p>以下只列将来有授权样本时的检验设计。本轮没有对设备操作，也没有执行改参实验。每一项同时留控制组和相反结果，禁止把跨版本差值配成一组。</p>
+<ol>
+<li><strong>池边界。</strong> 固定资源、镜头、阶段、分辨率、质量和长期总额。分组比较 M 负、零、正，按是否启用独立池调整 T，记录新旧槽、预留、非流送量、V/H/C/Q/D/F 和同轮的降级前读数。另取固定 T 的一组专检归并。若 DFM 零池仍单独保留 M 需求，或 GR 零池直接合并，就能推翻对应分支在该现场生效的判断。</li>
+<li><strong>共享信号。</strong> 固定普通有效预算及纹理需求，单改网格需求。GR 交叉比较反馈开关、NotAffectMesh、Boost 0.5 与 1，按更新轮对齐分子、比值、下一轮视角参数与最终 mip。若数值输入满足第 8.1 节且仍不同，先检查异步轮次、平台分支和实际 CVar。DFM 则用 85/40、扣 5 与 6、阈值 50 的成对输入，固定系统可用量和 GC 状态。只看 PSS 无法检验这条链。</li>
+<li><strong>临时拥塞。</strong> 在无在途、仅出 30、仅入 30 三种状态下，交换两笔 7/60 的优先序，记录排序、准入、取消位、更新指针和提交完成。若 DFM 同顺序在无覆盖且额度 50 时仍准入先出后入两项，需重查例外条件。取消后 Q=C 仍要看指针是否归零。</li>
+<li><strong>世界和回收。</strong> 固定摄像机路线、层集合和冷暖状态，分别只跨距离门、只跨警戒级、只增加待清关卡、只开场景 GC 选项。对齐可见、隐藏、卸载、包引用、GC 入参、广播表、物理收缩返回、RHI 待删、fence 和实际归还。若能给出世界资源新增直接按字节扣同一 T/G/M/S 槽，并在仍持有引用时就按同额阻止另一资源准入，才会改变本文对共池的判断。</li>
+<li><strong>性能和体验。</strong> 逐组交错重放并区分首次、热切、冷启。分别统计资源缺级持续帧、请求完成延迟、CPU 游戏与渲染线程时间、GPU 实际工作时间、呈现间隔和高分位卡顿。同轴保留 PSS、RSS、GPU 字节和分配器峰值，各自比较，不累加。先确认释放时点再检验延迟是否随之改善。只有单帧绑定或进程峰值时不下因果结论。</li>
+</ol>
+<h2 id="s9">9　如何复算和查看余项</h2>
+<p>在 <a href="file:///D:/GR_DevTest/.planning/2026-12-30-dfm-15/Memory">本题目录</a> 用 PowerShell 执行下列命令。<code>validate.ps1</code> 读取本地原件和已保存的回查记录，更新专题目录的结果。<code>record.py</code> 未指定编号时只列出事实清单。<code>audit_report.py</code> 根据验证结果重建逐题审计。</p>
+<pre><code class="language-powershell">Set-Location -LiteralPath 'D:\GR_DevTest\.planning\2026-12-30-dfm-15\Memory'
+&amp; .\validate.ps1
+python -B -X utf8 record.py
+python -B -X utf8 audit_report.py
+python -B -X utf8 render_report.py
+python -B -X utf8 report_check.py
+</code></pre>
+<ul>
+<li><code>check.py、verify.py</code> 核旧依据、分档、四项与预算边界。<code>extra.py、cross.py、pressure.py</code> 核跨层配置、渲染资源、异步、世界和 GC。<code>completion.py、reconcile.py</code> 核提交取消、冷却、热图、网格登记与零池。<code>finalchecks.py</code> 用保存的 <code>ui-pins.txt</code> 核大厅、UI、Trim、清引用与额外边界。</li>
+<li><code>eco.py</code> 复核内存子对象的计数与等待。<code>bhd.py</code> 核配置、HD 条件、父子调用、直接分支、方法表与 PSO 回调。它将常规 Tick 和假设额外调用的结果分别写入 <code>bhd.json</code>。</li>
+<li><code>uitimer.py</code> 从注册表核对 5 个计时器方法，并检查 7 份 Lua 文件。在 <code>uitimer.json</code> 中列出 10 组活动计时器和 3 组备用实现的推演。实际回调与淘汰量仍需现场记录。</li>
+<li><code>samples.py、comparison.py</code> 核历史帧、设备窗口和 GR 对照。<code>retrieval.py</code> 对版本、原问、深查、精确键、回执、逐来源指纹、原卡和索引正文做验收。70 组问题、51 条增量键、1,549 个去重增量指令位置。指令位置是脚本固定核验的子集，不能按数量推导运行覆盖率。</li>
+<li><strong>检索提示</strong>　原问“UI复用池压力保护阈值和恢复”在 <code>rendering/level-streaming</code>。若查图标与返回确认，使用 <code>rendering/texture-streaming</code> 的“界面返回确认与图标预算分开”。原问强制限定到后者会返回 <code>miss</code>。回归分别检查两条实际命中和跨主题对照。文档编号可能因全库重排而改变，复查优先使用主题和精确键。</li>
+<li><a href="file:///D:/GR_DevTest/.planning/2026-12-30-dfm-15/Memory/audit.md">审计与检索表</a> 按问题列出证据、排除项、缺件、原问和键的复验状态。关键未决是同一构建的最终配置与逐轮资源账、实时场景与引用、系统来源及真实回收时序。旧帧和已有窗口的证据等级见第 7 节。</li>
+</ul>
+
+<footer>Markdown SHA-256　<code>dc30f25b26d422d617830017c38bae657d0d922aa9c30e43dbe45a8757f4267e</code>　<a href="#top">回到开头 ↑</a></footer>
+</article></div>
+<script>
+
+(() => {
+  const byId = id => document.getElementById('m-' + id);
+  const panel = document.getElementById('mesh-example');
+  const fields = ['demand','extra','cost','avail'].map(byId);
+  const enabled = byId('enable');
+  const presets = [...panel.querySelectorAll('button')];
+  function draw() {
+    const values = fields.map(f => Number(f.value));
+    const [whole,extra,cost,available] = values;
+    const amount = 40 - cost;
+    const excess = Math.fround(Math.max(0,(whole-amount)*1048576 + extra)/1048576);
+    const level = [250,300,350,400].filter(t => available<t).length;
+    const pass = enabled.checked && excess>50;
+    fields.forEach((f,i) => {
+       const t = values[i] + (i===1?' B':' MiB');
+       document.getElementById(f.id + '-value').textContent = t;
+       f.setAttribute('aria-valuetext',t);
+    });
+    presets.forEach(b => b.setAttribute('aria-pressed', String(enabled.checked && values.join(',')===b.dataset.params)));
+    byId('budget').textContent = '有效预算 40 − ' + cost + ' = ' + amount + ' MiB';
+    byId('over').textContent = '超额 ' + Number(excess.toFixed(9)) + ' MiB';
+    byId('left').dataset.pass = String(pass);
+    byId('mesh').textContent = !enabled.checked?'开关关闭，跳过网格检查':
+      pass?'超过 50 MiB，可提前尝试 GC':'未超过 50 MiB，不走网格路径';
+    byId('level').textContent = '低内存等级 ' + level;
+    byId('right').dataset.pass = String(level===4);
+    byId('phys').textContent = level===4?'低于 250 MiB，满足收缩等级':'至少 250 MiB，未达到收缩等级';
+  }
+  presets.forEach(b => b.addEventListener('click', () => {
+    const set = b.dataset.params.split(',');
+    fields.forEach((f,i) => { f.value = set[i]; });
+    enabled.checked = true;
+    draw();
+  }));
+  panel.addEventListener('input',draw);
+  draw();
+  panel.hidden = false;
+})();
+
+const allHeads=[...document.querySelectorAll('article h2,article h3')];
+const links=[...document.querySelectorAll('nav > a')];
+let last=-2;
+function trackSection(){
+  let index=allHeads.findLastIndex(h=>h.getBoundingClientRect().top<=90);
+  if (index===last) return;
+  if (links[last]) links[last].classList.remove('current');
+  last=index;
+  if(index<0) return;
+  let a=links[index], nav=a.parentNode;
+  a.classList.add('current');
+  if (innerWidth>960 && (a.offsetTop<nav.scrollTop || a.offsetTop+a.offsetHeight>nav.scrollTop+nav.clientHeight)) nav.scrollTop=Math.max(0,a.offsetTop-nav.clientHeight/3);
+}
+if (allHeads.findLastIndex){window.addEventListener('scroll',trackSection,{passive:true});trackSection();}
+</script></body></html>
