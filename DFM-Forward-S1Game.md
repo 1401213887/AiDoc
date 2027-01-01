@@ -35,6 +35,24 @@
 
 **两种后处理各有适用条件。** 攀升 Pos1 EID 1486、Pos4 EID 430 的同一支 PS 取子通道颜色、查 LUT，并有条件写 Aux。Pos2 EID 1415、Pos3 EID 944 在后续颜色段读取 PostprocessInput0、PostprocessInput6 再查 LUT。能确认两种数据来源。触发条件、UI 是否复用同一物理附件、驱动是否保留片上数据，仍要靠对应帧的 RenderPass 和绑定信息判断。
 
+### 2027-01-01 补证 · OnePass 的深度和颜色保存次数
+
+**按 Vulkan 附件的 storeOp 计，94 帧的主场景都是深度 0 次、模板 0 次、颜色 1 次。** 加上单独的最终输出 Pass，主画面共保存颜色 2 次。这里统计每帧各 Pass 要求保留结果的附件数，按附件引用计一次。未计 Clear、每次片元覆盖、呈现、存储图像写入或计算缓冲区。它不能测出 GPU 的实际外存写事务或内部拆分。
+
+| 历史样本 | 主场景 RenderPass 内的数据流 | 主场景结束与后续 |
+|---|---|---|
+| 10 帧，716×1572，1× | S0 写 C0 与 D1，含仅写深度的绘制。S1 输入槽 0、1 对应 D1、C0，混合回 C0。S2 读并覆盖 C0，完成调色 | 保留 C0。后续单独放大并叠加 UI，保存最终颜色 |
+| 79 帧，1080×2376，1× | S0 写 C0 与 D1。S1 可读 D1、C0，继续写 C0。751 笔中 747 笔开混合，446 笔实际有深度输入读取 | 保留 C0。另段采样调色并叠加 UI，保存最终颜色 |
+| 5 帧，1080×2376，2× | S0 写 2× C0 与 D2。S1 可读 D2、C0，继续写 C0 并 Resolve 到 1× C1 | 丢弃 2× C0，仅保留 C1。另段采样调色并叠加 UI，保存最终颜色 |
+
+C 为 B10G11R11，D 为 D24S8，数字是该 RenderPass 的附件编号。各主场景子通道均只绑定一个颜色输出槽，依赖均带 BY_REGION。S1 以混合为主，935/943 笔开混合。仍有 4 笔开深度写入，分别是 P2H@1311、P2L@1323、P3H@876 和 P3L@876，不能一概称为只读深度。上述十帧旧表的 1650 笔已按帧、EID、PS SHA-256 前缀与新事件表全部配对，其中 1534 笔 Location 1 输出 gl_FragCoord.z，但均无第二颜色输出槽，不能算成一次额外 DepthAux 保存。
+
+烬区 J1H 主段从 E106 开始。S0 的 110 笔中，102 笔允许同时写色和深度，4 笔只写深度，4 笔只写色。S1 有 3 笔混合。S2 的 E586 完成调色，保存图像 3481。最终段从 E599 开始，E607 采样 3481，输出 1080×2376 的 A2B10G10R10，后续 UI 沿用该输出。攀升 P2H 主段从 E265 开始，图像 495228 解析到 495232，E1415 采样后者。两例均没有中间子通道的额外附件 Store。
+
+整帧还需另算曝光、阴影、CustomDepth 和虚拟纹理等目标。J1H 加入 44×98 的 R16 曝光目标后为颜色 3、深度 0。P2H 再有一份 D16 阴影，为颜色 3、深度 1。P1H 的 E123 单独保存 358×786 的定制颜色与深度，主段的深度仍可丢弃。全部 94 帧有 60 帧为颜色 4、深度 1，按同一附件在不同 Pass 中再次 STORE 分别计数。样本构建号未知，不能外推到全部设备、画质、帧预测和透明特效组合。
+
+核查见[94 帧附件与事件表](DFM-Forward-OnePass-94.tsv)、[旧 15 帧事件](file:///F:/dfm-workspace/reports/Frame-Events-20261228.tsv)、[四图 79 帧](file:///F:/dfm-workspace/reports/Shader-Quad79-20261231.md)和[LiteHDR 专题第六节](DFM-Deep-LiteHDR.md)。表中 depth_write_enabled 按测试与写掩码均开启统计，rgb_write_enabled 按 RGB 写掩码统计，两者均不代表像素实际通过测试的次数。表末两列按序记录每帧导出的 pass JSON、原始附件摘要 JSON 的 SHA-256。
+
 ### 和离线包交叉校验
 
 [Android 1.201.37119.49 的原生注册与选择](file:///F:/dfm-workspace/reports/Dual-Pipeline-20261226.md#L31) 有 Forward 234 个、Deferred 210 个 BasePass 注册对象。路径之外还有世界类型、LightMapPolicy、天光等维度。222 个 LDR 入口直接返回 0，另外 126 个 HDR 包装也固定返回 0，剩下 96 个只表示仍可进入后续判断。注册数不能拿来算实际材质变体数。项目 [DefaultEngine.ini 514–515](file:///F:/dfm-re-kit.tar/dfm-re-kit/artifacts/pak/DeltaForce/Config/DefaultEngine.ini#L514) 选 PackForwardShader=1、PackDeferredShader=0。目前没有从设备档位推到必跑 Deferred 的依据。
@@ -42,6 +60,8 @@
 [Lite Tonemap 变体](file:///F:/dfm-workspace/reports/Mobile-Tonemap-20261226.md#L57) 有查表、白平衡、曝光、暗角、颜色解码、纹理输入和 Aux 等选项。Vulkan stable PSO 命中 124 行 Lite，其中 41 行有步长 16 的纹理 Aux，83 行不带 Aux。另有 44 行常规 ES2 Tonemap。旧帧两个调色 PS 哈希不能直接匹配本版 Global，结论仅到功能结构相符。公开 LiteHDR 整理稿中的 64 位 GBuffer 和带宽收益不用于估算这里的 Forward。
 
 ## 2. S1 当前已经做到了什么
+
+**2027-01-01 补证。** [Low 与 Mid 的附件统计和可优化项](S1-Forward-Attachments.md)另有[离线 HTML](S1-Forward-Attachments.html)和[逐附件表](S1-Forward-Stores.tsv)。普通 1× 主视图按 D / C 计，Low 内联保留 HDR 时是 0 / 2，Mid 无完整预深度、TAA 时推导为 1 / 2。两档多出的颜色目标用途不同。
 
 [工程分档](file:///D:/GR_DevTest/S1Game/Config/DefaultDeviceProfiles.ini#L1808) 与 [AndroidScalability](file:///D:/GR_DevTest/S1Game/Config/Android/AndroidScalability.ini#L282) 分开看。表中是静态设置，画质级与最终运行值须再核对。引擎 [BaseDeviceProfiles.ini 1140–1168](file:///D:/GR_DevTest/UE5EA/Engine/Config/BaseDeviceProfiles.ini#L1140) 和项目 DefaultDeviceProfiles.ini 1979–2014 合并后，Adreno 6xx 普通低档、65x、66x 分别有通往 Low、Mid、High 的父链，具体设备还受匹配规则影响。
 

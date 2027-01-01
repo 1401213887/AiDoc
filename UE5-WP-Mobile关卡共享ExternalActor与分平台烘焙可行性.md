@@ -1,10 +1,55 @@
 # UE5 WP 共享关卡方案与效果验证
 
-**MI 8 已连入 Linux DS，双方加载 NeoRingMobile。** 900 组查询的命中结果和命中对象全部一致。地台接触点相差 26.66 cm，已定位到 PhysX 在同一侧面选取了不同高度。
+**引擎插件迁移后，MI 8 与 Linux DS 均进入 NeoRingMobile。** 900 组查询的命中与阻挡判定一致，逐条对照迁移前记录也无变化。地台仍有一处接触点高度相差 26.66 cm。
 
-UE 5.5.4 · CL 1374017　／　Android Development · ASTC · Vulkan　／　2026-12-31 · Android 真机与 Linux DS 联机
+UE 5.5.4 · CL 1374017　／　Android Development · ASTC · Vulkan　／　2027-01-01 · 引擎插件 CL 1391720 · 真机联机复测
 
-## 真机连接 DS 与碰撞实测
+## 迁移后复测 · 真机进图与碰撞
+
+**标准包进图成功。** MI 8 经 USB 转发连接本轮 Linux DS。客户端[收到地图名](file:///D:/GR_DevTest/.planning/2026-12-30-bullettest-wp-share/engine-plugin/repack/join/device.log#L2106)后[重新加载完成](file:///D:/GR_DevTest/.planning/2026-12-30-bullettest-wp-share/engine-plugin/repack/join/device.log#L2376)，服务端记录 [Join succeeded](file:///D:/GR_DevTest/.planning/2026-12-30-bullettest-wp-share/engine-plugin/repack/join/server.log#L1338)。双方实际加载的 21 个静态网格 Actor 与解包记录逐一对应。
+
+| E1 · 连服后的关卡 | E2 · 真机网络统计 |
+|---|---|
+| [![E1 · 连服后的关卡](WP-NeoRingMobile-Repack/joined.png)](WP-NeoRingMobile-Repack/joined.png) | [![E2 · 真机网络统计](WP-NeoRingMobile-Repack/network.png)](WP-NeoRingMobile-Repack/network.png) |
+| Mobile 门框、球体、风车和 5 个路障均已加载。 | stat net 显示客户端与 DS 的双向收发。 |
+
+### 门洞与球体 · 同机位碰撞对照
+
+绿色胶囊通过门洞，橙色胶囊在 86.00 cm 处受阻。两端结果相同。
+
+| F1 · 查询前 | F2 · 碰撞查询 |
+|---|---|
+| [![F1 · 查询前](WP-NeoRingMobile-Repack/near.png)](WP-NeoRingMobile-Repack/near.png) | [![F2 · 碰撞查询](WP-NeoRingMobile-Repack/collision.png)](WP-NeoRingMobile-Repack/collision.png) |
+| 左侧门洞和右侧白球为 Mobile 专属物件。 | 黄线为射线，绿点为命中点。可放大切换对照。 |
+
+| 查询类型 | MI 8 命中 | DS 命中 | 命中结果或对象不同 |
+|---|---|---|---|
+| 简单射线 | 274 / 300 | 274 / 300 | 0 |
+| 复杂射线 | 274 / 300 | 274 / 300 | 0 |
+| 角色胶囊扫掠 | 285 / 300 | 285 / 300 | 0 |
+| **合计** | **833 / 900** | **833 / 900** | **0** |
+
+**阻挡一致，接触点有差异。** [900 组查询](file:///D:/GR_DevTest/.planning/2026-12-30-bullettest-wp-share/engine-plugin/repack/probe/collision.csv)中，双方均命中 833 次、未命中 67 次，起点重叠判定全部一致。仅地台侧面一组的接触点偏差超过 1 mm。该组 `ImpactPoint.Z` 相差 **26.66 cm**，法线相同，胶囊中心只差 **0.000261 cm**。
+
+**迁移前后对照。** [本轮记录](file:///D:/GR_DevTest/.planning/2026-12-30-bullettest-wp-share/engine-plugin/repack/probe/summary.json)与[迁移前记录](file:///D:/GR_DevTest/.planning/2026-12-30-bullettest-wp-share/compare/dsPack/online/probe2/collision.csv)按对象、方向、路径和查询类型对齐后，900 行数据均相同。额外 [6 组高度复测](file:///D:/GR_DevTest/.planning/2026-12-30-bullettest-wp-share/engine-plugin/repack/probe/contact.json)也复现了原结果。下节的 PhysX 独立实验沿用迁移前记录。
+
+<details>
+<summary>构建、取样方法与原始证据</summary>
+
+**构建**　BulletTest 启用引擎 Editor 插件 `WorldPartitionActorSharing`（待提交 CL 1391720）。[Android ASTC](file:///D:/GR_DevTest/.planning/2026-12-30-bullettest-wp-share/engine-plugin/repack/cook_android.log#L2070) 和 [LinuxServer](file:///D:/GR_DevTest/.planning/2026-12-30-bullettest-wp-share/engine-plugin/repack/cook_mobile.log#L2008) 重新 Cook，均以 `-WPActorSharing` 注册 28 个共享 Actor。DS 另加 `-asset_platform=mobile`。两次 Cook 均为 0 错误，分别有 75 和 70 条警告。沿用 Development 运行时二进制，重新封装 [Android](file:///D:/GR_DevTest/.planning/2026-12-30-bullettest-wp-share/engine-plugin/repack/stage.log#L456) 和 [DS](file:///D:/GR_DevTest/.planning/2026-12-30-bullettest-wp-share/engine-plugin/repack/dsstage.log#L161)。
+
+**包内资产**　[解包对照](file:///D:/GR_DevTest/.planning/2026-12-30-bullettest-wp-share/engine-plugin/repack/package.json)确认两个包的 NeoRing 目录均只含 NeoRingMobile 和同一流送 Cell。主图 15 个、Cell 6 个静态网格 Actor 的引用与标签一致，13 份 BodySetup 数据逐字节相同。Mobile 门和球体均在，未打入 PC 主图。
+
+**测量**　E1、E2 来自标准包。F1、F2 与数值来自重新链接的[诊断版](file:///D:/GR_DevTest/.planning/2026-12-30-bullettest-wp-share/engine-plugin/repack/TrialCollision.cpp)，其 Android OBB 和 DS Pak 分别与标准包 [SHA-256 相同](file:///D:/GR_DevTest/.planning/2026-12-30-bullettest-wp-share/engine-plugin/repack/online.json)。排除天空球后，20 个对象各测 3 个轴、每轴 5 条路径，分别执行简单射线、复杂射线和半径 34 cm、半高 88 cm 的胶囊扫掠。手机 2 轮、DS 3 轮各自可重复，统计取首轮。285 次胶囊命中含 63 次起点重叠，胶囊中心最大差 0.001005 cm。
+
+**边界**　此次只验证静态场景。未覆盖正式 S1Game 的角色移动纠正、武器伤害及公网链路。设备日志有 [SGSR 目录缺失](file:///D:/GR_DevTest/.planning/2026-12-30-bullettest-wp-share/engine-plugin/repack/join/device.log#L257)、[材质回退](file:///D:/GR_DevTest/.planning/2026-12-30-bullettest-wp-share/engine-plugin/repack/join/device.log#L1682) 和 [UWAActor 缺失](file:///D:/GR_DevTest/.planning/2026-12-30-bullettest-wp-share/engine-plugin/repack/join/device.log#L1894)，未阻断联机。两轮结束后均恢复原 APK、OBB 与启动配置，并关闭应用。
+
+[APK](file:///D:/BulletPair731/EngineShare1391720/Android/BulletTest-arm64.apk) · [OBB](file:///D:/BulletPair731/EngineShare1391720/Android/main.1.com.YourCompany.BulletTest.obb) · [LinuxServer 目录](file:///D:/BulletPair731/EngineShare1391720/Server/LinuxServer) · [DS Pak](file:///D:/BulletPair731/EngineShare1391720/Server/LinuxServer/BulletTest/Content/Paks/BulletTest-LinuxServer.pak) · [手机查询日志](file:///D:/GR_DevTest/.planning/2026-12-30-bullettest-wp-share/engine-plugin/repack/probe/device.log#L5061) · [DS 查询日志](file:///D:/GR_DevTest/.planning/2026-12-30-bullettest-wp-share/engine-plugin/repack/probe/server.log#L2709) · [逐条结果 CSV](file:///D:/GR_DevTest/.planning/2026-12-30-bullettest-wp-share/engine-plugin/repack/probe/collision.csv)
+
+</details>
+
+<details>
+<summary>迁移前联机记录与截图 · 2026-12-31</summary>
 
 **进图通过。** MI 8 安装差异化 Android 包，经 USB 连接归档的 Linux DS。客户端[收到地图名](file:///D:/GR_DevTest/.planning/2026-12-30-bullettest-wp-share/compare/dsPack/online/join2/device.log#L2106)后重新进图，服务端记录 [Join succeeded](file:///D:/GR_DevTest/.planning/2026-12-30-bullettest-wp-share/compare/dsPack/online/join2/server.log#L1339)。双方实际加载的 21 个静态网格 Actor 全部对应。
 
@@ -59,6 +104,8 @@ UE 5.5.4 · CL 1374017　／　Android Development · ASTC · Vulkan　／　202
 半高 75 和 88 cm 时出现明显高度差。球体对照没有高度差。固定胶囊首次参与计算的端点后，双端返回相同高度。
 
 [胶囊中心、法线和接触点](file:///D:/GR_DevTest/.planning/2026-12-30-bullettest-wp-share/compare/dsPack/online/probe2/contact.json) · [手机复测](file:///D:/GR_DevTest/.planning/2026-12-30-bullettest-wp-share/compare/dsPack/online/probe2/device.log#L3789) · [DS 复测](file:///D:/GR_DevTest/.planning/2026-12-30-bullettest-wp-share/compare/dsPack/online/probe2/server.log#L1562)
+
+</details>
 
 ## 26.66 cm 的接触点差异会影响什么
 
@@ -132,7 +179,7 @@ UE 5.5.4 · CL 1374017　／　Android Development · ASTC · Vulkan　／　202
 
 [PC 图 Cook](file:///D:/GR_DevTest/.planning/2026-12-30-bullettest-wp-share/compare/pc/UAT.log) · [Mobile 图 Cook](file:///D:/GR_DevTest/.planning/2026-12-30-bullettest-wp-share/compare/mobile/UAT.log) · [安装与恢复](file:///D:/GR_DevTest/.planning/2026-12-30-bullettest-wp-share/compare/deploy.log) · [机位、像素与哈希](file:///D:/GR_DevTest/.planning/2026-12-30-bullettest-wp-share/compare/evidence.json)
 
-## Android 对应的 DS 打包与 Pak 核验
+## 迁移前基线 · Android 对应的 DS 打包与 Pak 核验
 
 **Android 服用 `NeoRingMobile`，LinuxServer Cook 时须传 `-asset_platform=mobile`。** 漏传时，Mobile 图也会选中 PC 门和方盒。PC 服另用 `NeoRing` 和 pc 筛选。
 
@@ -296,7 +343,7 @@ open /Game/Maps/NeoRing/NeoRingMobile
 - **编辑器**　[开启共享](file:///D:/GR_DevTest/.planning/2026-12-30-bullettest-wp-share/engine-plugin/mobile.log#L2032)时注册 25 个 Actor，加载 7 个路障和 1 个 HLOD 代理。[关闭共享](file:///D:/GR_DevTest/.planning/2026-12-30-bullettest-wp-share/engine-plugin/control.log#L2054)时共享路障为 0。[源包写回](file:///D:/GR_DevTest/.planning/2026-12-30-bullettest-wp-share/engine-plugin/guard.log#L2120)被拒绝，源文件哈希不变。
 - **通用性**　另一组测试从 Harbor 读取 Actor。[异名目标](file:///D:/GR_DevTest/.planning/2026-12-30-bullettest-wp-share/engine-plugin/portable.log#L2064)只共享静态网格，[同名异目录目标](file:///D:/GR_DevTest/.planning/2026-12-30-bullettest-wp-share/engine-plugin/samename.log#L2072)只共享 PlayerStart。[源图和目标图相同](file:///D:/GR_DevTest/.planning/2026-12-30-bullettest-wp-share/engine-plugin/bad.log#L1786)时拒绝启用。
 - **差异化 Cook**　[Android ASTC](file:///D:/GR_DevTest/.planning/2026-12-30-bullettest-wp-share/engine-plugin/paired_android.log#L2145) 与 [LinuxServer](file:///D:/GR_DevTest/.planning/2026-12-30-bullettest-wp-share/engine-plugin/paired_mobile.log#L2089) 均注册 28 个 Actor。[解析产物](file:///D:/GR_DevTest/.planning/2026-12-30-bullettest-wp-share/engine-plugin/verified.json)确认 21 个静态网格 Actor 的资产、平台标签和所在关卡一致，13 份 BodySetup 完整数据相同。采用与原联机包相同的 Cook 参数。额外使用 `-unversioned` 时两端属性编码不同，[12 份有 PhysX 数据的网格](file:///D:/GR_DevTest/.planning/2026-12-30-bullettest-wp-share/engine-plugin/unversioned.json)从 NXS 标记开始的内容仍一致，天空球不含该数据。
-- **验证范围**　迁移后复测了编辑器和 Cook。前文的真机截图、DS 入图和碰撞实测来自迁移前的包体。
+- **验证范围**　迁移后已验证编辑器、双端 Cook、Android 与 LinuxServer 打包、MI 8 联机进图及碰撞。报告开头为新包实测，原双图和 HLOD 对照沿用早期样本。
 
 ## 01  LOD 和平台 Tag 解决了什么
 
